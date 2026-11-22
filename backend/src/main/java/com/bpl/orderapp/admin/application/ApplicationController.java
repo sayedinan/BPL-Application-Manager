@@ -139,8 +139,7 @@ public class ApplicationController {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("id", app.getId());
         body.put("name", app.getName());
-        // getHostAddress(), not toString(): InetAddress.toString() adds a leading "/".
-        body.put("serverIp", app.getServerIp().getHostAddress());
+        body.put("serverIp", app.getServerIp());
         body.put("sshUsername", app.getSshUsername());
         body.put("sshHostKeyFingerprint", app.getSshHostKeyFingerprint());
         body.put("startScript", app.getStartScript());
@@ -259,7 +258,7 @@ public class ApplicationController {
         accessGuard.require(Action.CREATE_APPLICATION);
         String name = (String) req.get("name");
         String serverIp = (String) req.get("serverIp");
-        java.net.InetAddress serverAddress = IpAddresses.parseIpv4(serverIp);
+        String serverAddress = IpAddresses.parseIpv4(serverIp);
         if (name != null && applicationRepository.existsByNameIgnoreCase(name)) {
             throw new com.bpl.orderapp.admin.common.DuplicateNameException(name);
         }
@@ -324,8 +323,7 @@ public class ApplicationController {
         idempotencyService.checkAndStore(idempotencyKey, accessGuard.currentCaller().userId(), id);
 
         Application app = applicationRepository.findById(id).orElseThrow(NotFoundException::new);
-        // getHostAddress(), not toString(): toString() would give "/10.0.0.5" and SSH would fail.
-        String host = app.getServerIp().getHostAddress();
+        String host = app.getServerIp();
         String user = app.getSshUsername();
         String encPass = app.getSshPasswordEnc();
         String fingerprint = app.getSshHostKeyFingerprint();
@@ -392,7 +390,7 @@ public class ApplicationController {
         idempotencyService.checkAndStore(idempotencyKey, accessGuard.currentCaller().userId(), id);
 
         Application app = applicationRepository.findById(id).orElseThrow(NotFoundException::new);
-        String host = app.getServerIp().getHostAddress();
+        String host = app.getServerIp();
         String user = app.getSshUsername();
         String encPass = app.getSshPasswordEnc();
         String fingerprint = app.getSshHostKeyFingerprint();
@@ -540,7 +538,7 @@ public class ApplicationController {
         String smsExternalOnlineMessage = (String) req.get("smsExternalOnlineMessage");
         String smsExternalOfflineMessage = (String) req.get("smsExternalOfflineMessage");
         rejectIfAnySmsTooLong(smsStartMessage, smsStopMessage, smsExternalOnlineMessage, smsExternalOfflineMessage);
-        java.net.InetAddress serverAddress = IpAddresses.parseIpv4(serverIp);
+        String serverAddress = IpAddresses.parseIpv4(serverIp);
         if (name != null && applicationRepository.existsByNameIgnoreCaseAndIdNot(name, id)) {
             throw new com.bpl.orderapp.admin.common.DuplicateNameException(name);
         }
@@ -591,7 +589,7 @@ public class ApplicationController {
         }
 
         Application app = applicationRepository.findById(id).orElseThrow(NotFoundException::new);
-        String host = app.getServerIp().getHostAddress();
+        String host = app.getServerIp();
         String user = app.getSshUsername();
         String fingerprint = app.getSshHostKeyFingerprint();
 

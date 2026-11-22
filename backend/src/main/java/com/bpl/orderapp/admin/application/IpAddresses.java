@@ -3,15 +3,12 @@ package com.bpl.orderapp.admin.application;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.net.InetAddress;
-import java.net.UnknownHostException;
-
 final class IpAddresses {
 
     private IpAddresses() {}
 
     /** Strict dotted-quad IPv4 parser. Never performs a DNS lookup. */
-    static InetAddress parseIpv4(String value) {
+    static String parseIpv4(String value) {
         if (value == null) {
             throw invalid();
         }
@@ -31,11 +28,9 @@ final class IpAddresses {
             }
             bytes[i] = (byte) n;
         }
-        try {
-            return InetAddress.getByAddress(bytes);
-        } catch (UnknownHostException e) {
-            throw invalid();
-        }
+        // Canonical form (leading zeros stripped), e.g. "010.1.1.1" -> "10.1.1.1".
+        return (bytes[0] & 0xFF) + "." + (bytes[1] & 0xFF) + "."
+            + (bytes[2] & 0xFF) + "." + (bytes[3] & 0xFF);
     }
 
     private static ResponseStatusException invalid() {
