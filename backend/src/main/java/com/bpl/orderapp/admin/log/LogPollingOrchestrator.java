@@ -130,8 +130,7 @@ public class LogPollingOrchestrator {
             return;
         }
         Application app = found.get();
-        // getHostAddress(), not toString(): toString() would give "/10.0.0.5".
-        String host = app.getServerIp().getHostAddress();
+        String host = app.getServerIp();
         String user = app.getSshUsername();
         String encPass = app.getSshPasswordEnc();
         String fingerprint = app.getSshHostKeyFingerprint();

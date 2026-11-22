@@ -10,10 +10,6 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
 import org.hibernate.annotations.DynamicUpdate;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
-
-import java.net.InetAddress;
 import java.time.Instant;
 
 @DynamicUpdate
@@ -28,12 +24,9 @@ public class Application {
     @Column(name = "name", nullable = false, length = 64)
     private String name;
 
-    // The one Postgres-specific mapping in this entity: the column type is
-    // inet. For the SQLite move this becomes a String field (validated in
-    // Java) plus a migration that changes the column to text.
-    @JdbcTypeCode(SqlTypes.INET)
+    // Dotted-quad IPv4, validated in Java (IpAddresses.parseIpv4); stored as text.
     @Column(name = "server_ip", nullable = false)
-    private InetAddress serverIp;
+    private String serverIp;
 
     @Column(name = "ssh_username", nullable = false, length = 64)
     private String sshUsername;
@@ -104,8 +97,8 @@ public class Application {
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
 
-    public InetAddress getServerIp() { return serverIp; }
-    public void setServerIp(InetAddress serverIp) { this.serverIp = serverIp; }
+    public String getServerIp() { return serverIp; }
+    public void setServerIp(String serverIp) { this.serverIp = serverIp; }
 
     public String getSshUsername() { return sshUsername; }
     public void setSshUsername(String v) { this.sshUsername = v; }
