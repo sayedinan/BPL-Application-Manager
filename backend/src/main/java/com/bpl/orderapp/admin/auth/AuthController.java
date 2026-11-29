@@ -347,6 +347,12 @@ public class AuthController {
         if (!encoder.matches(request.oldPassword(), currentHash)) {
             log.info("Change-password rejected: wrong current password for user '{}'",
                 username);
+            try {
+                auditWriter.write("CHANGE_PASSWORD", username, role, null, null, id,
+                    java.util.Map.of(), "FAILURE", httpRequest);
+            } catch (Exception auditEx) {
+                log.warn("Audit write failed for failed CHANGE_PASSWORD (user id={})", id, auditEx);
+            }
             throw new InvalidCredentialsException();
         }
         attemptLimiter.succeeded(username, httpRequest);
