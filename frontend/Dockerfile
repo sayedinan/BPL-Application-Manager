@@ -3,9 +3,9 @@
 
 #
 
-# Multi-stage build — Nginx + Brotli static file serving (SPEC §11.1).
+# Multi-stage build — Nginx static file serving (SPEC §11.1).
 
-# Read-only filesystem, non-root, no shell in runtime.
+# Runs as the non-root nginx user.
 
 # --- build ---
 
@@ -29,9 +29,9 @@ RUN npm run build
 
 FROM nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
 
-# Brotli module is built into the official nginx:alpine image; gzip
+# No compression is configured in nginx.conf. SPEC asks for Brotli, which this
 
-# fallback handles clients that don't advertise br.
+# image does not include.
 
 COPY --from=build /app/dist /usr/share/nginx/html
 

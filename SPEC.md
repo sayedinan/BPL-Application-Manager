@@ -590,7 +590,7 @@ logging:
 ### 13.3 WebSocket Limits
 ```yaml
 websocket:
-  max-per-user: 5
+  max-per-user: 10
   max-per-application: 50
   max-global: 500
 ```
