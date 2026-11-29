@@ -28,6 +28,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.locks.ReentrantLock;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Always-on, two-way status reconciliation poller.
@@ -56,6 +59,7 @@ public class StatusPollingOrchestrator {
     private static final int HEALTH_POLL_THREADS = 8;
 
     private final WebSocketBroadcast broadcast;
+    private final TransactionTemplate transaction;
     private final LogPollingOrchestrator logPollingOrchestrator;
     private final ThreadPoolTaskScheduler healthScheduler;
 
@@ -104,7 +108,9 @@ public class StatusPollingOrchestrator {
             ApplicationRepository applicationRepository,
             ApplicationStatusStreakRepository streakRepository,
             ApplicationStatusTransitionRepository transitionRepository,
-            ApplicationMaintenanceRepository maintenanceRepository) {
+            ApplicationMaintenanceRepository maintenanceRepository,
+            PlatformTransactionManager transactionManager) {
+        this.transaction = new TransactionTemplate(transactionManager);
         this.maintenanceRepository = maintenanceRepository;
         this.streakRepository = streakRepository;
         this.transitionRepository = transitionRepository;
@@ -132,7 +138,7 @@ public class StatusPollingOrchestrator {
         }
     }
 
-    public void startPolling(Long applicationId) {
+    public synchronized void startPolling(Long applicationId) {
         stopPolling(applicationId);
         ScheduledFuture<?> future = healthScheduler.scheduleAtFixedRate(
             () -> pollOnce(applicationId),
@@ -142,7 +148,7 @@ public class StatusPollingOrchestrator {
         log.info("Started status poller for application id={} (interval={}s)", applicationId, STATUS_POLL_INTERVAL_SECONDS);
     }
 
-    public void stopPolling(Long applicationId) {
+    public synchronized void stopPolling(Long applicationId) {
         ScheduledFuture<?> future = activePollers.remove(applicationId);
         if (future != null) {
             future.cancel(false);
@@ -289,7 +295,25 @@ public class StatusPollingOrchestrator {
     // against the streak pointer — recording a transition + broadcasting
     // only when the value actually changed. Returns the freshly-observed
     // value either way.
+    // One check at a time per application, from the health request to the stored
+    // result: otherwise two checks could record the same flip, or apply out of order.
+    private final ConcurrentHashMap<Long, ReentrantLock> checkLocks = new ConcurrentHashMap<>();
+
     private boolean runCheck(Long applicationId, boolean force) {
+        ReentrantLock lock = checkLocks.computeIfAbsent(applicationId, id -> new ReentrantLock());
+        if (force) {
+            lock.lock();
+        } else if (!lock.tryLock()) {
+            return isOnline(applicationId); // a scheduled tick just waits for the next one
+        }
+        try {
+            return checkAndReconcile(applicationId, force);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private boolean checkAndReconcile(Long applicationId, boolean force) {
         HealthDecision decision = healthCheckService.check(applicationId, force);
         if (decision == HealthDecision.NOT_CONFIGURED || decision == HealthDecision.UNCHANGED) {
             return isOnline(applicationId); // no health endpoint yet, or nothing new: keep last known state
@@ -315,15 +339,17 @@ public class StatusPollingOrchestrator {
         }
 
         Instant now = Instant.now();
-        transitionRepository.save(new ApplicationStatusTransition(applicationId, observedOnline, now));
-
-        if (hadStreakRow) {
-            ApplicationStatusStreak streak = existing.get();
-            streak.flipTo(observedOnline, now);
-            streakRepository.save(streak);
-        } else {
-            streakRepository.save(new ApplicationStatusStreak(applicationId, observedOnline, now));
-        }
+        // The history row and the current state are stored together or not at all.
+        transaction.executeWithoutResult(tx -> {
+            transitionRepository.save(new ApplicationStatusTransition(applicationId, observedOnline, now));
+            if (hadStreakRow) {
+                ApplicationStatusStreak streak = existing.get();
+                streak.flipTo(observedOnline, now);
+                streakRepository.save(streak);
+            } else {
+                streakRepository.save(new ApplicationStatusStreak(applicationId, observedOnline, now));
+            }
+        });
 
         broadcast.broadcastStatus(applicationId, observedOnline, now.toString());
         log.info("Application id={} transitioned to {}", applicationId, observedOnline ? "ONLINE" : "OFFLINE");
