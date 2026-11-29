@@ -13,7 +13,7 @@ A web-based administration tool for managing BPL (and future PCL) order applicat
 **Core Principles:**
 - **No mock mode** — every application is real, SSH-backed
 - **Security first** — encrypted credentials, session auth, strict CSP
-- **Operational simplicity** — single JAR + PostgreSQL, minimal moving parts
+- **Operational simplicity** — single JAR + a single SQLite file, minimal moving parts. One backend instance only (SQLite allows a single writer process); scaling out would mean moving back to a server database (the last PostgreSQL state is the git tag `pre-sqlite`).
 - **Auditability** — insert-only audit log, permanent history
 
 ---
@@ -28,13 +28,21 @@ A web-based administration tool for managing BPL (and future PCL) order applicat
 
 ### Rules
 - **No self-deletion** — no role can delete their own account
-- **Admin ceiling** — Admin cannot create/promote to Admin or Sys.Admin
+- **Admin ceiling** — Admin cannot create/promote to Admin or Sys.Admin, and cannot edit, delete or reset the password of an Admin or Sys.Admin account (their own included; they change their own password). Only Sys.Admin manages those accounts, and at least one Sys.Admin must always remain (`409 LAST_SYS_ADMIN`)
 - **Application assignment** — Users gain access via "Assigned Applications" (not "roles")
 - **Terminology:** "Role" = RBAC tier (SYS_ADMIN/ADMIN/USER). "Application Assignment" = per-application access grant.
 
 ---
 
 ## 3. Data Model
+
+> **The database is now SQLite.** The authoritative schema is
+> `backend/src/main/resources/db/migration/V1__sqlite_baseline.sql` (the old PostgreSQL migrations are
+> archived in `db/migration-postgres-archive/`). The PostgreSQL DDL in §3.1 below is the original design
+> and is kept for the data-model reasoning only; types differ in SQLite: timestamps are `INTEGER` epoch
+> milliseconds, UUIDs and IPs are `TEXT`, booleans are `INTEGER` 0/1, JSON is `TEXT` guarded by
+> `json_valid()`, ids are `INTEGER PRIMARY KEY AUTOINCREMENT` (never reused). Enum values (`users.role`,
+> `audit_logs.action_type`) have no DB `CHECK`; Java enforces them. See `DB-OPERATIONS.md`.
 
 ### 3.1 Tables
 
@@ -158,7 +166,7 @@ SHELLCHECK_UNAVAILABLE
 ```
 
 ### 3.3 Constraints & Conventions
-- **All timestamps:** `TIMESTAMPTZ` (UTC in DB)
+- **All timestamps:** UTC instants, stored as `INTEGER` epoch milliseconds in SQLite (set by Java, no DB defaults)
 - **Soft delete:** `deleted_at` on `users` only; all user queries filter `WHERE deleted_at IS NULL`
 - **Hard delete:** `applications` has no `deleted_at` column — DELETE removes the row; dependent `user_application_assignments` and `application_log_lines` rows cascade via `ON DELETE CASCADE`
 - **Application names:** `^[a-zA-Z0-9_-]{1,64}$`, case-insensitive unique
@@ -202,6 +210,8 @@ SHELLCHECK_UNAVAILABLE
 | `SELF_DELETE_FORBIDDEN` | 403 | Self-account deletion |
 | `DUPLICATE_NAME` | 409 | User/application name conflict |
 | `IDEMPOTENCY_CONFLICT` | 409 | Duplicate idempotency key |
+| `DATABASE_BUSY` | 503 | SQLite write lock not available within busy_timeout; retry (`Retry-After: 1`) |
+| `RATE_LIMITED` | 429 | Too many requests or password attempts; wait for `Retry-After` seconds |
 
 ### 4.3 Endpoints
 
@@ -271,6 +281,8 @@ SHELLCHECK_UNAVAILABLE
 
 ## 6. Application Lifecycle
 
+Start, stop, edit and delete of one application never run at the same time; a second request gets `409 APPLICATION_BUSY`.
+
 ### 6.1 Status States
 ```
 STOPPED → STARTING → RUNNING
@@ -314,8 +326,8 @@ STOPPED → STARTING → RUNNING
 1. Run `log_script` via SSH (15s timeout) → ordered lines (oldest→newest)
 2. Each line prefixed with epoch ms: `1725638400123 [INFO] message`
 3. Recall last saved `content` for this application
-4. Search new batch **backward** for matching content
-5. Lines after match = new → append with monotonic `line_number`, trim to 500
+4. Search the new batch **backward** for the place where the stored lines end, comparing the whole run of stored lines that fits, not only the last one (which may repeat). If no run matches, search backward for the last stored line alone. The poller's own `[ERROR]` lines are left out of this comparison
+5. Lines after the match = new → append with monotonic `line_number`, trim to 500
 6. **Fallback:** If last content not found → treat entire batch as new
 7. Broadcast new lines via WebSocket to `/topic/application-logs/{applicationId}`
 
@@ -331,13 +343,14 @@ tail -n "$LINES" "$LOG_FILE" 2>/dev/null | awk '{printf "%d %s\n", systime()*100
 - Connection/auth failure → write `[ERROR] Log poll failed: <reason>` to application log stream
 - Invalidate cached SSH connection → lazy reconnect on next tick
 - No silent retries, no swallowing
+- The same failure repeating is recorded once, until a poll succeeds or the reason changes, so it cannot push the real log out of the 500 kept lines
 
 ---
 
 ## 8. Security
 
 ### 8.1 Authentication
-- **Session-based** (Spring Session JDBC → PostgreSQL)
+- **Session-based** (Spring Session JDBC → SQLite)
 - **Cookie:** `HttpOnly`, `Secure` (prod), `SameSite=Strict`, `Path=/`, 8h TTL
 - **Password hash:** bcrypt (Spring Security default)
 - **Must-change-password:** Forced on first login after creation/reset
@@ -364,15 +377,28 @@ script-src 'self';
 style-src 'self' 'unsafe-inline';
 img-src 'self' data:;
 font-src 'self';
-connect-src 'self' wss:;
+connect-src 'self';
+object-src 'none';
 frame-ancestors 'none';
 base-uri 'self';
 form-action 'self'
 ```
 
+### CSRF
+Every request other than GET, HEAD, OPTIONS and TRACE must carry the header `X-BPL-CSRF` (any value), or it gets `403`, code `CSRF_REJECTED`. `SameSite=Strict` alone does not cover other ports or sibling subdomains. Another origin cannot add the header without a CORS preflight, which the backend does not approve; do not enable CORS for other origins without replacing this. Scripts calling the API must send it too.
+
 ### 8.6 Rate Limiting
-- **Login:** 10 req/s per IP (Caddy)
-- **API:** Bucket4j per-user + per-IP (configurable)
+All limits are enforced by the backend (Bucket4j, in memory); the stock Caddy image has no rate limiter. A blocked request gets `429`, code `RATE_LIMITED`, and `Retry-After`.
+
+| Limit | Default | Setting (`rate-limit.*`) |
+|---|---|---|
+| Sign-in requests per address | 10 per second | `login-per-second` |
+| Password attempts per username + address (sign-in and change-password); a correct password resets it | 10, refilled over 15 minutes | `login-failures`, `login-failure-window` |
+| API and WebSocket handshakes per user | 1200 per minute | `api-per-user-per-minute` |
+| API and WebSocket handshakes per address | 6000 per minute | `api-per-ip-per-minute` |
+
+- `rate-limit.trust-forwarded-for` (default `false`): take the client address from the last `X-Forwarded-For` entry. Turn on only when the backend is reachable solely through the proxy (docker-compose does).
+- Not covered: guessing spread across many addresses. `/actuator/*` is not limited.
 - **WS:** Connection limits (§5.4)
 
 ---
@@ -442,16 +468,14 @@ BPL-Order-Application-Admin/
 ### 11.1 Docker Compose (Production)
 ```yaml
 services:
-  postgres:     postgres:16-alpine (SSL, scram-sha-256)
-  backend:      Distroless Java 25, read-only, non-root
+  backend:      Distroless Java 25, read-only, non-root; SQLite file on the bplData volume (/data), nightly backups on bplBackups (/backups)
   frontend:     Nginx + Brotli, read-only
-  caddy:        TLS termination, security headers, rate limit
+  caddy:        TLS termination, security headers
 ```
 
 ### 11.2 Secrets (External)
 | Secret | Rotation |
 |---|---|
-| `DB_PASSWORD` | 90 days |
 | `JASYPT_PASSWORD` | 180 days |
 | `KEYSTORE_PASSWORD` | 180 days |
 | TLS certs | 90 days (Caddy auto) |
@@ -467,7 +491,8 @@ services:
 
 ### 12.1 First Sys.Admin Bootstrap
 1. Flyway migration inserts seeded Sys.Admin
-2. Initial password shown once at deploy (logs/secret)
+2. The initial password is written once to a private file, never to the logs: `app.bootstrap.sysadmin.password-file`
+   (prod: `/data/initial-admin-password.txt`, override with `ADMIN_PASSWORD_FILE`). See DB-OPERATIONS.md.
 3. First login → forced password change
 
 ### 12.2 Password Reset (Admin → User)
@@ -502,7 +527,7 @@ services:
 
 ### 12.4 Backup/Restore
 - **Application:** None (Flyway forward-only)
-- **Database:** Infra responsibility (pg_dump / WAL-G / managed PG)
+- **Database:** nightly `VACUUM INTO` backups written by the app to `/backups` (14 days kept), plus an off-host copy that infra must arrange. Restore procedure and rules: `DB-OPERATIONS.md`
 
 ---
 
@@ -525,14 +550,20 @@ spring:
       http-only: true
       same-site: strict
   datasource:
+    # DB_PATH has no default in prod (fails fast). Pragmas are per connection, set in the URL.
+    url: jdbc:sqlite:${DB_PATH}?foreign_keys=on&busy_timeout=10000&journal_mode=WAL&synchronous=NORMAL&transaction_mode=IMMEDIATE
     hikari:
-      maximum-pool-size: 20
-      minimum-idle: 5
-      connection-timeout: 5000
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 15000   # must exceed busy_timeout
   flyway:
     baseline-on-migrate: true
     validate-on-migrate: true
     out-of-order: false
+app:
+  backup:
+    dir: ${BACKUP_DIR:/backups}
+    retention-days: 14
 management:
   endpoints:
     web:
@@ -542,8 +573,9 @@ management:
     health:
       show-details: never
 logging:
-  pattern:
-    console: '{"ts":"%d{ISO8601}","lvl":"%level","tid":"%X{traceId}","sid":"%X{spanId}","logger":"%logger","msg":"%msg"}%n'
+  structured:
+    format:
+      console: logstash
 ```
 
 ### 13.2 SSH Timeouts (Per Application, Configurable)

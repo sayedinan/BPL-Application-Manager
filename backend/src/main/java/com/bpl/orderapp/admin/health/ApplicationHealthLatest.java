@@ -30,7 +30,7 @@ public class ApplicationHealthLatest {
     @Column(name = "status", length = 16)
     private String status;
 
-    // JSON text, normalized to the contract shape. Plain text column.
+    // JSON text, normalized to the contract shape. TEXT column guarded by json_valid().
     @Column(name = "payload")
     private String payload;
 

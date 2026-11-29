@@ -1,5 +1,10 @@
 package com.bpl.orderapp.admin.security;
 
+import com.bpl.orderapp.admin.user.UserRepository;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import com.bpl.orderapp.admin.ratelimit.ClientAddress;
+import com.bpl.orderapp.admin.ratelimit.RateLimitFilter;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -9,6 +14,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
 
 /**
  * Spring Security filter chain (SPEC §8.1, §8.2).
@@ -38,10 +45,6 @@ import org.springframework.security.web.context.SecurityContextRepository;
  *
  * <h2>What this configuration does NOT do</h2>
  * <ul>
- *   <li>It does not enforce the mustChangePassword lock. That
- *       rule is fundamentally a frontend concern (route guard);
- *       server-side enforcement is forward-looking and lands
- *       with a more complete filter chain.</li>
  *   <li>It does not enforce Admin+ on the user-management
  *       endpoints. The reset-password controller documents this
  *       gap; a future filter chain will add role-based access
@@ -62,22 +65,29 @@ import org.springframework.security.web.context.SecurityContextRepository;
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
+    /**
+     * SPEC §8.5. The Caddyfile sends this same policy for the web page itself; a
+     * test fails if the two drift apart. {@code 'self'} also covers the same-origin
+     * WebSocket.
+     */
+    static final String CONTENT_SECURITY_POLICY =
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+        + "font-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; "
+        + "base-uri 'self'; form-action 'self'";
+
+    static final String PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            ClientAddress clientAddress,
+            UserRepository userRepository,
+            @Value("${rate-limit.login-per-second:10}") int loginPerSecond,
+            @Value("${rate-limit.api-per-ip-per-minute:6000}") int apiPerAddressPerMinute,
+            @Value("${rate-limit.api-per-user-per-minute:1200}") int apiPerUserPerMinute) throws Exception {
         http
-            // CSRF is disabled for the API endpoints. The session
-            // cookie is HttpOnly + SameSite=Strict, which means
-            // cross-origin browser requests cannot read the
-            // cookie value, so a CSRF attack against a same-origin
-            // browser-context request would need the victim's
-            // browser to actively fetch a cross-origin URL. For
-            // a pure JSON API consumed by the SPA, the cookie's
-            // SameSite=Strict attribute is the primary defense;
-            // CSRF tokens add ceremony without a corresponding
-            // security gain. If a future browser-context
-            // endpoint changes this calculus, re-enable CSRF and
-            // issue tokens to the SPA on session creation.
+            // Spring's token-based CSRF is off; CsrfHeaderFilter below requires a
+            // custom header on every state-changing request instead.
             .csrf(csrf -> csrf.disable())
 
             // Permitted paths. Login is the entry point; /auth/me
@@ -112,6 +122,21 @@ public class SecurityConfig {
             .sessionManagement(session -> session
                 .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
             )
+
+            // Browser security headers. Spring already adds nosniff,
+            // X-Frame-Options: DENY and, over HTTPS, HSTS.
+            .headers(headers -> headers
+                .contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY))
+                .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
+                .addHeaderWriter(new StaticHeadersWriter("Permissions-Policy", PERMISSIONS_POLICY)))
+
+            // After the session's user is loaded, so limits can be per user.
+            .addFilterAfter(new RateLimitFilter(clientAddress, loginPerSecond,
+                apiPerAddressPerMinute, apiPerUserPerMinute), SecurityContextHolderFilter.class)
+
+            // CSRF defence (see CsrfHeaderFilter). Both run in the order added here.
+            .addFilterBefore(new CsrfHeaderFilter(), AuthorizationFilter.class)
+            .addFilterBefore(new PasswordChangeRequiredFilter(userRepository), AuthorizationFilter.class)
 
             // Absolute 90-day cap on any login, including sliding
             // "remember me" sessions. Runs before the context is loaded,

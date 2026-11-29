@@ -24,6 +24,9 @@
 const API_BASE = '/api/v1';
 const LOGIN_PATH = '/login';
 
+/** The server refuses state-changing requests without this (CSRF defence). */
+export const CSRF_HEADERS = { 'X-BPL-CSRF': '1' } as const;
+
 export class ApiError extends Error {
   public readonly status: number;
   public readonly code: string | null;
@@ -62,6 +65,7 @@ interface ProblemDetail {
   title?: string;
   status?: number;
   detail?: string;
+  message?: string;
   instance?: string;
   code?: string;
   details?: unknown;
@@ -94,6 +98,7 @@ export async function apiFetch<T>(
     credentials: 'include', // SPEC §8.4 — send the HttpOnly cookie
     headers: {
       Accept: 'application/json',
+      ...CSRF_HEADERS,
       ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
     },
     ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
@@ -144,9 +149,10 @@ export async function apiFetch<T>(
     const code = isProblemDetail(parsed) && typeof parsed.code === 'string'
       ? parsed.code
       : null;
-    const detail = isProblemDetail(parsed) && typeof parsed.detail === 'string'
-      ? parsed.detail
-      : response.statusText;
+    // A few endpoints (the SSH connection test) answer with their own body
+    // shape, which explains the failure in `message` instead of `detail`.
+    const detail = [parsed?.detail, parsed?.message].find((text) => typeof text === 'string')
+      ?? response.statusText;
     const details = isProblemDetail(parsed) ? parsed.details ?? null : null;
     throw new ApiError(
       detail || `HTTP ${response.status}`,

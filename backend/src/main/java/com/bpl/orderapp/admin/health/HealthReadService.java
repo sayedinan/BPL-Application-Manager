@@ -98,13 +98,14 @@ public class HealthReadService {
         }
     }
 
-    // The payload column holds the JSON as text.
-    private JsonNode parseJson(String json) {
-        if (json == null) {
+    // The payload column is JSONB, which the driver hands back as a
+    // PGobject; its string form is the JSON text.
+    private JsonNode parseJson(Object jsonb) {
+        if (jsonb == null) {
             return null;
         }
         try {
-            return mapper.readTree(json);
+            return mapper.readTree(jsonb.toString());
         } catch (Exception e) {
             return null;
         }

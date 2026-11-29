@@ -76,6 +76,16 @@ interface ApplicationRowProps {
   onRequestStop: (app: ApplicationSummary) => void;
 }
 
+/** Status colour for the row's left edge (the badge still says it in words). */
+const EDGE: Record<string, string> = {
+  online: 'before:bg-ok',
+  offline: 'before:bg-idle',
+  pending: 'before:bg-warn',
+  error: 'before:bg-danger',
+  neutral: 'before:bg-accent',
+  maintenance: 'before:bg-maint',
+};
+
 // 44px tall on touch, compact on pointer devices.
 const ACTION_SIZE = 'min-h-11 min-w-[4.5rem] md:min-h-0';
 
@@ -94,19 +104,21 @@ export function ApplicationRow({
   const monitored = health?.monitored === true;
 
   return (
-    <li className={`${ROW_GRID} px-4 py-3 transition-theme hover:bg-sunken/50`}>
+    <li
+      className={`${ROW_GRID} relative px-4 py-3.5 transition-theme before:absolute before:inset-y-0 before:left-0 before:w-1 hover:bg-sunken ${EDGE[badge.tone]}`}
+    >
       {/* DOM order is name, action, strip so keyboard and screen-reader order reads
           "name, Start/Stop" first; md:order-* puts the status column first visually.
-          On phones the badge sits on the name line (saves a row); on wide screens
-          it is its own column. */}
+          On phones the badge sits above the name, which wraps so similar names stay
+          distinct next to Start/Stop; on wide screens the badge is its own column. */}
       <div className="min-w-0 md:order-2">
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 flex-col items-start gap-1 md:flex-row md:items-center md:gap-2">
           <span className="shrink-0 md:hidden">
             <Badge tone={badge.tone}>{badge.label}</Badge>
           </span>
           <Link
             to={appPath(app.name)}
-            className="block truncate font-medium text-ink hover:text-accent hover:underline"
+            className="block max-w-full [overflow-wrap:anywhere] font-semibold text-ink hover:text-accent hover:underline md:truncate"
             title={`${app.name}: open details`}
           >
             {app.name}

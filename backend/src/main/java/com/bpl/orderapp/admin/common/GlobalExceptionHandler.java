@@ -41,6 +41,35 @@ public class GlobalExceptionHandler {
 
     private static final String ERROR_TYPE_BASE = "https://errors.bpl-orderapp.com/";
 
+    @ExceptionHandler(com.bpl.orderapp.admin.ratelimit.TooManyRequestsException.class)
+    public ResponseEntity<ProblemDetail> handleTooManyRequests(
+            com.bpl.orderapp.admin.ratelimit.TooManyRequestsException ex) {
+        ProblemDetail pd = baseProblem(ErrorCode.RATE_LIMITED, HttpStatus.TOO_MANY_REQUESTS,
+            "Too many attempts. Please wait a few minutes and try again.");
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+            .header("Retry-After", Long.toString(ex.retryAfterSeconds()))
+            .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+            .body(pd);
+    }
+
+    @ExceptionHandler(com.bpl.orderapp.admin.application.ApplicationBusyException.class)
+    public ResponseEntity<ProblemDetail> handleApplicationBusy(
+            com.bpl.orderapp.admin.application.ApplicationBusyException ex) {
+        return conflict("APPLICATION_BUSY",
+            "Another action is already running for this application. Try again when it finishes.");
+    }
+
+    @ExceptionHandler(com.bpl.orderapp.admin.user.LastSysAdminException.class)
+    public ResponseEntity<ProblemDetail> handleLastSysAdmin(com.bpl.orderapp.admin.user.LastSysAdminException ex) {
+        return conflict("LAST_SYS_ADMIN", "At least one Sys.Admin must remain.");
+    }
+
+    private ResponseEntity<ProblemDetail> conflict(String code, String detail) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+            .body(baseProblem(code, HttpStatus.CONFLICT, detail));
+    }
+
     @ExceptionHandler(InvalidCredentialsException.class)
     public ResponseEntity<ProblemDetail> handleInvalidCredentials(InvalidCredentialsException ex) {
         // The detail message is generic by design — never reveal
@@ -289,6 +318,26 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT)
             .contentType(MediaType.APPLICATION_PROBLEM_JSON)
             .body(pd);
+    }
+
+    // More specific than the catch-all below, but DataIntegrityViolationException
+    // (a DataAccessException subtype) still goes to its own handler above.
+    @ExceptionHandler({
+        org.springframework.dao.DataAccessException.class,
+        org.springframework.transaction.TransactionException.class,
+        jakarta.persistence.PersistenceException.class
+    })
+    public ResponseEntity<ProblemDetail> handleDataAccess(Exception ex) {
+        if (SqliteLock.isLockTimeout(ex)) {
+            log.warn("Database busy (write lock timeout): {}", ex.toString());
+            ProblemDetail pd = baseProblem(ErrorCode.DATABASE_BUSY, HttpStatus.SERVICE_UNAVAILABLE,
+                "The service is busy. Please retry in a moment.");
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header("Retry-After", "1")
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(pd);
+        }
+        return handleAny(ex);
     }
 
     @ExceptionHandler(Exception.class)

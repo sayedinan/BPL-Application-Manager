@@ -1,3 +1,5 @@
+import { useToast } from '@/components/ui/Toast';
+import { CONTROL } from '@/components/ui/Field';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError } from '@/api/client';
 import { API } from '@/api/endpoints';
@@ -38,6 +40,9 @@ interface FormState {
   smsExternalOfflineMessage: string;
 }
 
+/** The body of a save: empty unless there is something to tell the user. */
+type SaveResult = { warning?: string } | undefined;
+
 const EMPTY_FORM: FormState = {
   name: '', serverIp: '', sshUsername: '', sshPassword: '', sshHostKeyFingerprint: '',
   startScript: '', stopScript: '', logScript: '',
@@ -45,13 +50,11 @@ const EMPTY_FORM: FormState = {
   smsStartMessage: '', smsStopMessage: '', smsExternalOnlineMessage: '', smsExternalOfflineMessage: '',
 };
 
-const inputClass =
-  'w-full rounded-xl border border-rule bg-panel shadow-sm px-3 py-2 text-sm text-ink ' +
-  'placeholder:text-muted/70 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 ' +
-  ' dark:bg-sunken';
-const labelClass = 'mb-1 block text-sm font-medium text-ink/80';
+const inputClass = CONTROL;
+const labelClass = 'mb-1 block text-sm font-medium text-ink';
 
 export function ApplicationsPage(): JSX.Element {
+  const toast = useToast();
   const [apps, setApps] = useState<ApplicationSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
@@ -82,6 +85,10 @@ export function ApplicationsPage(): JSX.Element {
 
   useEffect(() => { void loadApplications(); }, []);
 
+  function showWarning(result: SaveResult) {
+    if (result?.warning) toast.push('error', result.warning);
+  }
+
   function updateField<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }));
     if (key === 'serverIp' || key === 'sshUsername' || key === 'sshPassword') {
@@ -95,7 +102,7 @@ export function ApplicationsPage(): JSX.Element {
     if (!form.name.trim()) { setFormError('Name is required.'); return; }
     setSubmitting(true);
     try {
-      await api.post(API.APPLICATIONS.CREATE, {
+      const saved = await api.post<SaveResult>(API.APPLICATIONS.CREATE, {
         name: form.name, serverIp: form.serverIp, sshUsername: form.sshUsername,
         sshPassword: form.sshPassword, sshHostKeyFingerprint: form.sshHostKeyFingerprint,
         startScript: form.startScript, stopScript: form.stopScript, logScript: form.logScript,
@@ -104,6 +111,7 @@ export function ApplicationsPage(): JSX.Element {
         smsStartMessage: form.smsStartMessage, smsStopMessage: form.smsStopMessage,
         smsExternalOnlineMessage: form.smsExternalOnlineMessage, smsExternalOfflineMessage: form.smsExternalOfflineMessage,
       });
+      showWarning(saved);
       setForm(EMPTY_FORM);
       setShowForm(false);
       setTestStatus('untested');
@@ -180,7 +188,7 @@ export function ApplicationsPage(): JSX.Element {
     if (!form.name.trim()) { setFormError('Name is required.'); return; }
     setSubmitting(true);
     try {
-      await api.put(API.APPLICATIONS.UPDATE(editingId), {
+      const saved = await api.put<SaveResult>(API.APPLICATIONS.UPDATE(editingId), {
         name: form.name, serverIp: form.serverIp, sshUsername: form.sshUsername,
         sshPassword: form.sshPassword || undefined,
         sshHostKeyFingerprint: form.sshHostKeyFingerprint || undefined,
@@ -190,6 +198,7 @@ export function ApplicationsPage(): JSX.Element {
         smsStartMessage: form.smsStartMessage, smsStopMessage: form.smsStopMessage,
         smsExternalOnlineMessage: form.smsExternalOnlineMessage, smsExternalOfflineMessage: form.smsExternalOfflineMessage,
       });
+      showWarning(saved);
       cancelEdit();
       await loadApplications();
     } catch (err) {
@@ -222,7 +231,7 @@ export function ApplicationsPage(): JSX.Element {
   const formOpen = showForm || (editingId !== null && !loadingEdit);
 
   return (
-    <div className="p-6 sm:p-8 max-w-6xl mx-auto">
+    <div className="page">
       <PageHeader
         title="Applications"
         description="SSH-backed order applications — create, edit, and monitor."
@@ -272,11 +281,12 @@ export function ApplicationsPage(): JSX.Element {
       {formOpen && (
         <Modal
           widthClass="max-w-xl"
-          onClose={() => { if (editingId !== null) cancelEdit(); else setShowForm(false); }}
+          // Closing discards what was typed, so the SSH password does not stay in memory.
+          onClose={() => { cancelEdit(); setShowForm(false); }}
         >
           <form onSubmit={editingId !== null ? handleUpdate : handleCreate} noValidate>
-            <div className="border-b border-rule bg-sunken px-5 py-3">
-              <h2 className="text-base font-semibold text-ink dark:text-white">
+            <div className="border-b border-rule px-5 py-3.5">
+              <h2 className="text-base font-semibold text-ink">
                 {editingId !== null ? 'Edit Application' : 'New Application'}
               </h2>
             </div>
@@ -340,7 +350,7 @@ export function ApplicationsPage(): JSX.Element {
               <textarea value={form.logScript} onChange={(e) => updateField('logScript', e.target.value)} className={`${inputClass} font-mono`} rows={3} required />
             </label>
             <div className="mt-6 mb-5 border-t border-rule pt-4">
-              <h3 className="mb-1 text-sm font-semibold text-ink dark:text-white">Custom notification messages</h3>
+              <h3 className="mb-1 text-sm font-semibold text-ink">Custom notification messages</h3>
               <p className="mb-4 text-xs text-muted">
                 Optional. Leave blank to use the default wording. Placeholders: <code>{'{appName}'}</code>, <code>{'{actor}'}</code>, <code>{'{role}'}</code>, <code>{'{timestamp}'}</code> ({'{actor}'}/{'{role}'} only apply to Start/Stop — external events have no logged-in actor).
               </p>
@@ -404,23 +414,29 @@ export function ApplicationsPage(): JSX.Element {
           </Card>
         ) : (
           <Card className="overflow-x-auto">
-            <table className="w-full min-w-[20rem] text-sm">
+            <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-rule bg-sunken text-left text-xs font-medium text-muted">
-                  <th className="px-4 py-3 font-medium">Name</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 font-medium text-right">Actions</th>
+                <tr className="border-b border-rule bg-sunken text-left text-xs font-semibold uppercase tracking-wider text-muted">
+                  <th className="px-3 py-3 font-semibold sm:px-4">Name</th>
+                  <th className="hidden px-4 py-3 font-semibold sm:table-cell">Status</th>
+                  <th className="px-3 py-3 font-semibold text-right sm:px-4">Actions</th>
                 </tr>
               </thead>
               <tbody className="bg-panel">
                 {apps.map((app) => (
-                  <tr key={app.id} className="border-b border-rule last:border-0">
-                    <td className="px-4 py-3 font-medium text-ink dark:text-white">{app.name}</td>
-                    <td className="px-4 py-3">
+                  <tr key={app.id} className="border-b border-rule transition-theme last:border-0 hover:bg-sunken">
+                    <td className="px-3 py-3 [overflow-wrap:anywhere] sm:[overflow-wrap:normal] font-medium text-ink sm:px-4">
+                      {app.name}
+                      {/* Phones have no room for a Status column. */}
+                      <div className="mt-1 sm:hidden">
+                        <Badge tone={app.online ? 'online' : 'offline'}>{app.online ? 'Online' : 'Offline'}</Badge>
+                      </div>
+                    </td>
+                    <td className="hidden px-4 py-3 sm:table-cell">
                       <Badge tone={app.online ? 'online' : 'offline'}>{app.online ? 'Online' : 'Offline'}</Badge>
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end gap-2">
+                    <td className="px-3 py-3 sm:px-4">
+                      <div className="ml-auto grid w-36 grid-cols-2 gap-2 sm:flex sm:w-auto sm:justify-end">
                         <Button size="sm" variant="secondary" onClick={() => setHealthApp(app)}>
                           Health
                         </Button>
@@ -438,7 +454,7 @@ export function ApplicationsPage(): JSX.Element {
                         </Button>
                         <Button
                           size="sm"
-                          variant="danger"
+                          variant="dangerOutline"
                           disabled={app.online || deletingId === app.id}
                           onClick={() => handleDelete(app)}
                           title={app.online ? 'Must be Offline to delete' : undefined}

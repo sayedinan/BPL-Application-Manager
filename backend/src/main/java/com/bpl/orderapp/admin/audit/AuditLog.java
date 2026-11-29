@@ -1,5 +1,6 @@
 package com.bpl.orderapp.admin.audit;
 
+import com.bpl.orderapp.admin.common.JsonMapConverter;
 import jakarta.persistence.*;
 import org.hibernate.annotations.Immutable;
 
