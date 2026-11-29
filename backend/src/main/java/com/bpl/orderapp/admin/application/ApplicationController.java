@@ -48,8 +48,12 @@ public class ApplicationController {
     private static final long START_CONFIRMATION_TIMEOUT_MS = 60_000;
     private static final long STOP_CONFIRMATION_TIMEOUT_MS = 15_000;
     private static final long CONFIRMATION_POLL_INTERVAL_MS = 1_000;
+    /** Matches the column length for application names and SSH usernames. */
+    private static final int MAX_NAME_LENGTH = 64;
 
     private final AuditLogReader auditLogReader;
+    // Injected by Spring; the default only serves a controller built by hand.
+    @org.springframework.beans.factory.annotation.Autowired
     private ShellCheckValidator shellCheck = new ShellCheckValidator();
     private final java.util.Set<Long> busy = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final SshCredentialCipher cipher;
@@ -259,17 +263,18 @@ public class ApplicationController {
     @PostMapping
     public ResponseEntity<Map<String, Object>> createApplication(@RequestBody Map<String, Object> req, HttpServletRequest httpRequest) {
         accessGuard.require(Action.CREATE_APPLICATION);
-        String name = (String) req.get("name");
+        requireTextFields(req);
+        String name = requireName(req, "name", "Name");
         String serverIp = (String) req.get("serverIp");
         java.net.InetAddress serverAddress = IpAddresses.parseIpv4(serverIp);
         if (name != null && applicationRepository.existsByNameIgnoreCase(name)) {
             throw com.bpl.orderapp.admin.common.DuplicateNameException.application(name);
         }
-        String sshUsername = (String) req.get("sshUsername");
-        String sshPassword = (String) req.get("sshPassword");
-        String startScript = (String) req.get("startScript");
-        String stopScript = (String) req.get("stopScript");
-        String logScript = (String) req.get("logScript");
+        String sshUsername = requireSshUsername(req);
+        String sshPassword = requireNonBlank(req, "sshPassword", "SSH password");
+        String startScript = requireNonBlank(req, "startScript", "Start script");
+        String stopScript = requireNonBlank(req, "stopScript", "Stop script");
+        String logScript = requireNonBlank(req, "logScript", "Log script");
         String emailStartMessage = (String) req.get("emailStartMessage");
         String emailStopMessage = (String) req.get("emailStopMessage");
         String emailExternalOnlineMessage = (String) req.get("emailExternalOnlineMessage");
@@ -573,12 +578,13 @@ public class ApplicationController {
             return ResponseEntity.status(403).build();
         }
 
-        String name = (String) req.get("name");
+        requireTextFields(req);
+        String name = requireName(req, "name", "Name");
         String serverIp = (String) req.get("serverIp");
-        String sshUsername = (String) req.get("sshUsername");
-        String startScript = (String) req.get("startScript");
-        String stopScript = (String) req.get("stopScript");
-        String logScript = (String) req.get("logScript");
+        String sshUsername = requireSshUsername(req);
+        String startScript = requireNonBlank(req, "startScript", "Start script");
+        String stopScript = requireNonBlank(req, "stopScript", "Stop script");
+        String logScript = requireNonBlank(req, "logScript", "Log script");
         String emailStartMessage = (String) req.get("emailStartMessage");
         String emailStopMessage = (String) req.get("emailStopMessage");
         String emailExternalOnlineMessage = (String) req.get("emailExternalOnlineMessage");
@@ -707,6 +713,44 @@ public class ApplicationController {
                 org.springframework.http.HttpStatus.CONFLICT,
                 "Set up health monitoring for this application before starting or stopping it.");
         }
+    }
+
+    // The body is a plain map, so its types and required fields are checked here.
+    private static void requireTextFields(Map<String, Object> req) {
+        for (Map.Entry<String, Object> field : req.entrySet()) {
+            if (field.getValue() != null && !(field.getValue() instanceof String)) {
+                throw invalid(field.getKey() + " must be text");
+            }
+        }
+    }
+
+    private static String requireNonBlank(Map<String, Object> req, String key, String label) {
+        String value = (String) req.get(key);
+        if (value == null || value.isBlank()) {
+            throw invalid(label + " is required");
+        }
+        return value;
+    }
+
+    private static String requireName(Map<String, Object> req, String key, String label) {
+        String value = requireNonBlank(req, key, label);
+        if (value.length() > MAX_NAME_LENGTH || value.chars().anyMatch(Character::isISOControl)) {
+            throw invalid(label + " must be at most " + MAX_NAME_LENGTH + " characters, on one line");
+        }
+        return value;
+    }
+
+    private static String requireSshUsername(Map<String, Object> req) {
+        String value = requireName(req, "sshUsername", "SSH username");
+        if (value.chars().anyMatch(Character::isWhitespace)) {
+            throw invalid("SSH username must not contain spaces");
+        }
+        return value;
+    }
+
+    private static org.springframework.web.server.ResponseStatusException invalid(String reason) {
+        return new org.springframework.web.server.ResponseStatusException(
+            org.springframework.http.HttpStatus.BAD_REQUEST, reason);
     }
 
     private void rejectIfAnySmsTooLong(String... smsMessages) {
