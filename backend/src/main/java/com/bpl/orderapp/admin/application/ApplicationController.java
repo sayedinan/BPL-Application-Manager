@@ -209,7 +209,8 @@ public class ApplicationController {
     }
 
     @PostMapping("/test-connection")
-    public ResponseEntity<Map<String, Object>> testConnection(@RequestBody Map<String, Object> req) {
+    public ResponseEntity<Map<String, Object>> testConnection(@RequestBody Map<String, Object> req,
+            HttpServletRequest httpRequest) {
         accessGuard.require(Action.UPDATE_APPLICATION);
         String serverIp = (String) req.get("serverIp");
         String sshUsername = (String) req.get("sshUsername");
@@ -222,25 +223,36 @@ public class ApplicationController {
             return ResponseEntity.status(400).body(err);
         }
         try {
-            String encPass = cipher.encrypt(sshPassword);
-            String plainPass = cipher.decrypt(encPass);
-            com.jcraft.jsch.Session session = sshConnection.openUncached(serverIp, sshUsername, plainPass, sshHostKeyFingerprint);
-            String presentedFingerprint;
-            try {
-                presentedFingerprint = session.getHostKey().getFingerPrint(new com.jcraft.jsch.JSch());
-            } finally {
-                session.disconnect();
-            }
             Map<String, Object> ok = new HashMap<>();
+            if (sshHostKeyFingerprint == null || sshHostKeyFingerprint.isBlank()) {
+                // First step: show the key. The password is only sent once it is confirmed.
+                ok.put("status", "CONFIRM_HOST_KEY");
+                ok.put("fingerprint", sshConnection.readHostKeyFingerprint(serverIp, sshUsername));
+                return ResponseEntity.ok(ok);
+            }
+            sshConnection.openUncached(serverIp, sshUsername, sshPassword, sshHostKeyFingerprint).disconnect();
+            auditConnectionTest(serverIp, sshUsername, "SUCCESS", httpRequest);
             ok.put("status", "OK");
-            ok.put("fingerprint", presentedFingerprint);
+            ok.put("fingerprint", sshHostKeyFingerprint.trim());
             return ResponseEntity.ok(ok);
         } catch (Exception e) {
             log.error("SSH connection test failed for server={}", serverIp, e);
+            auditConnectionTest(serverIp, sshUsername, "FAILURE", httpRequest);
             Map<String, Object> fail = new HashMap<>();
             fail.put("status", "SSH_CONNECTION_FAILED");
             fail.put("message", e instanceof SecurityException ? "SSH host key fingerprint mismatch" : "Could not establish an SSH connection with the supplied details");
             return ResponseEntity.status(502).body(fail);
+        }
+    }
+
+    private void auditConnectionTest(String serverIp, String sshUsername, String result,
+            HttpServletRequest httpRequest) {
+        try {
+            var actor = currentActor();
+            auditWriter.write("TEST_CONNECTION", actor.get("username"), actor.get("role"), null, null, null,
+                Map.of("serverIp", serverIp, "sshUsername", String.valueOf(sshUsername)), result, httpRequest);
+        } catch (Exception auditEx) {
+            log.warn("Audit write failed for TEST_CONNECTION", auditEx);
         }
     }
 

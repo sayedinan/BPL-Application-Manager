@@ -66,24 +66,45 @@ public class SshConnection {
         return openSession(host, user, pass, fingerprint);
     }
 
-    private Session openSession(String host, String user, String pass, String fingerprint) throws Exception {
+    /**
+     * Reads the server's host key fingerprint without signing in. No password is
+     * given, and the handshake is refused as soon as the key has been seen.
+     */
+    public String readHostKeyFingerprint(String host, String user) throws Exception {
         JSch jsch = new JSch();
-        boolean pinned = fingerprint != null && !fingerprint.isBlank();
-        if (pinned) {
-            // Verify the host key DURING key exchange, i.e. before the
-            // password is sent. StrictHostKeyChecking=yes plus a repository
-            // that only accepts the expected fingerprint makes JSch abort
-            // otherwise.
-            jsch.setHostKeyRepository(new FingerprintRepository(jsch, fingerprint.trim()));
+        FingerprintRepository seen = new FingerprintRepository(jsch, null);
+        jsch.setHostKeyRepository(seen);
+        Session s = jsch.getSession(user, host, 22);
+        s.setConfig("StrictHostKeyChecking", "yes");
+        try {
+            s.connect(10000);
+        } catch (JSchException e) {
+            if (seen.presented == null) {
+                throw e; // failed before the server showed its key
+            }
+        } finally {
+            s.disconnect();
         }
+        return seen.presented;
+    }
+
+    private Session openSession(String host, String user, String pass, String fingerprint) throws Exception {
+        if (fingerprint == null || fingerprint.isBlank()) {
+            throw new SecurityException("SSH_AUTH_FAILED: a host key fingerprint is required");
+        }
+        JSch jsch = new JSch();
+        // Verify the host key DURING key exchange, i.e. before the password is sent.
+        // StrictHostKeyChecking=yes plus a repository that only accepts the expected
+        // fingerprint makes JSch abort otherwise.
+        jsch.setHostKeyRepository(new FingerprintRepository(jsch, fingerprint.trim()));
         Session s = jsch.getSession(user, host, 22);
         s.setPassword(pass);
-        s.setConfig("StrictHostKeyChecking", pinned ? "yes" : "no");
+        s.setConfig("StrictHostKeyChecking", "yes");
         try {
             s.connect(10000);
         } catch (JSchException e) {
             String m = String.valueOf(e.getMessage());
-            if (pinned && (m.contains("HostKey") || m.contains("reject"))) {
+            if ((m.contains("HostKey") || m.contains("reject"))) {
                 throw new SecurityException("SSH_AUTH_FAILED: host key fingerprint mismatch");
             }
             throw e;
@@ -93,12 +114,14 @@ public class SshConnection {
 
     private static final class FingerprintRepository implements HostKeyRepository {
         private final JSch jsch;
-        private final String expected;
+        private final String expected; // null: accept nothing, only record
+        private volatile String presented;
         FingerprintRepository(JSch jsch, String expected) { this.jsch = jsch; this.expected = expected; }
         @Override public int check(String host, byte[] key) {
             try {
                 HostKey hk = new HostKey(host, key);
-                return expected.equalsIgnoreCase(hk.getFingerPrint(jsch)) ? OK : NOT_INCLUDED;
+                presented = hk.getFingerPrint(jsch);
+                return expected != null && expected.equalsIgnoreCase(presented) ? OK : NOT_INCLUDED;
             } catch (JSchException e) {
                 return NOT_INCLUDED;
             }
