@@ -589,7 +589,17 @@ public class ApplicationController {
         Application app = applicationRepository.findById(id).orElseThrow(NotFoundException::new);
 
         String sshPassword = (String) req.get("sshPassword");
+        // Otherwise the stored password would be sent to a server it was never entered for.
+        boolean newHost = !serverAddress.equals(app.getServerIp());
+        if (newHost && (sshPassword == null || sshPassword.isBlank())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.BAD_REQUEST,
+                "The server address changed. Enter the SSH password again.");
+        }
         boolean validated = validateScripts(httpRequest, startScript, stopScript, logScript);
+        String oldHost = app.getServerIp() == null ? null : app.getServerIp().getHostAddress();
+        String oldUser = app.getSshUsername();
+        String oldFingerprint = app.getSshHostKeyFingerprint();
         app.setName(name);
         app.setServerIp(serverAddress);
         app.setSshUsername(sshUsername);
@@ -613,6 +623,8 @@ public class ApplicationController {
         app.setSmsExternalOnlineMessage(smsExternalOnlineMessage);
         app.setSmsExternalOfflineMessage(smsExternalOfflineMessage);
         applicationRepository.save(app);
+        // The next connection then uses the saved details, not a session opened with the old ones.
+        closeSshSessions(oldHost, oldUser, oldFingerprint);
 
         try {
             var actor = currentActor();
@@ -643,12 +655,7 @@ public class ApplicationController {
 
         statusPollingOrchestrator.stopPolling(id);
         logPollingOrchestrator.stopPolling(id);
-        // Both cached connections must be closed — status polling and
-        // log polling now live on independent sessions (SshConnection
-        // "status" vs "default" purpose; see the ssh-connection-handling
-        // skill update this implies).
-        sshConnection.closeConnection(host, user, fingerprint, "status");
-        sshConnection.closeConnection(host, user, fingerprint);
+        closeSshSessions(host, user, fingerprint);
 
         String deletedName = app.getName();
         applicationRepository.deleteById(id);
@@ -662,6 +669,11 @@ public class ApplicationController {
         }
 
         return ResponseEntity.noContent().build();
+    }
+
+    private void closeSshSessions(String host, String user, String fingerprint) {
+        sshConnection.closeConnection(host, user, fingerprint);
+        sshConnection.closeConnection(host, user, fingerprint, SshConnection.LOG_PURPOSE);
     }
 
     private String lastTransitionAt(Long id, boolean online) {

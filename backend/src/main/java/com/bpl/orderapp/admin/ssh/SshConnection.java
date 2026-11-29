@@ -15,6 +15,9 @@ public class SshConnection {
     private final Map<String, Session> sessionCache = new ConcurrentHashMap<>();
     private final Map<String, Object> locks = new ConcurrentHashMap<>();
 
+    /** Log polling has its own session, so dropping it cannot cut off a start or stop script. */
+    public static final String LOG_PURPOSE = "log";
+
     private static final int MAX_OUTPUT_CHARS = 1_000_000;
 
     @jakarta.annotation.PreDestroy
