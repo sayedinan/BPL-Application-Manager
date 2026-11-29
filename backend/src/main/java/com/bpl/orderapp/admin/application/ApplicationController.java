@@ -369,17 +369,20 @@ public class ApplicationController {
 
         if (!scriptSucceeded) {
             statusPollingOrchestrator.clearExpectedAction(id);
-            auditScriptFailure("START_APPLICATION", id, httpRequest);
+            auditFailure("START_APPLICATION", id, "SSH_COMMAND_FAILED", httpRequest);
             Map<String, Object> body = new HashMap<>();
             body.put("code", "SSH_COMMAND_FAILED");
             return ResponseEntity.status(502).body(body);
         }
 
         boolean confirmed = waitForConfirmedStatus(id, true, START_CONFIRMATION_TIMEOUT_MS);
-        statusPollingOrchestrator.clearExpectedAction(id);
         if (!confirmed) {
+            // The script ran, so the change may still arrive: keep remembering who asked for it.
+            statusPollingOrchestrator.awaitLateResult(id);
+            auditFailure("START_APPLICATION", id, "STATUS_CONFIRMATION_TIMEOUT", httpRequest);
             throw new StatusConfirmationTimeoutException(id, true);
         }
+        statusPollingOrchestrator.clearExpectedAction(id);
 
         Map<String, Object> body = new HashMap<>();
         body.put("online", true);
@@ -441,17 +444,20 @@ public class ApplicationController {
 
         if (!scriptSucceeded) {
             statusPollingOrchestrator.clearExpectedAction(id);
-            auditScriptFailure("STOP_APPLICATION", id, httpRequest);
+            auditFailure("STOP_APPLICATION", id, "SSH_COMMAND_FAILED", httpRequest);
             Map<String, Object> body = new HashMap<>();
             body.put("code", "SSH_COMMAND_FAILED");
             return ResponseEntity.status(502).body(body);
         }
 
         boolean confirmed = waitForConfirmedStatus(id, false, STOP_CONFIRMATION_TIMEOUT_MS);
-        statusPollingOrchestrator.clearExpectedAction(id);
         if (!confirmed) {
+            // The script ran, so the change may still arrive: keep remembering who asked for it.
+            statusPollingOrchestrator.awaitLateResult(id);
+            auditFailure("STOP_APPLICATION", id, "STATUS_CONFIRMATION_TIMEOUT", httpRequest);
             throw new StatusConfirmationTimeoutException(id, false);
         }
+        statusPollingOrchestrator.clearExpectedAction(id);
 
         Map<String, Object> body = new HashMap<>();
         body.put("online", false);
@@ -713,13 +719,13 @@ public class ApplicationController {
         }
     }
 
-    // A failed script is still an attempt by a real person, so it is audited too.
-    // Best-effort: an audit problem must not replace the script error the caller gets.
-    private void auditScriptFailure(String action, Long id, HttpServletRequest httpRequest) {
+    // A failed start or stop is still an attempt by a real person, so it is audited too.
+    // Best-effort: an audit problem must not replace the error the caller gets.
+    private void auditFailure(String action, Long id, String reason, HttpServletRequest httpRequest) {
         try {
             var actor = currentActor();
             auditWriter.write(action, actor.get("username"), actor.get("role"),
-                id, null, null, Map.of("reason", "SSH_COMMAND_FAILED"), "FAILURE", httpRequest);
+                id, null, null, Map.of("reason", reason), "FAILURE", httpRequest);
         } catch (Exception auditEx) {
             log.warn("Audit write failed for failed {} (id={})", action, id, auditEx);
         }

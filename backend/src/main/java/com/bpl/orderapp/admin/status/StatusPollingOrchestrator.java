@@ -166,11 +166,24 @@ public class StatusPollingOrchestrator {
     // by ApplicationController once confirmation finishes (success, failure or
     // timeout) - deliberately outlives pauseFor/resumeFor, because the flip is
     // detected AFTER the script ends.
-    private record PendingAction(String username, String role, boolean expectedOnline) {}
+    // lateUntil is set once the caller gave up waiting; until then it is null.
+    private record PendingAction(String username, String role, boolean expectedOnline, Instant lateUntil) {}
+    /** How long after giving up a matching flip still counts as that start/stop. */
+    private static final Duration LATE_RESULT_WINDOW = Duration.ofMinutes(5);
     private final ConcurrentHashMap<Long, PendingAction> pendingActions = new ConcurrentHashMap<>();
 
     public void expectAction(Long applicationId, String username, String role, boolean expectedOnline) {
-        pendingActions.put(applicationId, new PendingAction(username, role, expectedOnline));
+        pendingActions.put(applicationId, new PendingAction(username, role, expectedOnline, null));
+    }
+
+    /**
+     * The script ran but the new state was not confirmed in time. If it arrives
+     * shortly, it was caused from here and must not raise an "outside the
+     * dashboard" alert.
+     */
+    public void awaitLateResult(Long applicationId) {
+        pendingActions.computeIfPresent(applicationId, (id, p) -> new PendingAction(
+            p.username(), p.role(), p.expectedOnline(), Instant.now().plus(LATE_RESULT_WINDOW)));
     }
 
     public void clearExpectedAction(Long applicationId) {
@@ -188,7 +201,20 @@ public class StatusPollingOrchestrator {
                 return; // application was deleted while the poller was running
             }
             PendingAction pending = pendingActions.get(applicationId);
+            if (pending != null && pending.lateUntil() != null && Instant.now().isAfter(pending.lateUntil())) {
+                pendingActions.remove(applicationId, pending);
+                pending = null;
+            }
             boolean viaWebApp = pending != null && pending.expectedOnline() == observedOnline;
+            if (viaWebApp && pending.lateUntil() != null) {
+                // Only a FAILURE row exists for this action, so record that it took effect.
+                pendingActions.remove(applicationId, pending);
+                auditWriter.write(observedOnline ? "APPLICATION_ONLINE" : "APPLICATION_OFFLINE",
+                    "system", "SYSTEM", applicationId, name, null,
+                    java.util.Map.of("source", "DASHBOARD_DELAYED", "requestedBy", pending.username(),
+                        "detectedBy", detectedBy), "SUCCESS");
+                return;
+            }
             if (viaWebApp) {
                 return; // START_/STOP_APPLICATION already records who did it
             }
