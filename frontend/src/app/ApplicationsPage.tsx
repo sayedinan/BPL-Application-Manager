@@ -68,7 +68,7 @@ export function ApplicationsPage(): JSX.Element {
   const [groupApp, setGroupApp] = useState<ApplicationSummary | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [loadingEdit, setLoadingEdit] = useState(false);
-  const [testStatus, setTestStatus] = useState<'untested' | 'testing' | 'verified' | 'failed'>('untested');
+  const [testStatus, setTestStatus] = useState<'untested' | 'testing' | 'confirm' | 'verified' | 'failed'>('untested');
   const [testMessage, setTestMessage] = useState<string | null>(null);
 
   async function loadApplications() {
@@ -90,7 +90,8 @@ export function ApplicationsPage(): JSX.Element {
   }
 
   function updateField<K extends keyof FormState>(key: K, value: FormState[K]) {
-    setForm((f) => ({ ...f, [key]: value }));
+    // A fingerprint belongs to one server: a new address has to show its own.
+    setForm((f) => ({ ...f, [key]: value, ...(key === 'serverIp' ? { sshHostKeyFingerprint: '' } : {}) }));
     if (key === 'serverIp' || key === 'sshUsername' || key === 'sshPassword') {
       setTestStatus('untested');
     }
@@ -132,7 +133,7 @@ export function ApplicationsPage(): JSX.Element {
         { serverIp: form.serverIp, sshUsername: form.sshUsername, sshPassword: form.sshPassword, sshHostKeyFingerprint: form.sshHostKeyFingerprint || undefined },
       );
       if (result.fingerprint) updateField('sshHostKeyFingerprint', result.fingerprint);
-      setTestStatus('verified');
+      setTestStatus(result.status === 'CONFIRM_HOST_KEY' ? 'confirm' : 'verified');
     } catch (err) {
       setTestStatus('failed');
       setTestMessage(err instanceof ApiError ? err.message : 'Connection failed.');
@@ -331,9 +332,14 @@ export function ApplicationsPage(): JSX.Element {
                 onClick={handleTestConnection}
                 disabled={testStatus === 'testing' || !form.serverIp || !form.sshUsername || !form.sshPassword}
               >
-                {testStatus === 'testing' ? 'Testing…' : 'Test Connection'}
+                {testStatus === 'testing' ? 'Testing…' : testStatus === 'confirm' ? 'Trust key and sign in' : 'Test Connection'}
               </Button>
               {testStatus === 'verified' && <Badge tone="online">Verified — fingerprint captured</Badge>}
+              {testStatus === 'confirm' && (
+                <span className="text-xs text-warn">
+                  Check that the fingerprint above is this server&apos;s. The password has not been sent yet.
+                </span>
+              )}
               {testStatus === 'failed' && <Badge tone="error">{testMessage ?? 'Connection failed'}</Badge>}
             </div>
 

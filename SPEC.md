@@ -163,6 +163,7 @@ CREATE_ADMIN
 LOGIN
 LOGOUT
 SHELLCHECK_UNAVAILABLE
+TEST_CONNECTION
 ```
 
 ### 3.3 Constraints & Conventions
@@ -228,7 +229,7 @@ SHELLCHECK_UNAVAILABLE
 |---|---|---|---|
 | GET | `/applications` | All | List (status, startedAt only) |
 | GET | `/applications/{id}` | Sys.Admin | Full detail (scripts, credentials masked) |
-| POST | `/applications/test-connection` | Sys.Admin | Trust-on-first-connect: opens SSH, returns host key fingerprint for confirmation |
+| POST | `/applications/test-connection` | Sys.Admin | Trust-on-first-connect: without a fingerprint, returns the host key for confirmation (no password sent); with one, signs in |
 | POST | `/applications` | Sys.Admin | Create (ShellCheck validation) |
 | PUT | `/applications/{id}` | Sys.Admin | Update (locked if not STOPPED) |
 | DELETE | `/applications/{id}` | Sys.Admin | Delete (requires STOPPED) |
@@ -504,10 +505,11 @@ services:
 ### 12.3 Application Creation (Sys.Admin)
 1. Fill form: name, IP, SSH user, password, scripts, poll interval
 2. Click "Test Connection" (`POST /applications/test-connection`): backend opens an SSH
-   session to the target using trust-on-first-connect, returns the host key
-   fingerprint (SHA256) to the UI for display — no fingerprint is required as input
+   handshake, returns the host key fingerprint (SHA256) and stops — the password is
+   not sent
 3. Sys.Admin visually confirms the displayed fingerprint (e.g. against a value shared
-   out-of-band by the server owner) before proceeding
+   out-of-band by the server owner), then clicks "Trust key and sign in", which sends
+   the fingerprint back and checks the password against that key only
 4. ShellCheck runs on Save, in every environment (CI, dev, and production):
    - `error`-level findings block Save (`SHELLCHECK_FAILED`, 400) with inline
      line + message
