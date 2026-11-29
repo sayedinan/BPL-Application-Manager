@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, ApiError, CSRF_HEADERS } from '@/api/client';
+import { api, ApiError } from '@/api/client';
 import { API } from '@/api/endpoints';
 import { useAuth } from '@/auth/AuthContext';
 import { PageHeader } from '@/components/ui/Card';
@@ -163,30 +163,25 @@ export function DashboardPlaceholder(): JSX.Element {
       const path = action === 'start' ? API.APPLICATIONS.START(app.id) : API.APPLICATIONS.STOP(app.id);
       const idempotencyKey =
         typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
-      const res = await fetch(`/api/v1${path}`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { ...CSRF_HEADERS, 'Idempotency-Key': idempotencyKey },
-      });
+      await api.post(path, undefined, { headers: { 'Idempotency-Key': idempotencyKey } });
       await loadApplications();
-      if (res.ok) {
-        toast.push('success', `${action === 'start' ? 'Started' : 'Stopped'} ${app.name}.`);
-      } else if (res.status === 504) {
+      toast.push('success', `${action === 'start' ? 'Started' : 'Stopped'} ${app.name}.`);
+    } catch (err) {
+      await loadApplications();
+      const code = err instanceof ApiError ? err.code : null;
+      if (code === 'STATUS_CONFIRMATION_TIMEOUT') {
         toast.push(
           'error',
-          `${action === 'start' ? 'Started' : 'Stopped'} ${app.name}, but couldn't confirm within the timeout — check its real state.`,
+          `The ${action} script for ${app.name} ran, but the new status wasn't confirmed in time. Check its real state.`,
         );
       } else {
-        const problem = (await res.json().catch(() => null)) as { code?: string; detail?: string } | null;
         toast.push(
           'error',
-          problem?.code === 'APPLICATION_BUSY' && problem.detail
-            ? problem.detail
+          err instanceof ApiError && (code === 'APPLICATION_BUSY' || code === 'CONFLICT')
+            ? err.message
             : `Failed to ${action} ${app.name} — check the server connection and scripts.`,
         );
       }
-    } catch {
-      toast.push('error', `Failed to ${action} ${app.name}.`);
     } finally {
       setPendingId(null);
       setPendingAction(null);
