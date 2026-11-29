@@ -123,6 +123,9 @@ public class StatusPollingOrchestrator {
         this.healthScheduler = new ThreadPoolTaskScheduler();
         this.healthScheduler.setPoolSize(HEALTH_POLL_THREADS);
         this.healthScheduler.setThreadNamePrefix("health-poller-");
+        // A check in progress finishes before the database is closed under it.
+        this.healthScheduler.setWaitForTasksToCompleteOnShutdown(true);
+        this.healthScheduler.setAwaitTerminationSeconds(15);
         this.healthScheduler.initialize();
     }
 
