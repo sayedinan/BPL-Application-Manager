@@ -31,6 +31,9 @@ public class AuditWriter {
         this.applicationRepository = applicationRepository;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.context.ApplicationEventPublisher events;
+
     private static final Set<String> SECRET_KEYS =
         Set.of("ssh_password_enc", "temporaryPassword", "password_hash", "password");
 
@@ -77,8 +80,12 @@ public class AuditWriter {
         }
         Map<String, Object> safe = detail == null ? new HashMap<>() : new HashMap<>(detail);
         SECRET_KEYS.forEach(safe::remove);
-        auditLogRepository.save(new AuditLog(when, actorUsername, actorRole, actionType,
-            targetAppId, targetAppName, targetUserId, safe, result, sourceIp));
+        AuditLog entry = new AuditLog(when, actorUsername, actorRole, actionType,
+            targetAppId, targetAppName, targetUserId, safe, result, sourceIp);
+        auditLogRepository.save(entry);
+        if (events != null) { // null only when built by hand, outside Spring
+            events.publishEvent(entry);
+        }
     }
 
     /**

@@ -45,18 +45,7 @@ public class AuditLogController {
 
         List<Map<String, Object>> rows = new ArrayList<>();
         for (AuditLog entry : result.items()) {
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("id", entry.getId());
-            row.put("timestamp", entry.getTimestamp().toString());
-            row.put("actorUsername", entry.getActorUsername());
-            row.put("actorRole", entry.getActorRole());
-            row.put("actionType", entry.getActionType());
-            row.put("targetApplicationId", entry.getTargetApplicationId());
-            row.put("targetApplicationName", entry.getTargetApplicationName());
-            row.put("targetUserId", entry.getTargetUserId());
-            row.put("detail", entry.getDetail());
-            row.put("result", entry.getResult());
-            rows.add(row);
+            rows.add(AuditRows.of(entry));
         }
 
         long total = result.total();
