@@ -43,16 +43,8 @@ import org.springframework.security.web.header.writers.StaticHeadersWriter;
  *       create a session row.</li>
  * </ol>
  *
- * <h2>What this configuration does NOT do</h2>
- * <ul>
- *   <li>It does not enforce Admin+ on the user-management
- *       endpoints. The reset-password controller documents this
- *       gap; a future filter chain will add role-based access
- *       for /api/v1/users/**.</li>
- *   <li>It does not implement logout. The SPEC's /auth/logout
- *       endpoint (invalidate the session) lands in a separate
- *       slice.</li>
- * </ul>
+ * <p>Role checks are made in the controllers (AccessGuard, Rbac and
+ * {@code @PreAuthorize}), not by path here.
  *
  * <h2>Why permitAll on /actuator/health and not /actuator/info</h2>
  * {@code info} requires explicit content to be useful, and
