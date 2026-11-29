@@ -19,7 +19,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
@@ -43,7 +42,7 @@ public class WebSocketAccessInterceptor implements ChannelInterceptor {
     private final ConcurrentHashMap<String, String> sessionUsers = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, String> subscriptionTopics = new ConcurrentHashMap<>();
 
-    private static final long CLOSE_GRACE_SECONDS = 30;
+    private static final long CLOSE_GRACE_SECONDS = 120; // long enough to ride out a network drop
 
     // SPEC §5.4
     @org.springframework.beans.factory.annotation.Value("${websocket.max-per-user:10}")
@@ -114,8 +113,8 @@ public class WebSocketAccessInterceptor implements ChannelInterceptor {
         return message;
     }
 
-    @Transactional
-    protected void handleConnect(StompHeaderAccessor accessor) {
+    // synchronized: the limit checks and the counting that follows must not interleave.
+    synchronized void handleConnect(StompHeaderAccessor accessor) {
         String username = requireUsername(accessor);
         String sessionId = accessor.getSessionId();
         if (globalConnections.get() >= maxGlobal) throw new MessageDeliveryException("Global connection limit reached");
@@ -126,8 +125,8 @@ public class WebSocketAccessInterceptor implements ChannelInterceptor {
         connectionRepository.save(new WebSocketConnection(sessionId, username));
     }
 
-    @Transactional
-    protected void handleSubscribe(StompHeaderAccessor accessor) {
+    // synchronized: the limit checks and the counting that follows must not interleave.
+    synchronized void handleSubscribe(StompHeaderAccessor accessor) {
         String username = requireUsername(accessor);
         String destination = accessor.getDestination();
         String sessionId = accessor.getSessionId();
@@ -147,6 +146,10 @@ public class WebSocketAccessInterceptor implements ChannelInterceptor {
                 List<Long> assigned = assignmentRepository.findApplicationIdsByUserId(userId);
                 if (!assigned.contains(applicationId)) throw new MessageDeliveryException("Not authorized for this application's logs");
             }
+            // Each connection counts once, so nobody can use up the limit by subscribing repeatedly.
+            if (subscriptionRepository.existsBySessionIdAndTopicKey(sessionId, idPart)) {
+                throw new MessageDeliveryException("Already subscribed to this application's logs");
+            }
             long appCount = subscriptionRepository.countByTopicKey(idPart);
             if (appCount >= maxPerApplication) throw new MessageDeliveryException("Per-application subscriber limit reached");
             subscriptionRepository.save(new WebSocketSubscription(sessionId, subscriptionId, idPart));
@@ -165,15 +168,13 @@ public class WebSocketAccessInterceptor implements ChannelInterceptor {
         throw new MessageDeliveryException("Unknown topic: " + destination);
     }
 
-    @Transactional
-    protected void handleUnsubscribe(StompHeaderAccessor accessor) {
+    void handleUnsubscribe(StompHeaderAccessor accessor) {
         List<String> keys = subscriptionRepository.findTopicKeys(accessor.getSessionId(), accessor.getSubscriptionId());
         subscriptionRepository.deleteAllBySubscription(accessor.getSessionId(), accessor.getSubscriptionId());
         publishViewersLeft(keys);
     }
 
-    @Transactional
-    protected void cleanupSession(String sessionId) {
+    void cleanupSession(String sessionId) {
         if (sessionId == null) return;
         List<String> keys = subscriptionRepository.findTopicKeysBySession(sessionId);
         subscriptionRepository.deleteAllBySession(sessionId);
@@ -229,6 +230,9 @@ public class WebSocketAccessInterceptor implements ChannelInterceptor {
             var s = entry.getValue();
             if (s.isExpired()) continue;
             if (Boolean.TRUE.equals(s.getAttribute(SessionConfig.REMEMBER_ME_SESSION_ATTR))) continue;
+            // Requests since the drop mean that browser is still there.
+            java.time.Instant lastUsed = s.getLastAccessedTime();
+            if (lastUsed != null && lastUsed.isAfter(disconnectedAt)) continue;
             closableIds.add(entry.getKey());
         }
         if (closableIds.isEmpty()) return; // already logged out / expired / remember-me only

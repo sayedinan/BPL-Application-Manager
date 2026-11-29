@@ -12,6 +12,8 @@ public interface WebSocketSubscriptionRepository extends JpaRepository<WebSocket
 
     long countByTopicKey(String topicKey);
 
+    boolean existsBySessionIdAndTopicKey(String sessionId, String topicKey);
+
     @Query("select s.topicKey from WebSocketSubscription s "
          + "where s.sessionId = :sessionId and s.subscriptionId = :subscriptionId")
     List<String> findTopicKeys(@Param("sessionId") String sessionId,
