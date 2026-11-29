@@ -304,6 +304,9 @@ public class HealthController {
         String appName = applicationName(id);
 
         boolean enabled = req.enabled() == null || req.enabled();
+        if (!enabled) {
+            requireOffline(id);
+        }
         String url = validateUrl(req.url());
         String pin = validatePin(req.tlsPinSha256(), url);
         int interval = validateInterval(req.pollIntervalSeconds());
@@ -356,6 +359,7 @@ public class HealthController {
         if (!configRepository.existsById(id)) {
             throw new NotFoundException();
         }
+        requireOffline(id);
         configRepository.deleteById(id);
         latestRepository.deleteById(id); // no-op if there is no latest row
 
@@ -416,6 +420,18 @@ public class HealthController {
     // ------------------------------------------------------------------
     // Validation. Each returns the cleaned value or throws a 400.
     // ------------------------------------------------------------------
+
+    /**
+     * Online/Offline only changes through health checks. Without them an online
+     * application would stay online for good, and so could not be stopped, edited
+     * or deleted.
+     */
+    private void requireOffline(Long applicationId) {
+        if (statusPolling.isOnline(applicationId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Stop the application before turning off or removing health monitoring.");
+        }
+    }
 
     /**
      * The saved key is write-only. Sending it somewhere new would hand it to
