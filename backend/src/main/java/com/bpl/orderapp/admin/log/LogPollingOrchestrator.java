@@ -143,12 +143,12 @@ public class LogPollingOrchestrator {
         String rawOutput;
         try {
             String plainPass = cipher.decrypt(encPass);
-            com.jcraft.jsch.Session session = sshConnection.connect(host, user, plainPass, fingerprint);
+            com.jcraft.jsch.Session session = sshConnection.connect(host, user, plainPass, fingerprint, SshConnection.LOG_PURPOSE);
             SshConnection.SshResult result = sshConnection.runScriptWithTimeout(session, logScript, LOG_SCRIPT_TIMEOUT_MS);
             rawOutput = result.stdout;
         } catch (Exception e) {
             log.warn("Log poll failed for application id={}: {}", applicationId, e.getMessage());
-            sshConnection.invalidateCache(host, user, fingerprint);
+            sshConnection.invalidateCache(host, user, fingerprint, SshConnection.LOG_PURPOSE);
             // Recorded once per failure: the same one every few seconds would push the
             // real log out of the retained lines.
             String failure = FAILURE_PREFIX + e.getMessage();
