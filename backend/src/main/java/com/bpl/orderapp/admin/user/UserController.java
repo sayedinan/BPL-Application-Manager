@@ -125,6 +125,14 @@ public class UserController {
     @PreAuthorize("hasRole('ADMIN') or hasRole('SYS_ADMIN')")
     public ResponseEntity<List<Map<String, Object>>> listUsers() {
         List<User> found = userRepository.findAll(org.springframework.data.domain.Sort.by("username"));
+        // Read once for the whole list rather than twice per user.
+        Map<java.util.UUID, List<Long>> assignments = assignmentRepository.findAll().stream()
+            .collect(java.util.stream.Collectors.groupingBy(a -> a.getId().userId(),
+                java.util.stream.Collectors.mapping(a -> a.getId().applicationId(),
+                    java.util.stream.Collectors.toList())));
+        java.util.Set<String> connected = connectionRepository.findAll().stream()
+            .map(com.bpl.orderapp.admin.websocket.WebSocketConnection::getUsername)
+            .collect(java.util.stream.Collectors.toSet());
         List<Map<String, Object>> users = new java.util.ArrayList<>();
         for (User u : found) {
             // Same keys as the old SELECT so the frontend JSON doesn't change.
@@ -137,9 +145,9 @@ public class UserController {
             row.put("phone_number", u.getPhoneNumber());
             row.put("must_change_password", u.isMustChangePassword());
             row.put("created_at", u.getCreatedAt());
-            java.util.List<Long> assigned = assignmentRepository.findApplicationIdsByUserId(u.getId());
+            List<Long> assigned = assignments.getOrDefault(u.getId(), List.of());
             row.put("assignedApplicationIds", assigned);
-            row.put("online", connectionRepository.existsByUsername(u.getUsername()));
+            row.put("online", connected.contains(u.getUsername()));
             users.add(row);
         }
         return ResponseEntity.ok(users);
