@@ -1,5 +1,10 @@
 package com.bpl.orderapp.admin.application;
 
+import com.bpl.orderapp.admin.common.ErrorCode;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import java.net.URI;
 import com.bpl.orderapp.admin.audit.AuditWriter;
 import com.bpl.orderapp.admin.common.IdempotencyService;
 import com.bpl.orderapp.admin.common.NotFoundException;
@@ -209,18 +214,16 @@ public class ApplicationController {
     }
 
     @PostMapping("/test-connection")
-    public ResponseEntity<Map<String, Object>> testConnection(@RequestBody Map<String, Object> req,
+    public ResponseEntity<Object> testConnection(@RequestBody Map<String, Object> req,
             HttpServletRequest httpRequest) {
         accessGuard.require(Action.UPDATE_APPLICATION);
+        requireTextFields(req);
         String serverIp = (String) req.get("serverIp");
         String sshUsername = (String) req.get("sshUsername");
         String sshPassword = (String) req.get("sshPassword");
         String sshHostKeyFingerprint = (String) req.get("sshHostKeyFingerprint");
         if (serverIp == null || !serverIp.matches("^(\\d{1,3}\\.){3}\\d{1,3}$")) {
-            Map<String, Object> err = new HashMap<>();
-            err.put("status", "VALIDATION_FAILED");
-            err.put("message", "serverIp must be a valid IPv4 address");
-            return ResponseEntity.status(400).body(err);
+            throw invalid("serverIp must be a valid IPv4 address");
         }
         try {
             Map<String, Object> ok = new HashMap<>();
@@ -238,10 +241,14 @@ public class ApplicationController {
         } catch (Exception e) {
             log.error("SSH connection test failed for server={}", serverIp, e);
             auditConnectionTest(serverIp, sshUsername, "FAILURE", httpRequest);
-            Map<String, Object> fail = new HashMap<>();
-            fail.put("status", "SSH_CONNECTION_FAILED");
-            fail.put("message", e instanceof SecurityException ? "SSH host key fingerprint mismatch" : "Could not establish an SSH connection with the supplied details");
-            return ResponseEntity.status(502).body(fail);
+            ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY,
+                e instanceof SecurityException ? "SSH host key fingerprint mismatch"
+                    : "Could not establish an SSH connection with the supplied details");
+            problem.setType(URI.create("https://errors.bpl-orderapp.com/" + ErrorCode.SSH_CONNECTION_FAILED));
+            problem.setTitle("Ssh Connection Failed");
+            problem.setProperty("code", ErrorCode.SSH_CONNECTION_FAILED);
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem);
         }
     }
 
@@ -259,6 +266,7 @@ public class ApplicationController {
     @GetMapping("/{id}/logs")
     public ResponseEntity<List<Map<String, Object>>> getLogs(@PathVariable Long id) {
         accessGuard.requireApplication(Action.LIST_APPLICATIONS, id);
+        requireExists(id);
         // Same JSON keys as before (line_number, content, captured_at); the
         // frontend's LogsBox reads them. captured_at is now an ISO-8601 instant.
         List<Map<String, Object>> rows = new java.util.ArrayList<>();
@@ -349,10 +357,10 @@ public class ApplicationController {
     }
 
     private ResponseEntity<Map<String, Object>> doStart(Long id, String idempotencyKey, HttpServletRequest httpRequest) {
+        Application app = applicationRepository.findById(id).orElseThrow(NotFoundException::new);
         requireHealthMonitoring(id);
         idempotencyService.checkAndStore(idempotencyKey, accessGuard.currentCaller().userId(), id);
 
-        Application app = applicationRepository.findById(id).orElseThrow(NotFoundException::new);
         // getHostAddress(), not toString(): toString() would give "/10.0.0.5" and SSH would fail.
         String host = app.getServerIp().getHostAddress();
         String user = app.getSshUsername();
@@ -425,10 +433,10 @@ public class ApplicationController {
     }
 
     private ResponseEntity<Map<String, Object>> doStop(Long id, String idempotencyKey, HttpServletRequest httpRequest) {
+        Application app = applicationRepository.findById(id).orElseThrow(NotFoundException::new);
         requireHealthMonitoring(id);
         idempotencyService.checkAndStore(idempotencyKey, accessGuard.currentCaller().userId(), id);
 
-        Application app = applicationRepository.findById(id).orElseThrow(NotFoundException::new);
         String host = app.getServerIp().getHostAddress();
         String user = app.getSshUsername();
         String encPass = app.getSshPasswordEnc();
@@ -717,6 +725,12 @@ public class ApplicationController {
             out.add(row);
         }
         return out;
+    }
+
+    private void requireExists(Long id) {
+        if (!applicationRepository.existsById(id)) {
+            throw new NotFoundException();
+        }
     }
 
     private void requireHealthMonitoring(Long id) {

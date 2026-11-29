@@ -210,6 +210,14 @@ public class GlobalExceptionHandler {
             .body(pd);
     }
 
+    // No controller or static file matches the path. Without this it reached the
+    // catch-all and became a 500.
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    public ResponseEntity<ProblemDetail> handleUnknownPath(
+            org.springframework.web.servlet.resource.NoResourceFoundException ex) {
+        return handleNotFound(new NotFoundException());
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ProblemDetail> handleValidation(MethodArgumentNotValidException ex) {
         // Map Bean Validation failures to a 400 with the field-level
