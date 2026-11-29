@@ -63,9 +63,13 @@ public class NotificationConfig {
             @Value("${durbar.sms.base-url}") String baseUrl,
             @Value("${durbar.sms.user-id}") String userId,
             @Value("${durbar.sms.password}") String password) {
+        // The defaults wait for ever, and a hung provider would tie up async threads.
+        SimpleClientHttpRequestFactory requests = new SimpleClientHttpRequestFactory();
+        requests.setConnectTimeout(java.time.Duration.ofSeconds(5));
+        requests.setReadTimeout(java.time.Duration.ofSeconds(10));
         RestClient restClient = RestClient.builder()
                 .baseUrl(baseUrl)
-                .requestFactory(new SimpleClientHttpRequestFactory())
+                .requestFactory(requests)
                 .build();
         return new DurbarSmsClient(restClient, userId, password);
     }
