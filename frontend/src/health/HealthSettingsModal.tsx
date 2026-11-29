@@ -389,7 +389,7 @@ export function HealthSettingsModal({
             </div>
             {configured && confirmRemove && (
               <p className={hintClass}>
-                After removing, this application has no status checks and stays at its last known state until health monitoring is set up again.
+                After removing, this application has no status checks, so it can't be started or stopped until health monitoring is set up again. An online application has to be stopped first.
               </p>
             )}
           </>
