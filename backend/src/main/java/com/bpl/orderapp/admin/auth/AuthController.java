@@ -1,5 +1,6 @@
 package com.bpl.orderapp.admin.auth;
 
+import com.bpl.orderapp.admin.websocket.LiveSocketRegistry;
 import com.bpl.orderapp.admin.user.UserApplicationAssignmentRepository;
 import com.bpl.orderapp.admin.user.User;
 import com.bpl.orderapp.admin.user.UserRepository;
@@ -10,6 +11,7 @@ import com.bpl.orderapp.admin.auth.dto.MeResponse;
 import com.bpl.orderapp.admin.common.InvalidCredentialsException;
 import com.bpl.orderapp.admin.audit.AuditWriter;
 import com.bpl.orderapp.admin.security.SessionConfig;
+import com.bpl.orderapp.admin.ratelimit.LoginAttemptLimiter;
 import jakarta.servlet.http.HttpSession;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -114,6 +116,8 @@ public class AuthController {
     private final AuditWriter auditWriter;
     private final UserRepository userRepository;
     private final FindByIndexNameSessionRepository<?> sessionRepository;
+    private final LoginAttemptLimiter attemptLimiter;
+    private final LiveSocketRegistry liveSockets;
 
     public AuthController(
         UserApplicationAssignmentRepository assignmentRepository,
@@ -121,8 +125,12 @@ public class AuthController {
         SecurityContextRepository securityContextRepository,
         AuditWriter auditWriter,
         UserRepository userRepository,
-        FindByIndexNameSessionRepository<?> sessionRepository
+        FindByIndexNameSessionRepository<?> sessionRepository,
+        LoginAttemptLimiter attemptLimiter,
+        LiveSocketRegistry liveSockets
     ) {
+        this.liveSockets = liveSockets;
+        this.attemptLimiter = attemptLimiter;
         this.sessionRepository = sessionRepository;
         this.assignmentRepository = assignmentRepository;
         this.encoder = encoder;
@@ -136,6 +144,10 @@ public class AuthController {
             @Valid @RequestBody LoginRequest request,
             HttpServletRequest httpRequest,
             HttpServletResponse httpResponse) {
+        // Throws 429 once this username has had too many tries from this address.
+        // Applies to unknown usernames too, so it reveals nothing about them.
+        attemptLimiter.acquire(request.username(), httpRequest);
+
         // 1. Look up the user through the repository.
         java.util.Optional<User> found = userRepository.findByUsername(request.username());
 
@@ -149,10 +161,12 @@ public class AuthController {
             // No such user. To avoid leaking which usernames exist,
             // run a real bcrypt comparison against a dummy hash so the
             // timing matches the "user exists, wrong password" path.
-            log.info("Login attempt for unknown user: '{}'", request.username());
+            // The typed name is deliberately left out of both logs: people sometimes type
+            // their password into the username box. The audit row keeps the source address.
+            log.info("Login attempt for an unknown user");
             encoder.matches(request.password(), DUMMY_BCRYPT_HASH);
             try {
-                auditWriter.write("LOGIN", request.username(), "UNKNOWN", null, null, null,
+                auditWriter.write("LOGIN", "(unknown user)", "UNKNOWN", null, null, null,
                     java.util.Map.of(), "FAILURE", httpRequest);
             } catch (Exception auditEx) {
                 log.warn("Audit write failed for failed LOGIN (unknown user)", auditEx);
@@ -179,6 +193,7 @@ public class AuthController {
             }
             throw new InvalidCredentialsException();
         }
+        attemptLimiter.succeeded(request.username(), httpRequest);
 
         // 3. Success. Establish the server-side session:
         //    a) Build a SecurityContext with the user's identity
@@ -321,6 +336,9 @@ public class AuthController {
         String role = user.getRole();
         String currentHash = user.getPasswordHash();
 
+        // A signed-in session must not be a way to guess the password quickly.
+        attemptLimiter.acquire(username, httpRequest);
+
         // 2. Re-validate the current password. This is the
         //    no-session identity check; the SPA also enforces it
         //    (mustChangePassword routes to here, and the user
@@ -331,6 +349,7 @@ public class AuthController {
                 username);
             throw new InvalidCredentialsException();
         }
+        attemptLimiter.succeeded(username, httpRequest);
 
         // 3. Reject new password = old password. This is a UX
         //    guard, not a security one (the hash is bcrypt, so
@@ -361,6 +380,8 @@ public class AuthController {
             .stream()
             .filter(sid -> !sid.equals(keepSessionId))
             .forEach(sessionRepository::deleteById);
+        // Includes this tab's socket, which reconnects on the session that was kept.
+        liveSockets.closeForUser(username);
 
         try {
             auditWriter.write("CHANGE_PASSWORD", username, role, null, null, id,
@@ -536,7 +557,9 @@ public class AuthController {
             // SessionRepositoryFilter (on the way out, when the
             // response is committed) deletes the matching
             // SPRING_SESSION and SPRING_SESSION_ATTRIBUTES rows.
+            String sessionId = session.getId();
             session.invalidate();
+            liveSockets.closeForHttpSession(sessionId);
         } else {
             log.info("Logout: no active session (idempotent 204)");
         }

@@ -1,7 +1,6 @@
 package com.bpl.orderapp.admin.websocket;
 
 import com.bpl.orderapp.admin.common.Role;
-import com.bpl.orderapp.admin.log.WebSocketLimits;
 import com.bpl.orderapp.admin.security.SessionConfig;
 import com.bpl.orderapp.admin.user.User;
 import com.bpl.orderapp.admin.user.UserApplicationAssignmentRepository;
@@ -45,6 +44,14 @@ public class WebSocketAccessInterceptor implements ChannelInterceptor {
     private final ConcurrentHashMap<String, String> subscriptionTopics = new ConcurrentHashMap<>();
 
     private static final long CLOSE_GRACE_SECONDS = 30;
+
+    // SPEC §5.4
+    @org.springframework.beans.factory.annotation.Value("${websocket.max-per-user:10}")
+    private int maxPerUser = 10;
+    @org.springframework.beans.factory.annotation.Value("${websocket.max-per-application:50}")
+    private int maxPerApplication = 50;
+    @org.springframework.beans.factory.annotation.Value("${websocket.max-global:500}")
+    private int maxGlobal = 500;
     private final AuditWriter auditWriter;
     private final ApplicationEventPublisher events;
     private final java.util.concurrent.ScheduledExecutorService closeScheduler =
@@ -53,6 +60,8 @@ public class WebSocketAccessInterceptor implements ChannelInterceptor {
             t.setDaemon(true);
             return t;
         });
+    /** The one pending browser-closed check per username. */
+    private final ConcurrentHashMap<String, java.util.concurrent.ScheduledFuture<?>> pendingCloseChecks = new ConcurrentHashMap<>();
 
     public WebSocketAccessInterceptor(FindByIndexNameSessionRepository<?> sessionRepository, AuditWriter auditWriter,
                                       ApplicationEventPublisher events, UserRepository userRepository,
@@ -84,7 +93,7 @@ public class WebSocketAccessInterceptor implements ChannelInterceptor {
         StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
         if (accessor == null || accessor.getCommand() == null) return message;
         switch (accessor.getCommand()) {
-            case CONNECT -> handleConnect(accessor);
+            case CONNECT, STOMP -> handleConnect(accessor);
             case SUBSCRIBE -> handleSubscribe(accessor);
             case DISCONNECT -> cleanupSession(accessor.getSessionId());
             case UNSUBSCRIBE -> handleUnsubscribe(accessor);
@@ -93,11 +102,14 @@ public class WebSocketAccessInterceptor implements ChannelInterceptor {
                 // Anything else would let a client publish straight onto
                 // broker topics (/topic/...) and forge logs/status/audit events.
                 String dest = accessor.getDestination();
-                if (dest == null || !dest.startsWith("/app")) {
+                if (dest == null || !dest.startsWith("/app/")) {
                     throw new MessageDeliveryException("SEND to this destination is not allowed");
                 }
             }
-            default -> {}
+            case ACK, NACK -> {}
+            // Everything else is refused. The broker treats a client's MESSAGE frame like
+            // SEND, so letting it through would let anyone publish to any topic.
+            default -> throw new MessageDeliveryException("This STOMP command is not allowed");
         }
         return message;
     }
@@ -106,10 +118,11 @@ public class WebSocketAccessInterceptor implements ChannelInterceptor {
     protected void handleConnect(StompHeaderAccessor accessor) {
         String username = requireUsername(accessor);
         String sessionId = accessor.getSessionId();
-        if (globalConnections.get() >= WebSocketLimits.MAX_GLOBAL) throw new MessageDeliveryException("Global connection limit reached");
+        if (globalConnections.get() >= maxGlobal) throw new MessageDeliveryException("Global connection limit reached");
         AtomicInteger userCount = perUserConnections.computeIfAbsent(username, k -> new AtomicInteger(0));
-        if (userCount.get() >= WebSocketLimits.MAX_PER_USER) throw new MessageDeliveryException("Per-user connection limit reached");
+        if (userCount.get() >= maxPerUser) throw new MessageDeliveryException("Per-user connection limit reached");
         globalConnections.incrementAndGet(); userCount.incrementAndGet(); sessionUsers.put(sessionId, username);
+        cancelBrowserClosedCheck(username);
         connectionRepository.save(new WebSocketConnection(sessionId, username));
     }
 
@@ -135,7 +148,7 @@ public class WebSocketAccessInterceptor implements ChannelInterceptor {
                 if (!assigned.contains(applicationId)) throw new MessageDeliveryException("Not authorized for this application's logs");
             }
             long appCount = subscriptionRepository.countByTopicKey(idPart);
-            if (appCount >= WebSocketLimits.MAX_PER_APP) throw new MessageDeliveryException("Per-application subscriber limit reached");
+            if (appCount >= maxPerApplication) throw new MessageDeliveryException("Per-application subscriber limit reached");
             subscriptionRepository.save(new WebSocketSubscription(sessionId, subscriptionId, idPart));
             events.publishEvent(new LogViewerEvent(applicationId, true));
             return;
@@ -187,14 +200,22 @@ public class WebSocketAccessInterceptor implements ChannelInterceptor {
     // The user's last live connection dropped. Wait a grace period (covers page
     // refresh / reconnect), then log LOGOUT at the disconnect time if they are
     // still gone AND still have a live session (a manual logout already removed it).
+    // Reconnecting cancels the check, so the grace period always counts from the
+    // latest drop: a timer left from an earlier one must not fire during a later one.
     private void scheduleBrowserClosedCheck(String username, java.time.Instant disconnectedAt) {
-        closeScheduler.schedule(() -> {
+        cancelBrowserClosedCheck(username);
+        pendingCloseChecks.put(username, closeScheduler.schedule(() -> {
             try {
                 recordBrowserClosed(username, disconnectedAt);
             } catch (Exception e) {
                 log.warn("Browser-closed check failed for '{}'", username, e);
             }
-        }, CLOSE_GRACE_SECONDS, java.util.concurrent.TimeUnit.SECONDS);
+        }, CLOSE_GRACE_SECONDS, java.util.concurrent.TimeUnit.SECONDS));
+    }
+
+    private void cancelBrowserClosedCheck(String username) {
+        var pending = pendingCloseChecks.remove(username);
+        if (pending != null) pending.cancel(false);
     }
 
     void recordBrowserClosed(String username, java.time.Instant disconnectedAt) {

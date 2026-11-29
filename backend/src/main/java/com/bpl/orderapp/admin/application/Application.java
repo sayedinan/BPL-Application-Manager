@@ -1,6 +1,8 @@
 package com.bpl.orderapp.admin.application;
 
+import com.bpl.orderapp.admin.common.InetAddressConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -10,6 +12,8 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
 import org.hibernate.annotations.DynamicUpdate;
+
+import java.net.InetAddress;
 import java.time.Instant;
 
 @DynamicUpdate
@@ -24,9 +28,10 @@ public class Application {
     @Column(name = "name", nullable = false, length = 64)
     private String name;
 
-    // Dotted-quad IPv4, validated in Java (IpAddresses.parseIpv4); stored as text.
+    // Stored as TEXT (the IP literal); callers keep the InetAddress API.
+    @Convert(converter = InetAddressConverter.class)
     @Column(name = "server_ip", nullable = false)
-    private String serverIp;
+    private InetAddress serverIp;
 
     @Column(name = "ssh_username", nullable = false, length = 64)
     private String sshUsername;
@@ -97,8 +102,8 @@ public class Application {
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
 
-    public String getServerIp() { return serverIp; }
-    public void setServerIp(String serverIp) { this.serverIp = serverIp; }
+    public InetAddress getServerIp() { return serverIp; }
+    public void setServerIp(InetAddress serverIp) { this.serverIp = serverIp; }
 
     public String getSshUsername() { return sshUsername; }
     public void setSshUsername(String v) { this.sshUsername = v; }
