@@ -78,7 +78,8 @@ public class LogPollingOrchestrator {
         this.scheduler.initialize();
     }
 
-    public void startPolling(Long applicationId) {
+    // synchronized with stopPolling: two callers must not both schedule a poller.
+    public synchronized void startPolling(Long applicationId) {
         if (activePollers.containsKey(applicationId)) {
             return; // already running — avoid restarting on every redundant call
         }
@@ -91,7 +92,7 @@ public class LogPollingOrchestrator {
         log.info("Started log poller for application id={} (interval={}s)", applicationId, LOG_POLL_INTERVAL_SECONDS);
     }
 
-    public void stopPolling(Long applicationId) {
+    public synchronized void stopPolling(Long applicationId) {
         ScheduledFuture<?> future = activePollers.remove(applicationId);
         if (future != null) {
             future.cancel(false);
@@ -140,28 +141,42 @@ public class LogPollingOrchestrator {
         String fingerprint = app.getSshHostKeyFingerprint();
         String logScript = app.getLogScript();
 
-        String rawOutput;
+        SshConnection.SshResult result;
         try {
             String plainPass = cipher.decrypt(encPass);
             com.jcraft.jsch.Session session = sshConnection.connect(host, user, plainPass, fingerprint, SshConnection.LOG_PURPOSE);
-            SshConnection.SshResult result = sshConnection.runScriptWithTimeout(session, logScript, LOG_SCRIPT_TIMEOUT_MS);
-            rawOutput = result.stdout;
+            result = sshConnection.runScriptWithTimeout(session, logScript, LOG_SCRIPT_TIMEOUT_MS);
         } catch (Exception e) {
             log.warn("Log poll failed for application id={}: {}", applicationId, e.getMessage());
             sshConnection.invalidateCache(host, user, fingerprint, SshConnection.LOG_PURPOSE);
-            // Recorded once per failure: the same one every few seconds would push the
-            // real log out of the retained lines.
-            String failure = FAILURE_PREFIX + e.getMessage();
-            if (!failure.equals(lastFailure.put(applicationId, failure))) {
-                appendAndBroadcast(applicationId, failure);
-            }
+            recordFailure(applicationId, String.valueOf(e.getMessage()));
             return;
         }
 
-        lastFailure.remove(applicationId);
-        List<String> newLines = extractNewLines(applicationId, rawOutput);
-        for (String line : newLines) {
+        // Output is kept even when the script fails: a command like "tail -f" always times out.
+        boolean timedOut = result.exitCode == -1;
+        String output = result.stdout;
+        if (timedOut) {
+            output = output.substring(0, output.lastIndexOf('\n') + 1); // drop a half-written line
+        }
+        for (String line : extractNewLines(applicationId, output)) {
             appendAndBroadcast(applicationId, line);
+        }
+        if (result.exitCode == 0) {
+            lastFailure.remove(applicationId);
+        } else {
+            recordFailure(applicationId, timedOut
+                ? "the log script did not finish in time"
+                : "the log script exited with code " + result.exitCode);
+        }
+    }
+
+    // Recorded once per failure: the same one every few seconds would push the
+    // real log out of the retained lines.
+    private void recordFailure(Long applicationId, String reason) {
+        String failure = FAILURE_PREFIX + reason;
+        if (!failure.equals(lastFailure.put(applicationId, failure))) {
+            appendAndBroadcast(applicationId, failure);
         }
     }
 
