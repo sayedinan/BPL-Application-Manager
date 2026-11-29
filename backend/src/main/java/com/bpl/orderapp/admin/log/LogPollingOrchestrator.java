@@ -75,6 +75,8 @@ public class LogPollingOrchestrator {
         this.scheduler = new ThreadPoolTaskScheduler();
         this.scheduler.setPoolSize(4);
         this.scheduler.setThreadNamePrefix("log-poller-");
+        this.scheduler.setWaitForTasksToCompleteOnShutdown(true);
+        this.scheduler.setAwaitTerminationSeconds(15);
         this.scheduler.initialize();
     }
 
