@@ -15,6 +15,10 @@
 		defer
 	}
 
+	# One place compresses both the API and the static files. SPEC asks for
+	# Brotli, which the stock Caddy image can't encode.
+	encode zstd gzip
+
 	handle /api/* {
 		reverse_proxy backend:8080
 	}
