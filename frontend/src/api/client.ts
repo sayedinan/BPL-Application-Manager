@@ -58,6 +58,8 @@ interface RequestOptions {
    */
   skipAuthRedirect?: boolean;
   signal?: AbortSignal;
+  /** Extra request headers, e.g. Idempotency-Key. */
+  headers?: Record<string, string>;
 }
 
 interface ProblemDetail {
@@ -99,6 +101,7 @@ export async function apiFetch<T>(
     headers: {
       Accept: 'application/json',
       ...CSRF_HEADERS,
+      ...options.headers,
       ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
     },
     ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
