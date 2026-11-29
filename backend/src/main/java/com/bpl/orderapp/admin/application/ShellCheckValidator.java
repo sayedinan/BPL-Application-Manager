@@ -27,16 +27,23 @@ public class ShellCheckValidator {
         if (script == null || script.isBlank()) return List.of();
         List<Map<String,String>> errors = new ArrayList<>();
         Process p = null;
+        java.nio.file.Path input = null;
+        java.nio.file.Path output = null;
         try {
+            // Files instead of pipes: reading a pipe blocks until the process ends, which
+            // would make the timeout below useless, and two full pipes can deadlock.
+            input = java.nio.file.Files.createTempFile("shellcheck-", ".sh");
+            output = java.nio.file.Files.createTempFile("shellcheck-", ".json");
+            java.nio.file.Files.writeString(input, script, StandardCharsets.UTF_8);
             p = new ProcessBuilder("shellcheck", "--format=json", "-")
+                .redirectInput(input.toFile())
+                .redirectOutput(output.toFile())
                 .redirectError(ProcessBuilder.Redirect.DISCARD).start();
-            p.getOutputStream().write(script.getBytes(StandardCharsets.UTF_8));
-            p.getOutputStream().close();
-            String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             if (!p.waitFor(15, TimeUnit.SECONDS)) {
                 p.destroyForcibly();
                 throw new ShellCheckUnavailableException("shellcheck timed out", null);
             }
+            String out = java.nio.file.Files.readString(output, StandardCharsets.UTF_8);
             com.fasterxml.jackson.databind.JsonNode arr = new ObjectMapper().readTree(out);
             for (com.fasterxml.jackson.databind.JsonNode o : arr) {
                 if ("error".equals(o.path("severity").asText())) {
@@ -54,8 +61,19 @@ public class ShellCheckValidator {
             throw new ShellCheckUnavailableException("shellcheck interrupted", e);
         } finally {
             if (p != null && p.isAlive()) p.destroyForcibly();
+            delete(input);
+            delete(output);
         }
         if (!errors.isEmpty()) throw new ShellCheckFailedException(errors);
         return errors;
+    }
+
+    private static void delete(java.nio.file.Path file) {
+        if (file == null) return;
+        try {
+            java.nio.file.Files.deleteIfExists(file);
+        } catch (java.io.IOException e) {
+            file.toFile().deleteOnExit(); // still held open by a process that is being killed
+        }
     }
 }
