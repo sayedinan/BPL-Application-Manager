@@ -33,12 +33,13 @@ import java.util.List;
  * gate itself (the security filter chain does, when it lands).
  */
 public record UpdateUserRequest(
+    @Size(max = 64)
     @Pattern(regexp = "[^\\p{Cc}\\p{Zl}\\p{Zp}]*", message = "username must not contain control characters or line breaks")
     String username,
-    @Size(max = 150) String fullName,
+    @Size(max = 150) @Pattern(regexp = "[^\\p{Cc}\\p{Zl}\\p{Zp}]*", message = "fullName must not contain control characters or line breaks") String fullName,
     String role,
     List<Long> assignedApplicationIds,
-    @Email String email,
+    @Size(max = 254) @Email @Pattern(regexp = "[^@\\s]+@[^@\\s]+\\.[^@\\s]+", message = "email must look like name@example.com") String email,
     @Pattern(regexp = "^8801[0-9]{9}$|^$", message = "phoneNumber must be 8801 followed by 9 digits, or empty to clear it")
     String phoneNumber
 ) {
@@ -46,7 +47,7 @@ public record UpdateUserRequest(
         return username != null
             || fullName != null
             || role != null
-            || (assignedApplicationIds != null && !assignedApplicationIds.isEmpty())
+            || assignedApplicationIds != null
             || email != null
             || phoneNumber != null;
     }
