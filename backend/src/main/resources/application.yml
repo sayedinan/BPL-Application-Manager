@@ -1,6 +1,6 @@
 spring:
   application:
-    name: bpl-application-admin
+    name: watchtower
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
   jpa:

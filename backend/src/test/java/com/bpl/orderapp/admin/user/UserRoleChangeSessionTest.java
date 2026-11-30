@@ -2,7 +2,7 @@ package com.bpl.orderapp.admin.user;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.bpl.orderapp.admin.BplApplicationAdminApplication;
+import com.bpl.orderapp.admin.WatchtowerApplication;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -33,7 +33,7 @@ class UserRoleChangeSessionTest {
         String url = "jdbc:sqlite:" + dir.resolve("role.db").toAbsolutePath()
                 + "?foreign_keys=on&busy_timeout=2000&journal_mode=WAL"
                 + "&synchronous=NORMAL&transaction_mode=IMMEDIATE";
-        try (ConfigurableApplicationContext ctx = new SpringApplicationBuilder(BplApplicationAdminApplication.class)
+        try (ConfigurableApplicationContext ctx = new SpringApplicationBuilder(WatchtowerApplication.class)
                 .run("--spring.profiles.active=test", "--server.port=0", "--spring.datasource.url=" + url,
                         "--spring.cors.allowed-origins=http://localhost:5173")) {
             String base = "http://localhost:" + ctx.getEnvironment().getProperty("local.server.port");

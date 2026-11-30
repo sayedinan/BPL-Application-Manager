@@ -2,7 +2,7 @@ package com.bpl.orderapp.admin.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.bpl.orderapp.admin.BplApplicationAdminApplication;
+import com.bpl.orderapp.admin.WatchtowerApplication;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -34,7 +34,7 @@ class SecurityHardeningIntegrationTest {
                         + "?foreign_keys=on&busy_timeout=10000&journal_mode=WAL&transaction_mode=IMMEDIATE",
                 "--spring.cors.allowed-origins=http://localhost:5173"));
         args.addAll(List.of(extra));
-        ctx = new SpringApplicationBuilder(BplApplicationAdminApplication.class).run(args.toArray(String[]::new));
+        ctx = new SpringApplicationBuilder(WatchtowerApplication.class).run(args.toArray(String[]::new));
     }
 
     @AfterEach

@@ -10,9 +10,9 @@ package com.bpl.orderapp.admin.notification;
  * interface, without one notifier depending on the other's class.
  */
 public enum LifecycleEventType {
-    /** Started via the BPL dashboard by a logged-in actor. Routine, calm wording. */
+    /** Started via the Watchtower dashboard by a logged-in actor. Routine, calm wording. */
     STARTED_VIA_DASHBOARD,
-    /** Stopped via the BPL dashboard by a logged-in actor. Routine, calm wording. */
+    /** Stopped via the Watchtower dashboard by a logged-in actor. Routine, calm wording. */
     STOPPED_VIA_DASHBOARD,
     /** Came online without dashboard involvement. Urgent wording — nothing
      *  outside the dashboard should ever be controlling these applications. */

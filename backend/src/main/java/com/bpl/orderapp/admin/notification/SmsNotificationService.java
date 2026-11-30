@@ -103,7 +103,7 @@ public class SmsNotificationService implements Notifier {
         if (emailNotificationService.isEmpty()) {
             return; // no email module active either — nothing left to escalate through
         }
-        String subject = "⚠️ BPL ALERT: SMS delivery failed";
+        String subject = "⚠️ Watchtower ALERT: SMS delivery failed";
         String body = "An SMS notification (" + eventType + ") to " + phoneNumber
             + " failed to send via Durbar. Reason: " + result.message()
             + ". Detected at " + NotificationTimeFormatter.format(Instant.now()) + ".";
@@ -121,13 +121,13 @@ public class SmsNotificationService implements Notifier {
         } else {
             switch (eventType) {
                 case STARTED_VIA_DASHBOARD ->
-                    message = "BPL: " + appName + " started via dashboard by " + actorUsername + " (" + actorRole + ").";
+                    message = "Watchtower: " + appName + " started via dashboard by " + actorUsername + " (" + actorRole + ").";
                 case STOPPED_VIA_DASHBOARD ->
-                    message = "BPL: " + appName + " stopped via dashboard by " + actorUsername + " (" + actorRole + ").";
+                    message = "Watchtower: " + appName + " stopped via dashboard by " + actorUsername + " (" + actorRole + ").";
                 case EXTERNAL_ONLINE ->
-                    message = "BPL ALERT: " + appName + " came online OUTSIDE the dashboard. Please verify.";
+                    message = "Watchtower ALERT: " + appName + " came online OUTSIDE the dashboard. Please verify.";
                 case EXTERNAL_OFFLINE ->
-                    message = "BPL ALERT: " + appName + " went offline OUTSIDE the dashboard. Please investigate.";
+                    message = "Watchtower ALERT: " + appName + " went offline OUTSIDE the dashboard. Please investigate.";
                 default -> throw new IllegalArgumentException("Unknown lifecycle event type: " + eventType);
             }
             if (flapNote != null) {

@@ -34,7 +34,7 @@ class ApplicationBootTest {
         String url = "jdbc:sqlite:" + dir.resolve("boot.db").toAbsolutePath()
                 + "?foreign_keys=on&busy_timeout=10000&journal_mode=WAL"
                 + "&synchronous=NORMAL&transaction_mode=IMMEDIATE";
-        return new SpringApplicationBuilder(BplApplicationAdminApplication.class)
+        return new SpringApplicationBuilder(WatchtowerApplication.class)
                 .run("--spring.profiles.active=test", "--server.port=0", "--spring.datasource.url=" + url,
                         // defined in the dev/prod profiles, not in the test profile
                         "--spring.cors.allowed-origins=http://localhost:5173",

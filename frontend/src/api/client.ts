@@ -1,4 +1,4 @@
-// Shared API client for the BPL admin SPA.
+// Shared API client for the Watchtower SPA.
 //
 // SPEC §4.1 calls for RFC 7807 ProblemDetail responses, with a
 // `code` field on every error (see SPEC §4.2 for the locked

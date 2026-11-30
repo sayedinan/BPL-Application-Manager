@@ -44,9 +44,9 @@ const NAVY = 'navy-surface [--accent:155_179_226]';
 
 function Brand(): JSX.Element {
   return (
-    <Link to="/" className="flex items-center gap-3 rounded-lg px-2 py-1 text-white" aria-label="BPL Admin home">
+    <Link to="/" className="flex items-center gap-3 rounded-lg px-2 py-1 text-white" aria-label="Watchtower home">
       <BlockMark size={34} className="text-brand-400" />
-      <span className="text-base font-bold tracking-tight">BPL Admin</span>
+      <span className="text-base font-bold tracking-tight">Watchtower</span>
     </Link>
   );
 }

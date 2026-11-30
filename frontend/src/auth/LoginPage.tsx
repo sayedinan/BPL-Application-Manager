@@ -67,7 +67,7 @@ export function LoginPage(): JSX.Element {
 
   return (
     <AuthLayout>
-      <h1 className="mb-1 text-2xl font-bold tracking-tight text-ink">Sign in to BPL Admin</h1>
+      <h1 className="mb-1 text-2xl font-bold tracking-tight text-ink">Sign in to Watchtower</h1>
       <p className="mb-6 text-sm text-muted">Use your account username and password.</p>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>

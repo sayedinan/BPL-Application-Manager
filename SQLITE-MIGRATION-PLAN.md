@@ -1,4 +1,4 @@
-# SQLITE-MIGRATION-PLAN.md — PostgreSQL → SQLite for BPL Application Manager
+# SQLITE-MIGRATION-PLAN.md — PostgreSQL → SQLite for Watchtower
 
 > Status: implemented on `feature/sqlite`; cutover (Phase 12) and live data copy (Phase 8) still to run on staging. Written from a static audit of `BPL-Application-Manager-db_change.zip`
 > (nothing was built or run). Every "VERIFY" marker is something I could not prove from

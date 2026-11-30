@@ -117,7 +117,7 @@ public class HealthHttpClient {
                 .GET()
                 .timeout(Duration.ofMillis(REQUEST_TIMEOUT_MS))
                 .header("Accept", "application/json")
-                .header("User-Agent", "BPL-Application-Manager-HealthPoller");
+                .header("User-Agent", "Watchtower-HealthPoller");
             if (apiKey != null && !apiKey.isBlank()) {
                 builder.header(API_KEY_HEADER, apiKey);
             }

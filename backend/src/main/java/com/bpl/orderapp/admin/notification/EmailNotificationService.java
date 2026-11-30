@@ -82,25 +82,25 @@ public class EmailNotificationService implements Notifier {
 
         switch (eventType) {
             case STARTED_VIA_DASHBOARD -> {
-                subject = "BPL: " + appName + " started";
+                subject = "Watchtower: " + appName + " started";
                 headline = appName + " was started";
                 urgent = false;
                 detailRows = row("Application", appName)
-                    + row("Action", "Started via the BPL dashboard")
+                    + row("Action", "Started via the Watchtower dashboard")
                     + row("By", actorUsername + " (" + actorRole + ")")
                     + row("Detected at", timestamp);
             }
             case STOPPED_VIA_DASHBOARD -> {
-                subject = "BPL: " + appName + " stopped";
+                subject = "Watchtower: " + appName + " stopped";
                 headline = appName + " was stopped";
                 urgent = false;
                 detailRows = row("Application", appName)
-                    + row("Action", "Stopped via the BPL dashboard")
+                    + row("Action", "Stopped via the Watchtower dashboard")
                     + row("By", actorUsername + " (" + actorRole + ")")
                     + row("Detected at", timestamp);
             }
             case EXTERNAL_ONLINE -> {
-                subject = "⚠️ BPL ALERT: " + appName + " came online outside the dashboard";
+                subject = "⚠️ Watchtower ALERT: " + appName + " came online outside the dashboard";
                 headline = appName + " came online WITHOUT being started from the dashboard";
                 urgent = true;
                 detailRows = row("Application", appName)
@@ -108,7 +108,7 @@ public class EmailNotificationService implements Notifier {
                     + row("Detected at", timestamp);
             }
             case EXTERNAL_OFFLINE -> {
-                subject = "⚠️ BPL ALERT: " + appName + " went offline outside the dashboard";
+                subject = "⚠️ Watchtower ALERT: " + appName + " went offline outside the dashboard";
                 headline = appName + " went offline WITHOUT being stopped from the dashboard";
                 urgent = true;
                 detailRows = row("Application", appName)
@@ -193,7 +193,7 @@ public class EmailNotificationService implements Notifier {
     private String renderTemplate(boolean urgent, String headline, String detailRowsHtml,
             String flapNote, String callToAction) {
         String accent = urgent ? COLOR_URGENT : COLOR_ROUTINE;
-        String badge = urgent ? "⚠️ ALERT" : "BPL NOTIFICATION";
+        String badge = urgent ? "⚠️ ALERT" : "WATCHTOWER NOTIFICATION";
 
         StringBuilder html = new StringBuilder();
         html.append("<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;\">");
@@ -217,7 +217,7 @@ public class EmailNotificationService implements Notifier {
         }
         html.append("</div>");
         html.append("<p style=\"margin:12px 0 0 0;font-size:11px;color:").append(COLOR_MUTED)
-            .append(";\">BPL Application Manager — automated notification, please do not reply.</p>");
+            .append(";\">Watchtower — automated notification, please do not reply.</p>");
         html.append("</div>");
         return html.toString();
     }
