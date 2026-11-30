@@ -5,7 +5,7 @@ services:
   backend:
     container_name: watchtower-backend
     build: ./backend
-    image: watchtower-backend:latest
+    image: watchtower-backend
     environment:
       SPRING_PROFILES_ACTIVE: prod
       # SQLite database file. The prod profile fails fast if this is unset.
@@ -57,7 +57,7 @@ services:
   frontend:
     container_name: watchtower-frontend
     build: ./frontend
-    image: watchtower-frontend:latest
+    image: watchtower-frontend
     expose:
       - "80"
     depends_on:
@@ -76,7 +76,8 @@ services:
 
   caddy:
     container_name: watchtower-caddy
-    image: caddy:2@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    build: ./caddy
+    image: watchtower-caddy
     ports:
       - "8443:443"
     volumes:
