@@ -155,7 +155,8 @@ public class LogPollingOrchestrator {
             return;
         }
 
-        // Output is kept even when the script fails: a command like "tail -f" always times out.
+        // Output is kept even when the script fails. A command like "tail -f" always
+        // times out, so a timeout counts as a failure only if no full line arrived.
         boolean timedOut = result.exitCode == -1;
         String output = result.stdout;
         if (timedOut) {
@@ -164,7 +165,7 @@ public class LogPollingOrchestrator {
         for (String line : extractNewLines(applicationId, output)) {
             appendAndBroadcast(applicationId, line);
         }
-        if (result.exitCode == 0) {
+        if (result.exitCode == 0 || (timedOut && !output.isBlank())) {
             lastFailure.remove(applicationId);
         } else {
             recordFailure(applicationId, timedOut
