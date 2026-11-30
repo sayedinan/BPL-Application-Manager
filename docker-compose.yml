@@ -85,11 +85,13 @@ services:
     security_opt:
       - no-new-privileges:true
     # Caddy keeps its root user: its data volume is owned by root. It only needs
-    # to bind a port and read its own files.
+    # to bind a port and read the certificate files. DAC_READ_SEARCH is what lets
+    # root read server.key when it is mode 600 and owned by the deploy user.
     cap_drop:
       - ALL
     cap_add:
       - NET_BIND_SERVICE
+      - DAC_READ_SEARCH
     mem_limit: 512m
     pids_limit: 128
     logging: *log-rotation
