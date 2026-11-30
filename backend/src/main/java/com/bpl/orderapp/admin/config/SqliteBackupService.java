@@ -35,6 +35,8 @@ public class SqliteBackupService {
     private static final Logger log = LoggerFactory.getLogger(SqliteBackupService.class);
     private static final DateTimeFormatter DAY = DateTimeFormatter.BASIC_ISO_DATE; // yyyyMMdd
     private static final String PREFIX = "bpl-";
+    // Copies taken by the deploy script before an upgrade; pruned like the nightly ones.
+    private static final String PREDEPLOY_PREFIX = "predeploy-";
     private static final String SUFFIX = ".db";
 
     private final DataSource dataSource;
@@ -88,7 +90,7 @@ public class SqliteBackupService {
         return target;
     }
 
-    /** Deletes backup files (bpl-*.db) older than the retention period. Other files are never touched. */
+    /** Deletes backup files (bpl-*.db and predeploy-*.db) older than the retention period. Other files are never touched. */
     public void pruneOldBackups() throws IOException {
         if (!Files.isDirectory(dir)) {
             return;
@@ -97,7 +99,8 @@ public class SqliteBackupService {
         try (var files = Files.list(dir)) {
             for (Path p : (Iterable<Path>) files::iterator) {
                 String name = p.getFileName().toString();
-                if (name.startsWith(PREFIX) && name.endsWith(SUFFIX)
+                boolean ours = name.startsWith(PREFIX) || name.startsWith(PREDEPLOY_PREFIX);
+                if (ours && name.endsWith(SUFFIX)
                         && Files.getLastModifiedTime(p).toInstant().isBefore(cutoff)) {
                     Files.delete(p);
                     log.info("Deleted old SQLite backup {}", name);

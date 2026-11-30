@@ -37,6 +37,19 @@ services:
       - /tmp:rw,exec,mode=1777
     user: "65532:65532"
     restart: unless-stopped
+    # The image has no shell or curl, so there is no container health check here;
+    # monitor https://<host>:8443/actuator/health instead (Caddy routes it to the backend).
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 2g
+    pids_limit: 512
+    logging: &log-rotation
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
 
   frontend:
     build: ./frontend
@@ -46,6 +59,16 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 128
+    logging: *log-rotation
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
 
   caddy:
     image: caddy:2@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
@@ -59,6 +82,17 @@ services:
       - backend
       - frontend
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    # Caddy keeps its root user: its data volume is owned by root. It only needs
+    # to bind a port and read its own files.
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    mem_limit: 512m
+    pids_limit: 128
+    logging: *log-rotation
 
 volumes:
   bplData:
