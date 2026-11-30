@@ -104,11 +104,15 @@ services:
 
 # The names are pinned to the volumes created before the project was renamed.
 # Without this, Compose would create new, empty ones and the app would start
-# with a blank database.
+# with a blank database. They are external: Compose never creates or deletes
+# them. On a new server, create them once first (DB-OPERATIONS.md, First install).
 volumes:
   bplData:
     name: bpl-application-manager_bplData
+    external: true
   bplBackups:
     name: bpl-application-manager_bplBackups
+    external: true
   caddy_data:
     name: bpl-application-manager_caddy_data
+    external: true

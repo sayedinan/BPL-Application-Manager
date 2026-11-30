@@ -4,13 +4,25 @@ The backend stores everything in one SQLite file. In Docker it lives on the name
 `bplData` as `/data/bpl.db` (plus `bpl.db-wal` and `bpl.db-shm` while the app runs).
 One backend instance only: SQLite allows a single writer process.
 
+## First install
+
+Compose does not create the volumes. On a new server, create them once before the first
+`docker compose up`:
+
+    docker volume create bpl-application-manager_bplData
+    docker volume create bpl-application-manager_bplBackups
+    docker volume create bpl-application-manager_caddy_data
+
+Skip this on a server that already has them.
+
 ## Rules
 
 - Keep `/data` on local disk or a Docker named volume. **Never on NFS/SMB**: SQLite file locking is
   unreliable there.
 - Never copy `bpl.db` while the app is running (a WAL database copied file-by-file can be corrupt).
   Use the nightly backup below.
-- Never run `docker compose down -v`: it deletes the volumes, including the database and the backups.
+- Never delete the volumes: they hold the database and the backups. `docker compose down -v` leaves
+  external volumes alone, but `docker volume rm` does not.
 - `audit_logs` is insert-only at the database level (triggers). A future purge must drop them in its
   migration.
 
@@ -31,9 +43,9 @@ example with a scheduled job on the host:
 
 1. `docker compose stop backend`
 2. Put the chosen backup in place of the database. The container has no shell, so use a throwaway
-   container on the same volumes (replace `<project>` with the compose project name; `docker volume ls`):
+   container on the same volumes:
 
-       docker run --rm -v <project>_bplData:/data -v <project>_bplBackups:/backups alpine \
+       docker run --rm -v bpl-application-manager_bplData:/data -v bpl-application-manager_bplBackups:/backups alpine \
          sh -c "rm -f /data/bpl.db-wal /data/bpl.db-shm && cp /backups/bpl-YYYYMMDD.db /data/bpl.db && chown 65532:65532 /data/bpl.db"
 
    The `-wal` and `-shm` files must be deleted, otherwise SQLite may replay a stale log over the restored file.
