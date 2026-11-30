@@ -468,6 +468,9 @@ public class HealthController {
         if (!schemeOk || uri.getHost() == null) {
             throw badRequest("url must start with http:// or https:// and include a host");
         }
+        if (uri.getPort() != -1 && (uri.getPort() < 1 || uri.getPort() > 65535)) {
+            throw badRequest("url has an invalid port (use 1 to 65535)");
+        }
         if (uri.getUserInfo() != null) {
             throw badRequest("url must not contain a user name or password; use the API key field");
         }

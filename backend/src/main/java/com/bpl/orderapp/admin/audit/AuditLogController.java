@@ -15,6 +15,8 @@ import java.util.*;
 public class AuditLogController {
 
     private static final int MAX_PAGE_SIZE = 500;
+    private static final Instant MIN_TS = Instant.parse("1970-01-01T00:00:00Z");
+    private static final Instant MAX_TS = Instant.parse("9999-12-31T23:59:59Z");
 
     private final AuditLogReader auditLogReader;
 
@@ -61,11 +63,15 @@ public class AuditLogController {
     private Instant parseOrNull(String iso, String paramName) {
         if (iso == null || iso.isBlank()) return null;
         try {
-            return Instant.parse(iso);
+            Instant t = Instant.parse(iso);
+            // Instants far outside any real audit entry overflow the epoch-millis
+            // conversion further down and would surface as a 500.
+            if (t.isBefore(MIN_TS) || t.isAfter(MAX_TS)) throw new DateTimeParseException("out of range", iso, 0);
+            return t;
         } catch (DateTimeParseException e) {
             throw new ResponseStatusException(
                 HttpStatus.BAD_REQUEST,
-                paramName + " must be an ISO-8601 instant, e.g. 2026-09-13T00:00:00Z");
+                paramName + " must be an ISO-8601 instant, e.g. 2026-09-13T00:00:00Z, between years 1970 and 9999");
         }
     }
 }
