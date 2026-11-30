@@ -37,7 +37,8 @@ public class ApplicationGroupController {
         this.applicationRepository = applicationRepository;
     }
 
-    public record GroupRequest(String groupName) {}
+    /** groupName is read as any JSON value so a number or object is refused instead of turned into text. */
+    public record GroupRequest(Object groupName) {}
 
     @PutMapping
     public ResponseEntity<Void> setGroup(@PathVariable Long id, @RequestBody GroupRequest req,
@@ -45,7 +46,10 @@ public class ApplicationGroupController {
         AccessGuard.Caller caller = accessGuard.require(Action.UPDATE_APPLICATION);
         Application app = applicationRepository.findById(id).orElseThrow(NotFoundException::new);
         String appName = app.getName();
-        String group = cleanGroup(req.groupName());
+        if (req.groupName() != null && !(req.groupName() instanceof String)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "groupName must be text");
+        }
+        String group = cleanGroup((String) req.groupName());
 
         app.setGroupName(group);
         applicationRepository.save(app);
