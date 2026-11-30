@@ -121,13 +121,13 @@ public class SmsNotificationService implements Notifier {
         } else {
             switch (eventType) {
                 case STARTED_VIA_DASHBOARD ->
-                    message = "Watchtower: " + appName + " started via dashboard by " + actorUsername + " (" + actorRole + ").";
+                    message = "WT: " + appName + " started via dashboard by " + actorUsername + " (" + actorRole + ").";
                 case STOPPED_VIA_DASHBOARD ->
-                    message = "Watchtower: " + appName + " stopped via dashboard by " + actorUsername + " (" + actorRole + ").";
+                    message = "WT: " + appName + " stopped via dashboard by " + actorUsername + " (" + actorRole + ").";
                 case EXTERNAL_ONLINE ->
-                    message = "Watchtower ALERT: " + appName + " came online OUTSIDE the dashboard. Please verify.";
+                    message = "WT ALERT: " + appName + " came online OUTSIDE the dashboard. Please verify.";
                 case EXTERNAL_OFFLINE ->
-                    message = "Watchtower ALERT: " + appName + " went offline OUTSIDE the dashboard. Please investigate.";
+                    message = "WT ALERT: " + appName + " went offline OUTSIDE the dashboard. Please investigate.";
                 default -> throw new IllegalArgumentException("Unknown lifecycle event type: " + eventType);
             }
             if (flapNote != null) {
