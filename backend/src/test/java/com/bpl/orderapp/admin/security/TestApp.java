@@ -2,7 +2,7 @@ package com.bpl.orderapp.admin.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.bpl.orderapp.admin.BplApplicationAdminApplication;
+import com.bpl.orderapp.admin.WatchtowerApplication;
 import com.bpl.orderapp.admin.user.User;
 import com.bpl.orderapp.admin.user.UserRepository;
 import java.net.URI;
@@ -33,7 +33,7 @@ final class TestApp implements AutoCloseable {
     private final String hostAndPort;
 
     TestApp(Path dir) {
-        ctx = new SpringApplicationBuilder(BplApplicationAdminApplication.class).run(
+        ctx = new SpringApplicationBuilder(WatchtowerApplication.class).run(
             "--spring.profiles.active=test", "--server.port=0",
             "--spring.datasource.url=jdbc:sqlite:" + dir.resolve("app.db").toAbsolutePath()
                 + "?foreign_keys=on&busy_timeout=10000&journal_mode=WAL&transaction_mode=IMMEDIATE",

@@ -16,9 +16,9 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @SpringBootApplication(exclude = UserDetailsServiceAutoConfiguration.class)
 @EnableScheduling
 @EnableAsync
-public class BplApplicationAdminApplication {
+public class WatchtowerApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(BplApplicationAdminApplication.class, args);
+        SpringApplication.run(WatchtowerApplication.class, args);
     }
 }

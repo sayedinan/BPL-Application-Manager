@@ -40,7 +40,7 @@ import java.util.Map;
  * SPEC §4.3 says this endpoint is "Admin+ only" — the admin role
  * (or above) is required to reset a user's password. Spring
  * Security is currently disabled in this codebase (see
- * {@code BplApplicationAdminApplication}); the filter chain that
+ * {@code WatchtowerApplication}); the filter chain that
  * enforces Admin+ will land when the session layer is added.
  * Until then, the endpoint is unauthenticated at the
  * infrastructure level, but the controller's behavior is correct:
