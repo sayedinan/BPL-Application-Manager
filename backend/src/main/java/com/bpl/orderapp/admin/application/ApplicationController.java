@@ -304,7 +304,9 @@ public class ApplicationController {
         String smsExternalOnlineMessage = (String) req.get("smsExternalOnlineMessage");
         String smsExternalOfflineMessage = (String) req.get("smsExternalOfflineMessage");
         rejectIfAnySmsTooLong(smsStartMessage, smsStopMessage, smsExternalOnlineMessage, smsExternalOfflineMessage);
+        rejectIfAnyEmailTooLong(emailStartMessage, emailStopMessage, emailExternalOnlineMessage, emailExternalOfflineMessage);
         String fingerprint = (String) req.get("sshHostKeyFingerprint");
+        requireFingerprintShape(fingerprint);
         if (fingerprint == null || fingerprint.isBlank()) {
             throw new org.springframework.web.server.ResponseStatusException(
                 org.springframework.http.HttpStatus.BAD_REQUEST,
@@ -614,6 +616,7 @@ public class ApplicationController {
         String smsExternalOnlineMessage = (String) req.get("smsExternalOnlineMessage");
         String smsExternalOfflineMessage = (String) req.get("smsExternalOfflineMessage");
         rejectIfAnySmsTooLong(smsStartMessage, smsStopMessage, smsExternalOnlineMessage, smsExternalOfflineMessage);
+        rejectIfAnyEmailTooLong(emailStartMessage, emailStopMessage, emailExternalOnlineMessage, emailExternalOfflineMessage);
         java.net.InetAddress serverAddress = IpAddresses.parseIpv4(serverIp);
         if (name != null && applicationRepository.existsByNameIgnoreCaseAndIdNot(name, id)) {
             throw com.bpl.orderapp.admin.common.DuplicateNameException.application(name);
@@ -636,6 +639,7 @@ public class ApplicationController {
         app.setServerIp(serverAddress);
         app.setSshUsername(sshUsername);
         String newFingerprint = (String) req.get("sshHostKeyFingerprint");
+        requireFingerprintShape(newFingerprint);
         if (newFingerprint != null && !newFingerprint.isBlank()) {
             app.setSshHostKeyFingerprint(newFingerprint.trim());
         }
@@ -759,9 +763,14 @@ public class ApplicationController {
     }
 
     private static String requireName(Map<String, Object> req, String key, String label) {
-        String value = requireNonBlank(req, key, label);
+        // Trimmed, so "name" and "  name  " cannot both exist.
+        String value = requireNonBlank(req, key, label).trim();
         if (value.length() > MAX_NAME_LENGTH || value.chars().anyMatch(Character::isISOControl)) {
             throw invalid(label + " must be at most " + MAX_NAME_LENGTH + " characters, on one line");
+        }
+        // Names are used in page addresses (/apps/<name>).
+        if (value.equals(".") || value.equals("..") || value.chars().anyMatch(c -> "/\\?#%".indexOf(c) >= 0)) {
+            throw invalid(label + " must not be . or .. or contain / \\ ? # %");
         }
         return value;
     }
@@ -777,6 +786,24 @@ public class ApplicationController {
     private static org.springframework.web.server.ResponseStatusException invalid(String reason) {
         return new org.springframework.web.server.ResponseStatusException(
             org.springframework.http.HttpStatus.BAD_REQUEST, reason);
+    }
+
+    private static final int MAX_EMAIL_TEMPLATE_LENGTH = 5_000;
+    private static final int MAX_FINGERPRINT_LENGTH = 200;
+
+    private static void rejectIfAnyEmailTooLong(String... messages) {
+        for (String msg : messages) {
+            if (msg != null && msg.length() > MAX_EMAIL_TEMPLATE_LENGTH) {
+                throw invalid("Email message templates must be " + MAX_EMAIL_TEMPLATE_LENGTH + " characters or fewer");
+            }
+        }
+    }
+
+    private static void requireFingerprintShape(String fingerprint) {
+        if (fingerprint != null && (fingerprint.length() > MAX_FINGERPRINT_LENGTH
+                || fingerprint.chars().anyMatch(Character::isISOControl))) {
+            throw invalid("SSH host key fingerprint is not valid");
+        }
     }
 
     private void rejectIfAnySmsTooLong(String... smsMessages) {
