@@ -368,6 +368,12 @@ public class AuthController {
             );
         }
 
+        String weakness = PasswordPolicy.weakness(request.newPassword(), username);
+        if (weakness != null) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.BAD_REQUEST, "New password " + weakness);
+        }
+
         // 4. Hash the new password and save. updated_at is set by the
         //    entity's @PreUpdate hook, so there is no explicit timestamp here.
         String newHash = encoder.encode(request.newPassword());
