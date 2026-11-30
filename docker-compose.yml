@@ -1,8 +1,11 @@
+name: watchtower
+
 services:
 
   backend:
+    container_name: watchtower-backend
     build: ./backend
-    image: bpl-backend:prod
+    image: watchtower-backend:latest
     environment:
       SPRING_PROFILES_ACTIVE: prod
       # SQLite database file. The prod profile fails fast if this is unset.
@@ -52,8 +55,9 @@ services:
         max-file: "5"
 
   frontend:
+    container_name: watchtower-frontend
     build: ./frontend
-    image: bpl-frontend:nginx
+    image: watchtower-frontend:latest
     expose:
       - "80"
     depends_on:
@@ -71,6 +75,7 @@ services:
       retries: 3
 
   caddy:
+    container_name: watchtower-caddy
     image: caddy:2@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
     ports:
       - "8443:443"
@@ -96,7 +101,13 @@ services:
     pids_limit: 128
     logging: *log-rotation
 
+# The names are pinned to the volumes created before the project was renamed.
+# Without this, Compose would create new, empty ones and the app would start
+# with a blank database.
 volumes:
   bplData:
+    name: bpl-application-manager_bplData
   bplBackups:
+    name: bpl-application-manager_bplBackups
   caddy_data:
+    name: bpl-application-manager_caddy_data
