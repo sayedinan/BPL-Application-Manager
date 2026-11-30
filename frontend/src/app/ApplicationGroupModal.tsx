@@ -55,7 +55,7 @@ export function ApplicationGroupModal({
 
         <p className="text-sm text-ink">
           Applications in the same group are shown together on the Dashboard, with a "healthy" count for the
-          group. Applications without a group are listed under "Other".
+          group. Applications without a group are listed under "Ungrouped".
         </p>
 
         <div>
