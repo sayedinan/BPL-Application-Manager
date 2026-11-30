@@ -71,9 +71,28 @@ public class UserUpdateService {
         }
     }
 
+    private static org.springframework.web.server.ResponseStatusException badRequest(String message) {
+        return new org.springframework.web.server.ResponseStatusException(
+            org.springframework.http.HttpStatus.BAD_REQUEST, message);
+    }
+
+    /** A missing or unknown application ID is a bad request, not a data conflict. */
+    private void requireKnownApplications(java.util.List<Long> ids) {
+        if (ids == null || ids.isEmpty()) return;
+        java.util.Set<Long> unique = new java.util.HashSet<>();
+        for (Long appId : ids) {
+            if (appId == null) throw badRequest("assignedApplicationIds must not contain null");
+            unique.add(appId);
+        }
+        if (applicationRepository.findAllById(unique).size() != unique.size()) {
+            throw badRequest("assignedApplicationIds contains an unknown application");
+        }
+    }
+
     /** The account and its assignments are saved together or not at all. */
     @Transactional
     public java.util.UUID create(User newUser, java.util.List<Long> assignedApplicationIds) {
+        requireKnownApplications(assignedApplicationIds);
         java.util.UUID id = userRepository.save(newUser).getId();
         if (assignedApplicationIds != null) {
             for (Long appId : assignedApplicationIds) {
@@ -97,6 +116,10 @@ public class UserUpdateService {
 
     @Transactional
     public Result update(java.util.UUID id, UpdateUserRequest req, boolean callerIsSysAdmin) {
+        if (!req.hasChange()) {
+            throw badRequest("nothing to update");
+        }
+        requireKnownApplications(req.assignedApplicationIds());
 
         // Snapshot BEFORE state so the audit row can show a diff,
         // not just the new values. Must happen before either the
