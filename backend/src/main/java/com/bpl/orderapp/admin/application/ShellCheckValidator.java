@@ -35,7 +35,7 @@ public class ShellCheckValidator {
             input = java.nio.file.Files.createTempFile("shellcheck-", ".sh");
             output = java.nio.file.Files.createTempFile("shellcheck-", ".json");
             java.nio.file.Files.writeString(input, script, StandardCharsets.UTF_8);
-            p = new ProcessBuilder("shellcheck", "--format=json", "-")
+            p = new ProcessBuilder("shellcheck", "--shell=bash", "--format=json", "-")
                 .redirectInput(input.toFile())
                 .redirectOutput(output.toFile())
                 .redirectError(ProcessBuilder.Redirect.DISCARD).start();
@@ -46,7 +46,7 @@ public class ShellCheckValidator {
             String out = java.nio.file.Files.readString(output, StandardCharsets.UTF_8);
             com.fasterxml.jackson.databind.JsonNode arr = new ObjectMapper().readTree(out);
             for (com.fasterxml.jackson.databind.JsonNode o : arr) {
-                if ("error".equals(o.path("severity").asText())) {
+                if ("error".equals(o.path("level").asText())) {
                     Map<String,String> d = new HashMap<>();
                     d.put("line", String.valueOf(o.path("line").asInt(0)));
                     d.put("message", o.path("message").asText(""));
