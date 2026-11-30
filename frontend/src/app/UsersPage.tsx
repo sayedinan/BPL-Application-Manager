@@ -547,6 +547,7 @@ export function UsersPage(): JSX.Element {
                               size="sm"
                               variant="secondary"
                               onClick={() => openEdit(u)}
+                              aria-label={`Edit ${u.username}`}
                               title={isSelf ? 'Can edit assignments only (cannot delete self)' : undefined}
                             >
                               Edit
@@ -557,6 +558,7 @@ export function UsersPage(): JSX.Element {
                               loading={deletingId === u.id}
                               disabled={isSelf}
                               onClick={() => handleDelete(u)}
+                              aria-label={`Delete ${u.username}`}
                               title={isSelf ? 'Cannot delete your own account' : undefined}
                             >
                               Delete

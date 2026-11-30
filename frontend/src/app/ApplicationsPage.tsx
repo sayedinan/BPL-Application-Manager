@@ -402,6 +402,9 @@ export function ApplicationsPage(): JSX.Element {
               <Button type="submit" loading={submitting} disabled={testStatus !== 'verified'}>
                 {submitting ? (editingId !== null ? 'Saving…' : 'Creating…') : (editingId !== null ? 'Save Changes' : 'Create Application')}
               </Button>
+              {testStatus !== 'verified' && (
+                <span className="self-center text-xs text-muted">Run Test Connection first.</span>
+              )}
               {editingId !== null && (
                 <Button type="button" variant="secondary" onClick={cancelEdit}>Cancel</Button>
               )}
@@ -443,10 +446,10 @@ export function ApplicationsPage(): JSX.Element {
                     </td>
                     <td className="px-3 py-3 sm:px-4">
                       <div className="ml-auto grid w-36 grid-cols-2 gap-2 sm:flex sm:w-auto sm:justify-end">
-                        <Button size="sm" variant="secondary" onClick={() => setHealthApp(app)}>
+                        <Button size="sm" variant="secondary" onClick={() => setHealthApp(app)} aria-label={`Health settings for ${app.name}`}>
                           Health
                         </Button>
-                        <Button size="sm" variant="secondary" onClick={() => setGroupApp(app)} title={app.groupName ?? 'No group'}>
+                        <Button size="sm" variant="secondary" onClick={() => setGroupApp(app)} title={app.groupName ?? 'No group'} aria-label={`Group for ${app.name}`}>
                           Group
                         </Button>
                         <Button
@@ -454,6 +457,7 @@ export function ApplicationsPage(): JSX.Element {
                           variant="secondary"
                           disabled={app.online}
                           onClick={() => handleEditClick(app)}
+                          aria-label={`Edit ${app.name}`}
                           title={app.online ? 'Must be Offline to edit' : undefined}
                         >
                           Edit
@@ -463,6 +467,7 @@ export function ApplicationsPage(): JSX.Element {
                           variant="dangerOutline"
                           disabled={app.online || deletingId === app.id}
                           onClick={() => handleDelete(app)}
+                          aria-label={`Delete ${app.name}`}
                           title={app.online ? 'Must be Offline to delete' : undefined}
                         >
                           {deletingId === app.id ? 'Deleting…' : 'Delete'}
