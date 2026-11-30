@@ -4,7 +4,11 @@ services:
 
   backend:
     container_name: watchtower-backend
-    build: ./backend
+    build:
+      context: ./backend
+      # No provenance record: it gives every build a new image ID, even a fully
+      # cached one, and docker ps then shows the ID instead of the image name.
+      provenance: false
     image: watchtower-backend
     environment:
       SPRING_PROFILES_ACTIVE: prod
@@ -56,7 +60,9 @@ services:
 
   frontend:
     container_name: watchtower-frontend
-    build: ./frontend
+    build:
+      context: ./frontend
+      provenance: false
     image: watchtower-frontend
     expose:
       - "80"
@@ -76,7 +82,9 @@ services:
 
   caddy:
     container_name: watchtower-caddy
-    build: ./caddy
+    build:
+      context: ./caddy
+      provenance: false
     image: watchtower-caddy
     ports:
       - "8443:443"
