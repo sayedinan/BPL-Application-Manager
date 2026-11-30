@@ -19,6 +19,12 @@
 	# Brotli, which the stock Caddy image can't encode.
 	encode zstd gzip
 
+	# Reports the backend's own state, so a monitor goes red when the backend is down
+	# (without this route the frontend's catch-all answers 200 with the web page).
+	handle /actuator/health {
+		reverse_proxy backend:8080
+	}
+
 	handle /api/* {
 		reverse_proxy backend:8080
 	}

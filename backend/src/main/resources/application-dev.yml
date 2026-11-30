@@ -63,3 +63,7 @@ websocket:
   max-per-user: 10
   max-per-application: 50
   max-global: 500
+
+logging:
+  level:
+    com.bpl.orderapp.admin: DEBUG

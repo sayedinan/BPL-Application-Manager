@@ -61,4 +61,4 @@ management:
 logging:
   level:
     root: INFO
-    com.bpl.orderapp.admin: DEBUG
+    com.bpl.orderapp.admin: INFO
