@@ -5,13 +5,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * Request body for {@code POST /api/v1/auth/login}.
- *
- * <p>The cleartext password is the one piece of sensitive data that
- * crosses the wire in cleartext (TLS terminates at Caddy per SPEC
- * §8.3). It must never be logged, persisted, or echoed in error
- * responses — the credential check happens in the controller and
- * the value goes out of scope at request boundary.
+ * Body of {@code POST /api/v1/auth/login}. The password must never be logged, stored or sent back.
  */
 public record LoginRequest(
         @NotBlank(message = "username must not be blank")
