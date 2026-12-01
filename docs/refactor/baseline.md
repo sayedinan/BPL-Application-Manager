@@ -74,6 +74,20 @@ of branches (before: 56.8% and 47.0%).
 | `config` | 71.2% | 70.7% | 54.5% | 54.5% |
 | `common` | 73.8% | 93.0% | 61.8% | 78.9% |
 
+## After stage 2B-1 (2026-12-01)
+
+395 backend tests passed. Total: 74.9% of lines and 65.7% of branches.
+
+| Package | Lines before | Lines after | Branches before | Branches after |
+|---|---|---|---|---|
+| `status` | 32.7% | 93.8% | 8.5% | 90.5% |
+| `ssh` | 29.0% | 91.1% | 15.2% | 82.6% |
+| `websocket` | 82.4% | 90.7% | 60.4% | 85.4% |
+| `security` | 98.6% | 98.7% | 87.5% | 87.5% |
+
+"Before" is the first baseline. The `websocket` package also gained a class from
+`log`.
+
 ## What this means for stages 2 and 3
 
 `notification`, `maintenance`, `ssh`, `status`, `application` and most of the

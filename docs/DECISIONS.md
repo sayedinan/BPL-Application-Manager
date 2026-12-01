@@ -25,3 +25,4 @@ Dates are when the source recorded the decision, where known.
 | 15 | 2026-12-01 | Push only `refactor/clean-code`, after each reviewed batch | `db_change` and `master` change only when the owner merges | Merging after each batch; pushing at the end | Owner, same |
 | 16 | 2026-12-01 | Deploy this branch to staging, replacing the running app, with a database backup and kept images for rollback | The owner wants it run there | Testing beside the running app; local testing only | Owner, same |
 | 17 | 2026-12-01 | Remove the hook that blocked commands naming the staging server | The owner removed it to allow staging work | Keeping the block | Owner, same |
+| 18 | 2026-12-01 | Run batch reviews on Claude Sonnet 5.5 (written by Claude Sonnet 5.5) | The review model used before now needs paid usage credits, and the owner asked for Sonnet | Turning on credits; reviewing on Opus | Owner, in the working session |
