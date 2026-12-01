@@ -31,11 +31,11 @@ held only in the backend's memory.
 | `application` | Applications: list, create, edit, delete, start, stop, statistics, connection test, groups, script checking (`ShellCheckValidator`) |
 | `status` | Decides whether each application is online (`StatusPollingOrchestrator`) and records changes |
 | `health` | Calls health endpoints, reads the answer, stores latest results and history, health settings API |
-| `maintenance` | Maintenance windows, during which external alerts are held back |
+| `maintenance` | Maintenance windows, during which external alerts are held back. The limits on a window are in `MaintenanceWindowRules` |
 | `log` | Reads application logs over SSH while someone is watching, and sends new lines to browsers |
 | `ssh` | SSH connections and running scripts (`SshConnection`) |
-| `notification` | Email and SMS messages; both implement `Notifier` |
-| `audit` | Writes, reads and broadcasts the audit log |
+| `notification` | Email and SMS messages; both implement `Notifier`. Email layout is `EmailHtmlTemplate`; per-application wording is read by `CustomMessageLookup` |
+| `audit` | Writes, reads and broadcasts the audit log. `AuditEntryResponse` is the JSON of one entry |
 | `auth` | Login, logout, current user, password change, password rules, first admin (`SysAdminSeeder`) |
 | `user` | User accounts and which applications a user is assigned |
 | `accountDeletion` | Rule that stops users deleting themselves |

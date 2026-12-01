@@ -210,6 +210,6 @@ Setup problems are in the
 | Another `403` | Role or assignment: `Rbac.java`, `AccessGuard.java` |
 | `429` | Rate limit: the `ratelimit` folder |
 | `503` with `DATABASE_BUSY` | A database write waited too long: `DB-OPERATIONS.md`, Monitoring |
-| An error with a `code` | Search the code for that `code`; responses are built mostly in `GlobalExceptionHandler.java` |
+| An error with a `code` | Look it up in `ErrorCode.java`, then search for where it is used; responses are built mostly in `GlobalExceptionHandler.java` |
 | A server crash | The backend terminal. Start at the first `ERROR`, then its `Caused by` lines |
 | A frontend failure | The browser's developer tools: Console and Network |

@@ -58,6 +58,22 @@ Files at or near 0%, largest areas first: `app/UsersPage.tsx`,
 `health/MaintenanceModal.tsx`, `auth/ChangePasswordPage.tsx`, most other files in
 `health/`, and `lib/liveStream.ts`.
 
+## After stage 2A (2026-12-01)
+
+338 backend tests passed (278 at the baseline). Total: 68.6% of lines and 56.8%
+of branches (before: 56.8% and 47.0%).
+
+| Package | Lines before | Lines after | Branches before | Branches after |
+|---|---|---|---|---|
+| `accountDeletion` | 100.0% | 100.0% | 100.0% | 100.0% |
+| `maintenance` | 16.2% | 96.8% | 2.4% | 97.5% |
+| `audit` | 54.0% | 90.6% | 32.1% | 83.3% |
+| `log` | 68.7% | 81.8% | 45.7% | 76.1% |
+| `notification` | 0.8% | 89.0% | 0.0% | 85.7% |
+| `ratelimit` | 100.0% | 100.0% | 80.0% | 80.0% |
+| `config` | 71.2% | 70.7% | 54.5% | 54.5% |
+| `common` | 73.8% | 93.0% | 61.8% | 78.9% |
+
 ## What this means for stages 2 and 3
 
 `notification`, `maintenance`, `ssh`, `status`, `application` and most of the
