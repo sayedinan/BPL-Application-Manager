@@ -147,12 +147,12 @@ On 2026-12-01 the owner asked for the remaining stages to be done in order,
 without a review after each, stopping only when a decision is needed.
 
 1. The owner looks over staging; Claude has viewed the main pages.
-2. Stage 4, the final check. Stage 3 (the frontend) is done: batches 3A to 3D
-   were reviewed; 3E (tests for the rest, the last lint warnings, the browser
-   walkthrough in `refactor/walkthrough.md`) is waiting for its review. Staging
-   runs `92b9cd7`, without the frontend changes. **Ask the owner about found bug
-   #21**: it can overwrite one application with another one's settings. Stage 4
-   needs a real beginner to follow the guides, which cannot be done by Claude.
+2. Stage 4, the final check. Stages 1 to 3 are done and every batch was reviewed.
+   Staging runs `d561803` (the frontend container was replaced; the backend still
+   runs `92b9cd7`, whose code is the same apart from comments). **Ask the owner
+   about found bug #21**: it can overwrite one application with another one's
+   settings. What is left: the small review items below, and a real beginner
+   following the guides, which Claude cannot do.
 
 ## Small review items still open
 
@@ -208,7 +208,7 @@ Left for the final check. None needs a change in how the app behaves.
 
 ## How to continue
 
-Order: the frontend, then the final check.
+Order: the final check (stage 4).
 Each batch: tests of current behaviour first, refactor, all checks, one
 independent review (on Sonnet, as the owner asked), documents, push. Ask the owner before fixing a found bug,
 deploying again, merging, rewriting history or replacing the TLS key. See "Open
