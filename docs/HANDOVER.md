@@ -1,7 +1,8 @@
 # Handover
 
 Updated 2026-12-01. Branch `refactor/clean-code`, started from `db_change`.
-Nothing on this branch has been pushed or merged by the refactor work.
+The branch is on GitHub (`origin`). It has not been merged into `db_change` or
+`master`.
 
 New here? Read the [README](../README.md), then the
 [learning guide](LEARNING-GUIDE.md).
@@ -79,3 +80,12 @@ without a review after each, stopping only when a decision is needed.
 
 1. Write the plan for batch 2B: `ssh`, `status`, `websocket`, `security`, `user`,
    `health`, `application`, `auth`.
+
+## How to continue
+
+Order: batch 2B-1 (`ssh`, `status`, `websocket`, `security`), 2B-2 (`user`,
+`health`), 2B-3 (`application`, `auth`), the frontend, then the final check.
+Each batch: tests of current behaviour first, refactor, all checks, one
+independent review, documents, push. Ask the owner before fixing a found bug,
+deploying again, merging, rewriting history or replacing the TLS key. See "Open
+security item" above.
