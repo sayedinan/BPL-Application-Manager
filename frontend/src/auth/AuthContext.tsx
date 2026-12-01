@@ -66,6 +66,9 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
+// A hook beside its provider is how React context is usually written, and the hook is what every caller
+// imports. Moving it to another file would change many imports for no gain, so the rule is switched off here.
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
   if (ctx === null) {
