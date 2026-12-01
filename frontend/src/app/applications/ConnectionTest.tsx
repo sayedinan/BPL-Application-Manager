@@ -1,0 +1,39 @@
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import type { TestStatus } from './types';
+
+interface ConnectionTestProps {
+  status: TestStatus;
+  /** Why the last test failed. */
+  message: string | null;
+  /** True once the address, username and password are filled in. */
+  canTest: boolean;
+  onTest: () => void;
+}
+
+/**
+ * The Test Connection button and its result. The first press shows the server's key and sends no
+ * password; the second signs in, trusting that key.
+ */
+export function ConnectionTest({ status: testStatus, message: testMessage, canTest, onTest }: ConnectionTestProps) {
+  return (
+    <div className="mb-5 flex items-center gap-3">
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        onClick={onTest}
+        disabled={testStatus === 'testing' || !canTest}
+      >
+        {testStatus === 'testing' ? 'Testing…' : testStatus === 'confirm' ? 'Trust key and sign in' : 'Test Connection'}
+      </Button>
+      {testStatus === 'verified' && <Badge tone="online">Verified — fingerprint captured</Badge>}
+      {testStatus === 'confirm' && (
+        <span className="text-xs text-warn">
+          Check that the fingerprint above is this server&apos;s. The password has not been sent yet.
+        </span>
+      )}
+      {testStatus === 'failed' && <Badge tone="error">{testMessage ?? 'Connection failed'}</Badge>}
+    </div>
+  );
+}
