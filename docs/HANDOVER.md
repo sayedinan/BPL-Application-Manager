@@ -15,11 +15,12 @@ Cleaning the code in stages without intended behaviour changes:
 | Stage | State |
 |---|---|
 | 1. Safety net and handover basics | Done, accepted by the owner |
-| 2. Backend, one package at a time | Batch 2A in progress ([plan](superpowers/plans/2026-12-01-clean-code-stage-2a.md)); batch 2B not planned yet |
+| 2. Backend, one package at a time | Batch 2A done, waiting for the owner to review ([plan](superpowers/plans/2026-12-01-clean-code-stage-2a.md)). Batch 2B not planned yet |
 | 3. Frontend, one page at a time | Not started |
 | 4. Final check, including a real beginner following the guides | Not started |
 
-No application logic has been changed.
+No behaviour change is intended. Stage 2A restructured backend code under tests;
+see [coverage before and after](refactor/baseline.md#after-stage-2a-2026-12-01).
 
 ## Done in stage 1
 
@@ -56,8 +57,8 @@ Changing Git history needs the owner's decision.
 - Running the containers together, and the deploy, backup and restore steps.
 - The GitLab pipeline with these changes. `origin` is on GitHub and has no
   workflow there, so pushes to GitHub run no checks.
-- Coverage is low in `notification`, `maintenance`, `ssh`, `status`,
-  `application` and most of the frontend. Add tests before changing them.
+- Coverage is still low in `ssh`, `status`, `application` and most of the
+  frontend. Add tests before changing them.
 - No beginner has tried the guides yet.
 
 ## Do not
@@ -73,5 +74,8 @@ Changing Git history needs the owner's decision.
 
 ## Next
 
-1. The owner reviews stage 1.
-2. Write the stage 2 plan.
+1. The owner reviews batch 2A.
+2. Fix the CI gap before script code changes: the Java image has no `shellcheck`
+   (found problem 8). This needs the owner's agreement.
+3. Write the plan for batch 2B: `ssh`, `status`, `websocket`, `security`, `user`,
+   `health`, `application`, `auth`.
