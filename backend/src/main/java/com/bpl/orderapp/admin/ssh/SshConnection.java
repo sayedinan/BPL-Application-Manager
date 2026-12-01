@@ -21,6 +21,20 @@ public class SshConnection {
 
     private static final int MAX_OUTPUT_CHARS = 1_000_000;
 
+    private static final int SSH_PORT = 22;
+
+    private final int port;
+
+    /** The constructor the application uses. */
+    public SshConnection() {
+        this(SSH_PORT);
+    }
+
+    /** For tests, which run their own server on a free port. */
+    SshConnection(int port) {
+        this.port = port;
+    }
+
     @jakarta.annotation.PreDestroy
     public void shutdown() {
         sessionCache.values().forEach(Session::disconnect);
@@ -75,7 +89,7 @@ public class SshConnection {
         JSch jsch = new JSch();
         FingerprintRepository seen = new FingerprintRepository(jsch, null);
         jsch.setHostKeyRepository(seen);
-        Session s = jsch.getSession(user, host, 22);
+        Session s = jsch.getSession(user, host, port);
         s.setConfig("StrictHostKeyChecking", "yes");
         try {
             s.connect(10000);
@@ -98,7 +112,7 @@ public class SshConnection {
         // StrictHostKeyChecking=yes plus a repository that only accepts the expected
         // fingerprint makes JSch abort otherwise.
         jsch.setHostKeyRepository(new FingerprintRepository(jsch, fingerprint.trim()));
-        Session s = jsch.getSession(user, host, 22);
+        Session s = jsch.getSession(user, host, port);
         s.setPassword(pass);
         s.setConfig("StrictHostKeyChecking", "yes");
         try {

@@ -77,6 +77,8 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.security:spring-security-test")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    // A throwaway SSH server on the loopback address, to test SshConnection. Tests only.
+    testImplementation("org.apache.sshd:sshd-core:2.20.1")
 }
 
 tasks.withType<JavaCompile> {
