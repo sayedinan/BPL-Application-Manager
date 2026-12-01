@@ -1,19 +1,11 @@
 # `auth/`
 
-Owns the SPEC §4.3 "Auth" routes and the session-handling logic
-that wraps the rest of the app:
+| File | What it does |
+|---|---|
+| `AuthContext.tsx` | Holds the signed-in user and sign-in status |
+| `LoginPage.tsx` | Sign-in form |
+| `ChangePasswordPage.tsx` | Password change |
+| `AuthLayout.tsx` | Layout of the signed-out and forced-password screens |
 
-- `LoginPage.tsx` — credentials → cookie
-- `ChangePasswordPage.tsx` — self-service + forced first-login change
-- `hooks/useCurrentUser.ts` — `GET /api/auth/me` (SPEC §8.1 hydration
-  on every page load, never trust client-side state alone)
-- `hooks/useLogin.ts`, `hooks/useLogout.ts`
-- `AuthContext.tsx` — current user, role, assigned application IDs
-- `guards/RequireAuth.tsx` — redirects to `/login` on missing/expired
-  session
-- `guards/RequireChangePassword.tsx` — locks all routes except
-  `/change-password` while `mustChangePassword = true`
-- `guards/RequireRole.tsx` — role-gated routes (SPEC §9.2)
-
-The 401-redirect-on-mid-session-call behavior is wired in the shared
-fetch wrapper (see `api/client.ts`) — not handled per-page.
+The sign-in route guard is `../app/RequireAuth.tsx`; role guards are in
+`../app/App.tsx`. These guards only shape the screen. The server enforces access.

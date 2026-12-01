@@ -1,0 +1,22 @@
+# Decisions
+
+Why things are the way they are. Only reasons that are written somewhere in the
+repository are listed; the source is named. Add new entries at the end. Do not
+rewrite an old entry: add one that replaces it.
+
+Dates are when the source recorded the decision, where known.
+
+| # | Date | Decision | Reason | Rejected | Source |
+|---|---|---|---|---|---|
+| 1 | 2026-11-23 | SQLite replaces PostgreSQL | One file and simple operations | Supporting both, which doubles every migration | `SQLITE-MIGRATION-PLAN.md` section 9. The last PostgreSQL state is the Git tag `pre-sqlite` |
+| 2 | 2026-11-23 | Run one backend instance | SQLite allows one writer; matches the deployment | Running several instances | Same |
+| 3 | 2026-11-23 | Store times as epoch milliseconds in UTC | Cheap range and grouping queries. Cost: hard to read by hand | Text timestamps | Same |
+| 4 | 2026-11-23 | Keep calling `AuditWriter` explicitly, in its own transaction, never inside a write transaction | An automatic aspect would recreate a lock deadlock | An annotation or aspect | Same, and the comment in `AuditWriter.java` |
+| 5 | 2026-11-23 | Force Linux line endings for `gradlew` and shell scripts | Windows line endings broke the Docker build | Turning off `autocrlf` on each computer | Same, and `.gitattributes` |
+| 6 | not dated | Online/offline is measured, not remembered from the last Start or Stop | A crash or an outside action left the stored status wrong | A stored RUNNING/STOPPED status | `STATUS-REDESIGN.md` section 1 |
+| 7 | not dated | The measurement comes from each application's health endpoint | The reason for dropping the earlier SSH `status_script` design is **not fully recorded**. `STATUS-REDESIGN.md` first chose a script because not every application is a web server; `HEALTH-MONITORING.md` D3 kept it only as a fallback, which the code no longer has | SSH `status_script` | Those two documents and `StatusPollingOrchestrator.java` |
+| 8 | not dated | One live status topic per application | A single global topic let every signed-in user read all status changes | A global topic | Comment in `WebSocketBroadcast.java` |
+| 9 | not dated | Close live sockets when access ends | Access is checked only at subscribe time | Relying on the subscribe check | Comment in `LiveSocketRegistry.java` |
+| 10 | 2026-11-30 | Data volumes are external and keep their old names | A renamed Compose project would otherwise create empty volumes and start with a blank database | Letting Compose create volumes | Comment in `docker-compose.yml` |
+| 11 | not dated | Caddy compresses both API and static files | One place for compression | Compressing in two places | Comment in `Caddyfile` |
+| 12 | 2026-12-01 | Clean the code in stages without intended behaviour changes | Each step can be checked and undone | A rewrite from scratch; cleaning only the worst files | `docs/superpowers/specs/2026-12-01-clean-code-refactor-design.md` |

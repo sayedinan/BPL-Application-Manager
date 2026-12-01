@@ -1,5 +1,7 @@
 # Live Status Checking — Design Doc
 
+> **Document status (checked 2026-12-01):** **historical.** It says "not yet built" and proposes an SSH `status_script` and one global status topic. The code decides status from each application's health endpoint and uses one topic per application. The idea of a measured status, not a remembered one, still applies.
+
 **Status:** Agreed in planning chat, not yet built.
 **Supersedes:** the `applications.status` column and the RUNNING/STOPPED/STARTING/STOPPING/ERROR model described in SPEC.md §3.1/§3.2/§6.
 

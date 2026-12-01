@@ -1,14 +1,16 @@
-# `app/` — application shell
+# `app/`
 
-Top-level wiring that wraps every page:
+Layout, routes and most pages.
 
-- `App.tsx` — root component. Mounts the React Query client and the router.
-- `Router.tsx` — route table. Will define the SPEC §9.2 routes once the
-  feature pages exist.
-- `RootLayout.tsx` — top tab bar, application context, layout chrome
-  (SPEC §9.3).
-- `providers/` — provider components that need to wrap the tree (React
-  Query, STOMP client, auth context, etc.).
-
-The `mustChangePassword` redirect lock (SPEC §8.1) is enforced here, in a
-route guard that runs before any non-`/change-password` page can render.
+| File | What it does |
+|---|---|
+| `App.tsx` | Providers, route table, role guards, access-denied page |
+| `Shell.tsx` | Navigation and page frame |
+| `RequireAuth.tsx` | Requires sign-in and enforces the forced password change |
+| `AuthHydrator.tsx` | Loads the signed-in user when the page opens |
+| `PresenceConnection.tsx` | Starts and stops the live connection with sign-in and sign-out |
+| `Dashboard.tsx`, `ApplicationRow.tsx`, `SummaryTiles.tsx` | Application list, start and stop, summary numbers |
+| `ApplicationDetailsPage.tsx` | The page for one application |
+| `ApplicationsPage.tsx`, `ApplicationGroupModal.tsx` | Management of applications and groups |
+| `UsersPage.tsx` | User management |
+| `LogsPage.tsx`, `LogsBox.tsx`, `AuditList.tsx`, `auditFormat.ts` | Audit and application logs |

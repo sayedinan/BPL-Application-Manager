@@ -1,5 +1,7 @@
 # Database operations (SQLite)
 
+> **Document status (checked 2026-12-01):** **current runbook, not fully verified.** Its Docker commands were not run during this check. The first local run also needs the `backend/data` folder (see [README.md](README.md)).
+
 The backend stores everything in one SQLite file. In Docker it lives on the named volume
 `bplData` as `/data/bpl.db` (plus `bpl.db-wal` and `bpl.db-shm` while the app runs).
 One backend instance only: SQLite allows a single writer process.

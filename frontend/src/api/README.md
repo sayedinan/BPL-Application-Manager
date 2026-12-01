@@ -1,18 +1,11 @@
 # `api/`
 
-Shared transport layer:
+- `client.ts`: the shared request function (`apiFetch`, `api`). It sends the
+  session cookie and the `X-BPL-CSRF` header, turns error responses into
+  `ApiError` (with a `code`), and reloads to `/login` on a `401` unless the call
+  sets `skipAuthRedirect`.
+- `endpoints.ts`: endpoint paths.
+- `client.test.ts`: tests for the client.
 
-- `client.ts` — fetch wrapper that:
-  - sends cookies (`credentials: include`, SPEC §8.4)
-  - throws a typed error on RFC 7807 responses (SPEC §4.1)
-  - **redirects to `/login` on any 401, including mid-session**
-    (SPEC §8.1)
-  - surfaces the SPEC §4.2 `code` field on thrown errors so feature
-    code can switch on it (`SHELLCHECK_FAILED`,
-    `APPLICATION_ALREADY_RUNNING`, etc.)
-- `endpoints.ts` — typed path constants for the SPEC §4.3 endpoints
-- `schemas/` — Zod schemas that mirror the backend's RFC 7807
-  envelope and per-endpoint response shapes
-- `stompClient.ts` — single STOMP-over-WebSocket client with
-  exponential-backoff reconnect (1/2/4/8/16/30s, 10 attempts, then
-  banner — SPEC §5.3)
+The live (WebSocket) connection is not here; see `../lib/liveStream.ts` and
+`../app/LogsBox.tsx`.

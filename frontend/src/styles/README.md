@@ -1,6 +1,6 @@
 # `styles/`
 
-Global CSS. Tailwind directives live in `index.css`; design tokens and
-component-level styles land here. CSP rules are enforced server-side
-(see SPEC §8.5) — nothing in this folder should rely on `unsafe-inline`
-for scripts.
+`index.css` holds the global styles and Tailwind setup. `contrast.test.ts` tests
+colour contrast. The content security policy is set in the backend
+(`SecurityConfig`) and the `Caddyfile`; do not add anything that needs it to be
+loosened.
