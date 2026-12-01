@@ -1,5 +1,6 @@
 package com.bpl.orderapp.admin.log;
 
+import com.bpl.orderapp.admin.websocket.WebSocketBroadcast;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
