@@ -78,7 +78,9 @@ export function LogsBox({ role }: { role?: string }) {
       }
     }
     void loadApps();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // History is fetched once per selection (never per incoming message).
@@ -117,7 +119,9 @@ export function LogsBox({ role }: { role?: string }) {
     }
 
     void loadHistory();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [source, selectedAppId]);
 
   // One topic at a time: the cleanup deactivates the old client before the next
@@ -256,7 +260,9 @@ export function LogsBox({ role }: { role?: string }) {
         >
           {canViewAudit && <option value="audit">Audit log</option>}
           {apps.map((app) => (
-            <option key={app.id} value={`app-${app.id}`}>{app.name} — Application log</option>
+            <option key={app.id} value={`app-${app.id}`}>
+              {app.name} — Application log
+            </option>
           ))}
         </Select>
         <div className="flex items-center gap-3">
@@ -288,17 +294,41 @@ export function LogsBox({ role }: { role?: string }) {
               value={filters.search}
               onChange={(e) => setFilter({ search: e.target.value })}
             />
-            <Select aria-label="Filter by user" value={filters.user} onChange={(e) => setFilter({ user: e.target.value })}>
+            <Select
+              aria-label="Filter by user"
+              value={filters.user}
+              onChange={(e) => setFilter({ user: e.target.value })}
+            >
               <option value="">All users</option>
-              {options.users.map((u) => <option key={u} value={u}>{u}</option>)}
+              {options.users.map((u) => (
+                <option key={u} value={u}>
+                  {u}
+                </option>
+              ))}
             </Select>
-            <Select aria-label="Filter by action" value={filters.action} onChange={(e) => setFilter({ action: e.target.value })}>
+            <Select
+              aria-label="Filter by action"
+              value={filters.action}
+              onChange={(e) => setFilter({ action: e.target.value })}
+            >
               <option value="">All actions</option>
-              {options.actions.map((a) => <option key={a} value={a}>{actionLabel(a)}</option>)}
+              {options.actions.map((a) => (
+                <option key={a} value={a}>
+                  {actionLabel(a)}
+                </option>
+              ))}
             </Select>
-            <Select aria-label="Filter by application" value={filters.app} onChange={(e) => setFilter({ app: e.target.value })}>
+            <Select
+              aria-label="Filter by application"
+              value={filters.app}
+              onChange={(e) => setFilter({ app: e.target.value })}
+            >
               <option value="">All applications</option>
-              {options.apps.map((a) => <option key={a} value={a}>{a}</option>)}
+              {options.apps.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
             </Select>
             {/* Own row with visible labels: native date inputs are wide and their
                 dd/mm/yyyy placeholder says nothing about which end of the range it is. */}
@@ -306,26 +336,44 @@ export function LogsBox({ role }: { role?: string }) {
             <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 lg:col-span-4">
               <label className="flex min-w-0 items-center gap-2 text-xs text-muted">
                 <span className="w-9 shrink-0 sm:w-auto">From</span>
-                <Input type="date" value={filters.from} max={filters.to || undefined} onChange={(e) => setFilter({ from: e.target.value })} className="min-w-0 flex-1 sm:w-44 sm:flex-none" />
+                <Input
+                  type="date"
+                  value={filters.from}
+                  max={filters.to || undefined}
+                  onChange={(e) => setFilter({ from: e.target.value })}
+                  className="min-w-0 flex-1 sm:w-44 sm:flex-none"
+                />
               </label>
               <label className="flex min-w-0 items-center gap-2 text-xs text-muted">
                 <span className="w-9 shrink-0 sm:w-auto">To</span>
-                <Input type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => setFilter({ to: e.target.value })} className="min-w-0 flex-1 sm:w-44 sm:flex-none" />
+                <Input
+                  type="date"
+                  value={filters.to}
+                  min={filters.from || undefined}
+                  onChange={(e) => setFilter({ to: e.target.value })}
+                  className="min-w-0 flex-1 sm:w-44 sm:flex-none"
+                />
               </label>
             </div>
           </div>
           <p className="mt-2 flex flex-wrap items-center gap-x-3 text-xs text-muted" role="status">
             <span className="tabular">
-              {filtering ? `${visibleAudit.length} of ${auditRows.length} entries match` : `${auditRows.length} entries`}
+              {filtering
+                ? `${visibleAudit.length} of ${auditRows.length} entries match`
+                : `${auditRows.length} entries`}
             </span>
             {auditTotal > auditRows.length && (
               <span className="font-medium text-warn">
-                Showing the latest {auditRows.length} of {auditTotal} entries. Search and filters cover these only,
-                so older matches won't appear.
+                Showing the latest {auditRows.length} of {auditTotal} entries. Search and filters cover these only, so
+                older matches won't appear.
               </span>
             )}
             {filtering && (
-              <button type="button" onClick={() => setFilters(EMPTY_AUDIT_FILTERS)} className="font-medium text-accent hover:underline">
+              <button
+                type="button"
+                onClick={() => setFilters(EMPTY_AUDIT_FILTERS)}
+                className="font-medium text-accent hover:underline"
+              >
                 Clear filters
               </button>
             )}
@@ -361,8 +409,8 @@ export function LogsBox({ role }: { role?: string }) {
                       : isReversedRange(filters)
                         ? 'The From date is after the To date. Change one of them to see entries.'
                         : filtering
-                        ? 'No entries match these filters.'
-                        : 'No audit entries yet.'}
+                          ? 'No entries match these filters.'
+                          : 'No audit entries yet.'}
                   </p>
                 )}
               </>
@@ -376,10 +424,23 @@ export function LogsBox({ role }: { role?: string }) {
 
         {!autoFollow && (
           <button
-            onClick={() => { setAutoFollow(true); scrollToBottom(); }}
+            onClick={() => {
+              setAutoFollow(true);
+              scrollToBottom();
+            }}
             className="absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-brand-600 px-3 py-1.5 text-xs font-medium text-white shadow-popover transition-theme hover:bg-brand-700"
           >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
               <path d="M12 5v14M6 13l6 6 6-6" />
             </svg>
             Jump to latest
@@ -388,13 +449,12 @@ export function LogsBox({ role }: { role?: string }) {
       </div>
 
       {showBanner && (
-        <div role="alert" className="flex items-center justify-between gap-3 border-t border-warn/30 bg-warn-bg px-4 py-2 text-xs text-warn">
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 border-t border-warn/30 bg-warn-bg px-4 py-2 text-xs text-warn"
+        >
           <span>WebSocket disconnected — still retrying every 30s.</span>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => setConnectionNonce((n) => n + 1)}
-          >
+          <Button size="sm" variant="secondary" onClick={() => setConnectionNonce((n) => n + 1)}>
             Reconnect now
           </Button>
         </div>

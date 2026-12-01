@@ -9,7 +9,10 @@ vi.mock('@/api/client', () => ({
 }));
 vi.mock('@/components/ui/Toast', () => ({ useToast: () => ({ push: vi.fn() }) }));
 
-const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+const flush = () =>
+  act(async () => {
+    await new Promise((r) => setTimeout(r, 0));
+  });
 
 describe('Add Application form', () => {
   afterEach(cleanup);
@@ -31,6 +34,10 @@ describe('Add Application form', () => {
     open();
     await flush();
 
-    expect(inputs().map((i) => i.value).filter(Boolean)).toEqual([]);
+    expect(
+      inputs()
+        .map((i) => i.value)
+        .filter(Boolean),
+    ).toEqual([]);
   });
 });

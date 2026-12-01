@@ -160,7 +160,15 @@ export function Shell({ children }: { children: ReactNode }): JSX.Element {
           aria-label="Open menu"
           className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-white hover:bg-white/10"
         >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+          >
             <path d="M4 7h16M4 12h16M4 17h16" />
           </svg>
         </button>

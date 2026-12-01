@@ -44,7 +44,9 @@ export function PageHeader({
           {description && <p className="mt-1 max-w-prose text-sm text-brand-100">{description}</p>}
         </div>
         {/* The ring keeps a blue primary button distinct from the navy behind it. */}
-        {actions && <div className="flex flex-wrap items-center gap-2 [&>button]:ring-1 [&>button]:ring-white/30">{actions}</div>}
+        {actions && (
+          <div className="flex flex-wrap items-center gap-2 [&>button]:ring-1 [&>button]:ring-white/30">{actions}</div>
+        )}
       </div>
     </div>
   );

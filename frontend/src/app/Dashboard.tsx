@@ -162,7 +162,9 @@ export function DashboardPlaceholder(): JSX.Element {
     try {
       const path = action === 'start' ? API.APPLICATIONS.START(app.id) : API.APPLICATIONS.STOP(app.id);
       const idempotencyKey =
-        typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
+        typeof crypto !== 'undefined' && 'randomUUID' in crypto
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random()}`;
       await api.post(path, undefined, { headers: { 'Idempotency-Key': idempotencyKey } });
       await loadApplications();
       toast.push('success', `${action === 'start' ? 'Started' : 'Stopped'} ${app.name}.`);
@@ -295,7 +297,6 @@ export function DashboardPlaceholder(): JSX.Element {
     };
   }
 
-
   const stopUptime = confirmStop ? formatUptime(confirmStop.startedAt) : null;
 
   return (
@@ -379,7 +380,6 @@ export function DashboardPlaceholder(): JSX.Element {
                 checks that passed.
               </p>
             </details>
-
           </div>
 
           {visible.length === 0 ? (

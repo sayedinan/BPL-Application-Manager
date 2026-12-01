@@ -20,8 +20,22 @@ function show(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/" element={<RequireAuth><p>dashboard</p></RequireAuth>} />
-        <Route path="/change-password" element={<RequireAuth><p>change form</p></RequireAuth>} />
+        <Route
+          path="/"
+          element={
+            <RequireAuth>
+              <p>dashboard</p>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/change-password"
+          element={
+            <RequireAuth>
+              <p>change form</p>
+            </RequireAuth>
+          }
+        />
       </Routes>
     </MemoryRouter>,
   );

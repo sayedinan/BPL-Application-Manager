@@ -50,9 +50,7 @@ function describeApiError(err: unknown, fallback: string): string {
   if (!(err instanceof ApiError)) return fallback;
   const d = err.details;
   if (d && typeof d === 'object') {
-    const parts = Object.entries(d as Record<string, unknown>).map(
-      ([field, msg]) => `${field}: ${String(msg)}`,
-    );
+    const parts = Object.entries(d as Record<string, unknown>).map(([field, msg]) => `${field}: ${String(msg)}`);
     if (parts.length > 0) return `${err.message} (${parts.join('; ')})`;
   }
   return err.message;
@@ -208,9 +206,7 @@ export function UsersPage(): JSX.Element {
   }
 
   function toggleAssigned(appId: number) {
-    setEditAssignedIds((ids) =>
-      ids.includes(appId) ? ids.filter((i) => i !== appId) : [...ids, appId]
-    );
+    setEditAssignedIds((ids) => (ids.includes(appId) ? ids.filter((i) => i !== appId) : [...ids, appId]));
   }
 
   async function handleSaveEdit() {
@@ -284,17 +280,14 @@ export function UsersPage(): JSX.Element {
     setCreating(true);
     try {
       const path = newRole === 'USER' ? API.USERS.CREATE : '/users/create-admin';
-      const res = await api.post<{ id: string; username: string; role: string; temporaryPassword: string }>(
-        path,
-        {
+      const res = await api.post<{ id: string; username: string; role: string; temporaryPassword: string }>(path, {
         username: newUsername.trim(),
         fullName: newFullName.trim(),
         role: newRole,
         email: newEmail.trim(),
         phoneNumber: `8801${trimmedDigits}`,
         assignedApplicationIds: [],
-      },
-      );
+      });
       setCreatedResult({ username: res.username, temporaryPassword: res.temporaryPassword });
       resetForm();
       setShowForm(false);
@@ -340,7 +333,7 @@ export function UsersPage(): JSX.Element {
   }
 
   const appNameById = new Map(applications.map((a) => [a.id, a.name]));
-  const detailsUser = detailsUserId !== null ? users.find((u) => u.id === detailsUserId) ?? null : null;
+  const detailsUser = detailsUserId !== null ? (users.find((u) => u.id === detailsUserId) ?? null) : null;
 
   return (
     <div className="page">
@@ -348,7 +341,12 @@ export function UsersPage(): JSX.Element {
         title="Users"
         description="Manage accounts, roles, and application assignments."
         actions={
-          <Button onClick={() => { resetForm(); setShowForm(true); }}>
+          <Button
+            onClick={() => {
+              resetForm();
+              setShowForm(true);
+            }}
+          >
             + Add User
           </Button>
         }
@@ -358,9 +356,7 @@ export function UsersPage(): JSX.Element {
 
       {createdResult && (
         <Card className="mb-6 max-w-xl border-l-4 border-l-ok p-5">
-          <p className="mb-1 font-semibold text-ok">
-            User &quot;{createdResult.username}&quot; created.
-          </p>
+          <p className="mb-1 font-semibold text-ok">User &quot;{createdResult.username}&quot; created.</p>
           <p className="mb-2 text-sm text-ink">
             Temporary password (shown once — deliver this out-of-band; it cannot be retrieved again):
           </p>
@@ -371,7 +367,14 @@ export function UsersPage(): JSX.Element {
             <Button size="sm" onClick={() => void handleCopyTempPassword()}>
               {copied ? 'Copied ✓' : 'Copy password'}
             </Button>
-            <Button size="sm" variant="secondary" onClick={() => { setCreatedResult(null); setCopied(false); }}>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setCreatedResult(null);
+                setCopied(false);
+              }}
+            >
               Dismiss
             </Button>
           </div>
@@ -379,93 +382,86 @@ export function UsersPage(): JSX.Element {
       )}
 
       {showForm && (
-        <Modal onClose={() => { setShowForm(false); resetForm(); }}>
+        <Modal
+          onClose={() => {
+            setShowForm(false);
+            resetForm();
+          }}
+        >
           <form onSubmit={handleCreate} noValidate>
             <div className="border-b border-rule px-5 py-3.5">
               <h2 className="text-base font-semibold text-ink">New User</h2>
             </div>
             <div className="bg-panel p-5">
-            <label className="mb-3 block">
-              <span className={labelClass}>Full name</span>
-              <input
-                value={newFullName}
-                onChange={(e) => setNewFullName(e.target.value)}
-                className={inputClass}
-                required
-              />
-              {fullNameError && (
-                <span className="mt-1 block text-xs text-danger">{fullNameError}</span>
-              )}
-            </label>
-            <label className="mb-3 block">
-              <span className={labelClass}>Username</span>
-              <input
-                value={newUsername}
-                onChange={(e) => setNewUsername(e.target.value)}
-                className={inputClass}
-                required
-              />
-              {usernameError && (
-                <span className="mt-1 block text-xs text-danger">{usernameError}</span>
-              )}
-            </label>
-            <label className="mb-3 block">
-              <span className={labelClass}>Email</span>
-              <input
-                type="email"
-                value={newEmail}
-                onChange={(e) => setNewEmail(e.target.value)}
-                className={inputClass}
-                required
-              />
-              {emailError && (
-                <span className="mt-1 block text-xs text-danger">{emailError}</span>
-              )}
-            </label>
-
-            <label className="mb-3 block">
-              <span className={labelClass}>Phone number</span>
-              <div className="flex items-center gap-2">
-                <span className="rounded-lg border border-rule bg-sunken px-3 py-2 text-sm text-muted">
-                  8801
-                </span>
+              <label className="mb-3 block">
+                <span className={labelClass}>Full name</span>
                 <input
-                  type="tel"
-                  inputMode="numeric"
-                  value={newPhoneDigits}
-                  onChange={(e) => setNewPhoneDigits(e.target.value.replace(/\D/g, '').slice(0, 9))}
-                  placeholder="XXXXXXXXX"
-                  maxLength={9}
+                  value={newFullName}
+                  onChange={(e) => setNewFullName(e.target.value)}
                   className={inputClass}
                   required
                 />
-              </div>
-              {phoneError && (
-                <span className="mt-1 block text-xs text-danger">{phoneError}</span>
-              )}
-            </label>
+                {fullNameError && <span className="mt-1 block text-xs text-danger">{fullNameError}</span>}
+              </label>
+              <label className="mb-3 block">
+                <span className={labelClass}>Username</span>
+                <input
+                  value={newUsername}
+                  onChange={(e) => setNewUsername(e.target.value)}
+                  className={inputClass}
+                  required
+                />
+                {usernameError && <span className="mt-1 block text-xs text-danger">{usernameError}</span>}
+              </label>
+              <label className="mb-3 block">
+                <span className={labelClass}>Email</span>
+                <input
+                  type="email"
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                  className={inputClass}
+                  required
+                />
+                {emailError && <span className="mt-1 block text-xs text-danger">{emailError}</span>}
+              </label>
 
-            <label className="mb-4 block">
-              <span className={labelClass}>Role</span>
-              <select
-                value={newRole}
-                onChange={(e) => setNewRole(e.target.value as 'USER' | 'ADMIN' | 'SYS_ADMIN')}
-                className={inputClass}
-              >
-                <option value="USER">User</option>
-                {canCreateAdmin && <option value="ADMIN">Admin</option>}
-                {canCreateAdmin && <option value="SYS_ADMIN">Sys.Admin</option>}
-              </select>
-              {!canCreateAdmin && (
-                <span className="mt-1 block text-xs text-muted">
-                  Only Sys.Admin can create Admin accounts.
-                </span>
-              )}
-            </label>
-            {formError && <Alert className="mb-4">{formError}</Alert>}
-            <Button type="submit" loading={creating}>
-              {creating ? 'Creating…' : 'Create User'}
-            </Button>
+              <label className="mb-3 block">
+                <span className={labelClass}>Phone number</span>
+                <div className="flex items-center gap-2">
+                  <span className="rounded-lg border border-rule bg-sunken px-3 py-2 text-sm text-muted">8801</span>
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    value={newPhoneDigits}
+                    onChange={(e) => setNewPhoneDigits(e.target.value.replace(/\D/g, '').slice(0, 9))}
+                    placeholder="XXXXXXXXX"
+                    maxLength={9}
+                    className={inputClass}
+                    required
+                  />
+                </div>
+                {phoneError && <span className="mt-1 block text-xs text-danger">{phoneError}</span>}
+              </label>
+
+              <label className="mb-4 block">
+                <span className={labelClass}>Role</span>
+                <select
+                  value={newRole}
+                  onChange={(e) => setNewRole(e.target.value as 'USER' | 'ADMIN' | 'SYS_ADMIN')}
+                  className={inputClass}
+                >
+                  <option value="USER">User</option>
+                  {canCreateAdmin && <option value="ADMIN">Admin</option>}
+                  {canCreateAdmin && <option value="SYS_ADMIN">Sys.Admin</option>}
+                </select>
+                {!canCreateAdmin && (
+                  <span className="mt-1 block text-xs text-muted">Only Sys.Admin can create Admin accounts.</span>
+                )}
+              </label>
+              {formError && <Alert className="mb-4">{formError}</Alert>}
+              <Button type="submit" loading={creating}>
+                {creating ? 'Creating…' : 'Create User'}
+              </Button>
             </div>
           </form>
         </Modal>
@@ -516,15 +512,15 @@ export function UsersPage(): JSX.Element {
                       )}
                     </td>
                     <td className="px-2 py-3 sm:px-4">
-                      <Badge tone={roleTone(u.role)} dot={false}>{roleLabel(u.role)}</Badge>
+                      <Badge tone={roleTone(u.role)} dot={false}>
+                        {roleLabel(u.role)}
+                      </Badge>
                     </td>
                     <td className="hidden px-4 py-3 sm:table-cell">
                       {u.must_change_password ? (
                         <Badge tone="pending">Must change password</Badge>
                       ) : (
-                        <Badge tone={u.online ? 'online' : 'offline'}>
-                          {u.online ? 'Online' : 'Offline'}
-                        </Badge>
+                        <Badge tone={u.online ? 'online' : 'offline'}>{u.online ? 'Online' : 'Offline'}</Badge>
                       )}
                     </td>
                     <td className="px-2 py-3 sm:px-4">
@@ -536,7 +532,17 @@ export function UsersPage(): JSX.Element {
                           title="View details"
                           aria-label="View details"
                         >
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <svg
+                            width="16"
+                            height="16"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
                             <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
                             <circle cx="12" cy="12" r="3" />
                           </svg>
@@ -580,8 +586,8 @@ export function UsersPage(): JSX.Element {
           title="Delete user?"
           message={
             <>
-              You are about to permanently delete <strong>{pendingDelete.full_name ?? pendingDelete.username}</strong>{' '}
-              (<span className="font-mono text-xs">{pendingDelete.username}</span>). This cannot be undone.
+              You are about to permanently delete <strong>{pendingDelete.full_name ?? pendingDelete.username}</strong> (
+              <span className="font-mono text-xs">{pendingDelete.username}</span>). This cannot be undone.
             </>
           }
           loading={deletingId === pendingDelete.id}
@@ -612,7 +618,9 @@ export function UsersPage(): JSX.Element {
                 )}
               </DetailRow>
               <DetailRow label="Role">
-                <Badge tone={roleTone(detailsUser.role)} dot={false}>{roleLabel(detailsUser.role)}</Badge>
+                <Badge tone={roleTone(detailsUser.role)} dot={false}>
+                  {roleLabel(detailsUser.role)}
+                </Badge>
               </DetailRow>
               <DetailRow label="Status">
                 <span className="inline-flex flex-wrap justify-end gap-1.5">
@@ -640,7 +648,9 @@ export function UsersPage(): JSX.Element {
               </DetailRow>
             </dl>
             <div className="mt-5 flex justify-end">
-              <Button variant="secondary" onClick={() => setDetailsUserId(null)}>Close</Button>
+              <Button variant="secondary" onClick={() => setDetailsUserId(null)}>
+                Close
+              </Button>
             </div>
           </div>
         </Modal>
@@ -649,137 +659,134 @@ export function UsersPage(): JSX.Element {
       {editingUser && (
         <Modal onClose={() => setEditingUser(null)}>
           <div className="border-b border-rule px-5 py-3.5">
-            <h2 className="text-base font-semibold text-ink">
-              Edit &quot;{editingUser.username}&quot;
-            </h2>
+            <h2 className="text-base font-semibold text-ink">Edit &quot;{editingUser.username}&quot;</h2>
           </div>
           <div className="bg-panel p-5">
-
-          <label className="mb-3 block">
-            <span className={labelClass}>Full name</span>
-            <input
-              value={editFullName}
-              onChange={(e) => setEditFullName(e.target.value)}
-              className={inputClass}
-              required
-            />
-            {editErrors.fullName && <span className="mt-1 block text-xs text-danger">{editErrors.fullName}</span>}
-          </label>
-          <label className="mb-3 block">
-            <span className={labelClass}>Username</span>
-            <input
-              value={editUsername}
-              onChange={(e) => setEditUsername(e.target.value)}
-              className={inputClass}
-              required
-            />
-            {editErrors.username && <span className="mt-1 block text-xs text-danger">{editErrors.username}</span>}
-          </label>
-
-          <label className="mb-3 block">
-            <span className={labelClass}>Email</span>
-            <input
-              type="email"
-              value={editEmail}
-              onChange={(e) => setEditEmail(e.target.value)}
-              className={inputClass}
-              required
-            />
-            {editErrors.email && <span className="mt-1 block text-xs text-danger">{editErrors.email}</span>}
-          </label>
-
-          <label className="mb-3 block">
-            <span className={labelClass}>Phone number (optional — for SMS alerts)</span>
-            <div className="flex items-center gap-2">
-              <span className="rounded-lg border border-rule bg-sunken px-3 py-2 text-sm text-muted">
-                8801
-              </span>
+            <label className="mb-3 block">
+              <span className={labelClass}>Full name</span>
               <input
-                type="tel"
-                inputMode="numeric"
-                value={editPhoneDigits}
-                onChange={(e) => setEditPhoneDigits(e.target.value.replace(/\D/g, '').slice(0, 9))}
-                placeholder="XXXXXXXXX"
-                maxLength={9}
+                value={editFullName}
+                onChange={(e) => setEditFullName(e.target.value)}
                 className={inputClass}
+                required
               />
-            </div>
-            {editErrors.phoneNumber && <span className="mt-1 block text-xs text-danger">{editErrors.phoneNumber}</span>}
-          </label>
+              {editErrors.fullName && <span className="mt-1 block text-xs text-danger">{editErrors.fullName}</span>}
+            </label>
+            <label className="mb-3 block">
+              <span className={labelClass}>Username</span>
+              <input
+                value={editUsername}
+                onChange={(e) => setEditUsername(e.target.value)}
+                className={inputClass}
+                required
+              />
+              {editErrors.username && <span className="mt-1 block text-xs text-danger">{editErrors.username}</span>}
+            </label>
 
-          <label className="mb-4 block">
-            <span className={labelClass}>Role</span>
-            <select
-              value={editRole}
-              onChange={(e) => setEditRole(e.target.value as 'USER' | 'ADMIN' | 'SYS_ADMIN')}
-              className={inputClass}
-              disabled={editingUser.role === 'SYS_ADMIN' && !canCreateAdmin}
-            >
-              <option value="USER">User</option>
-              {canCreateAdmin && <option value="ADMIN">Admin</option>}
-              {canCreateAdmin && <option value="SYS_ADMIN">Sys.Admin</option>}
-            </select>
-            {!canCreateAdmin && (
-              <span className="mt-1 block text-xs text-muted">
-                Only Sys.Admin can change roles to/from Admin or Sys.Admin.
-              </span>
-            )}
-          </label>
+            <label className="mb-3 block">
+              <span className={labelClass}>Email</span>
+              <input
+                type="email"
+                value={editEmail}
+                onChange={(e) => setEditEmail(e.target.value)}
+                className={inputClass}
+                required
+              />
+              {editErrors.email && <span className="mt-1 block text-xs text-danger">{editErrors.email}</span>}
+            </label>
 
-          {editRole === 'USER' && (
-            <fieldset className="mb-4">
-              <legend className={labelClass}>Assigned Applications</legend>
-              {applications.length === 0 ? (
-                <p className="text-xs text-muted">No applications available.</p>
-              ) : (
-                <>
-                  <div className="flex flex-wrap gap-2">
-                    {applications.map((app) => {
-                      const selected = editAssignedIds.includes(app.id);
-                      return (
-                        <button
-                          key={app.id}
-                          type="button"
-                          role="checkbox"
-                          aria-checked={selected}
-                          onClick={() => toggleAssigned(app.id)}
-                          className={[
-                            'rounded-full border px-3.5 py-1 text-sm transition-colors duration-150',
-                            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
-                            selected
-                              ? 'border-accent bg-accent/10 font-semibold text-accent'
-                              : 'border-field bg-panel text-muted hover:bg-sunken',
-                          ].join(' ')}
-                        >
-                          {app.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <p className="mt-2 text-xs text-muted">
-                    Click an application to assign it, click again to remove it.
-                  </p>
-                </>
+            <label className="mb-3 block">
+              <span className={labelClass}>Phone number (optional — for SMS alerts)</span>
+              <div className="flex items-center gap-2">
+                <span className="rounded-lg border border-rule bg-sunken px-3 py-2 text-sm text-muted">8801</span>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  value={editPhoneDigits}
+                  onChange={(e) => setEditPhoneDigits(e.target.value.replace(/\D/g, '').slice(0, 9))}
+                  placeholder="XXXXXXXXX"
+                  maxLength={9}
+                  className={inputClass}
+                />
+              </div>
+              {editErrors.phoneNumber && (
+                <span className="mt-1 block text-xs text-danger">{editErrors.phoneNumber}</span>
               )}
-            </fieldset>
-          )}
+            </label>
 
-          {editRole !== 'USER' && (
-            <p className="mb-4 text-xs text-muted">
-              Admin and Sys.Admin see all applications — no assignment needed.
-            </p>
-          )}
+            <label className="mb-4 block">
+              <span className={labelClass}>Role</span>
+              <select
+                value={editRole}
+                onChange={(e) => setEditRole(e.target.value as 'USER' | 'ADMIN' | 'SYS_ADMIN')}
+                className={inputClass}
+                disabled={editingUser.role === 'SYS_ADMIN' && !canCreateAdmin}
+              >
+                <option value="USER">User</option>
+                {canCreateAdmin && <option value="ADMIN">Admin</option>}
+                {canCreateAdmin && <option value="SYS_ADMIN">Sys.Admin</option>}
+              </select>
+              {!canCreateAdmin && (
+                <span className="mt-1 block text-xs text-muted">
+                  Only Sys.Admin can change roles to/from Admin or Sys.Admin.
+                </span>
+              )}
+            </label>
 
-          {editError && <Alert className="mb-4">{editError}</Alert>}
+            {editRole === 'USER' && (
+              <fieldset className="mb-4">
+                <legend className={labelClass}>Assigned Applications</legend>
+                {applications.length === 0 ? (
+                  <p className="text-xs text-muted">No applications available.</p>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap gap-2">
+                      {applications.map((app) => {
+                        const selected = editAssignedIds.includes(app.id);
+                        return (
+                          <button
+                            key={app.id}
+                            type="button"
+                            role="checkbox"
+                            aria-checked={selected}
+                            onClick={() => toggleAssigned(app.id)}
+                            className={[
+                              'rounded-full border px-3.5 py-1 text-sm transition-colors duration-150',
+                              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                              selected
+                                ? 'border-accent bg-accent/10 font-semibold text-accent'
+                                : 'border-field bg-panel text-muted hover:bg-sunken',
+                            ].join(' ')}
+                          >
+                            {app.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="mt-2 text-xs text-muted">
+                      Click an application to assign it, click again to remove it.
+                    </p>
+                  </>
+                )}
+              </fieldset>
+            )}
 
-          <div className="flex gap-2">
-            <Button onClick={handleSaveEdit} loading={savingEdit}>
-              {savingEdit ? 'Saving…' : 'Save'}
-            </Button>
-            <Button variant="secondary" onClick={() => setEditingUser(null)}>
-              Cancel
-            </Button>
-          </div>
+            {editRole !== 'USER' && (
+              <p className="mb-4 text-xs text-muted">
+                Admin and Sys.Admin see all applications — no assignment needed.
+              </p>
+            )}
+
+            {editError && <Alert className="mb-4">{editError}</Alert>}
+
+            <div className="flex gap-2">
+              <Button onClick={handleSaveEdit} loading={savingEdit}>
+                {savingEdit ? 'Saving…' : 'Save'}
+              </Button>
+              <Button variant="secondary" onClick={() => setEditingUser(null)}>
+                Cancel
+              </Button>
+            </div>
           </div>
         </Modal>
       )}

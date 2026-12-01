@@ -11,8 +11,7 @@ import {
 } from '@/app/auditFormat';
 
 const AUDIT_GRID =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 ' +
-  'md:grid-cols-[8rem_9rem_minmax(0,1fr)_5.5rem]';
+  'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 ' + 'md:grid-cols-[8rem_9rem_minmax(0,1fr)_5.5rem]';
 
 // Times are shown without the date (the day divider carries it), so the column stays narrow.
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' });

@@ -8,7 +8,9 @@ import {
   filterOptions,
   hasActiveFilters,
   targetLabel,
-  type AuditLogRow, isReversedRange } from './auditFormat';
+  type AuditLogRow,
+  isReversedRange,
+} from './auditFormat';
 
 function row(over: Partial<AuditLogRow>): AuditLogRow {
   return {
@@ -28,9 +30,32 @@ function row(over: Partial<AuditLogRow>): AuditLogRow {
 
 const rows: AuditLogRow[] = [
   row({ id: 1, timestamp: '2026-11-19T23:30:00' }),
-  row({ id: 2, actorUsername: 'admin2', actorRole: 'ADMIN', actionType: 'UPDATE_APPLICATION', targetApplicationName: 'invoice-api', timestamp: '2026-11-20T09:00:00', detail: { script: 'start' } }),
-  row({ id: 3, actorUsername: 'system', actorRole: 'SYSTEM', actionType: 'APPLICATION_OFFLINE', targetApplicationName: 'reports', timestamp: '2026-11-21T01:00:00' }),
-  row({ id: 4, actionType: 'RESET_PASSWORD', targetApplicationId: null, targetApplicationName: null, targetUserId: 12, result: 'FAILURE', timestamp: '2026-11-21T12:00:00' }),
+  row({
+    id: 2,
+    actorUsername: 'admin2',
+    actorRole: 'ADMIN',
+    actionType: 'UPDATE_APPLICATION',
+    targetApplicationName: 'invoice-api',
+    timestamp: '2026-11-20T09:00:00',
+    detail: { script: 'start' },
+  }),
+  row({
+    id: 3,
+    actorUsername: 'system',
+    actorRole: 'SYSTEM',
+    actionType: 'APPLICATION_OFFLINE',
+    targetApplicationName: 'reports',
+    timestamp: '2026-11-21T01:00:00',
+  }),
+  row({
+    id: 4,
+    actionType: 'RESET_PASSWORD',
+    targetApplicationId: null,
+    targetApplicationName: null,
+    targetUserId: 12,
+    result: 'FAILURE',
+    timestamp: '2026-11-21T12:00:00',
+  }),
 ];
 
 describe('labels', () => {
@@ -70,7 +95,9 @@ describe('filterAuditRows', () => {
   });
 
   it('filters by action type and application', () => {
-    expect(filterAuditRows(rows, { ...EMPTY_AUDIT_FILTERS, action: 'UPDATE_APPLICATION' }).map((r) => r.id)).toEqual([2]);
+    expect(filterAuditRows(rows, { ...EMPTY_AUDIT_FILTERS, action: 'UPDATE_APPLICATION' }).map((r) => r.id)).toEqual([
+      2,
+    ]);
     expect(filterAuditRows(rows, { ...EMPTY_AUDIT_FILTERS, app: 'ledger-sync' }).map((r) => r.id)).toEqual([1]);
   });
 

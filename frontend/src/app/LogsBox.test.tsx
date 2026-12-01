@@ -38,9 +38,7 @@ vi.mock('@stomp/stompjs', () => ({
 vi.mock('@/api/client', () => ({
   ApiError: class extends Error {},
   api: {
-    get: vi.fn((path: string) =>
-      Promise.resolve(path.endsWith('/logs') ? [] : [{ id: 1, name: 'orders' }]),
-    ),
+    get: vi.fn((path: string) => Promise.resolve(path.endsWith('/logs') ? [] : [{ id: 1, name: 'orders' }])),
   },
 }));
 vi.mock('@/components/ui/Toast', () => ({ useToast: () => ({ push: vi.fn() }) }));

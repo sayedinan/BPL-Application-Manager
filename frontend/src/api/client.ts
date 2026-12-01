@@ -32,12 +32,7 @@ export class ApiError extends Error {
   public readonly code: string | null;
   public readonly details: unknown;
 
-  constructor(
-    message: string,
-    status: number,
-    code: string | null,
-    details: unknown,
-  ) {
+  constructor(message: string, status: number, code: string | null, details: unknown) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
@@ -90,10 +85,7 @@ function redirectToLogin(): void {
   }
 }
 
-export async function apiFetch<T>(
-  path: string,
-  options: RequestOptions = {},
-): Promise<T> {
+export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const url = path.startsWith('http') ? path : `${API_BASE}${path}`;
   const init: RequestInit = {
     method: options.method ?? 'GET',
@@ -149,20 +141,12 @@ export async function apiFetch<T>(
     } catch {
       // body wasn't JSON; leave parsed as {}
     }
-    const code = isProblemDetail(parsed) && typeof parsed.code === 'string'
-      ? parsed.code
-      : null;
+    const code = isProblemDetail(parsed) && typeof parsed.code === 'string' ? parsed.code : null;
     // A few endpoints (the SSH connection test) answer with their own body
     // shape, which explains the failure in `message` instead of `detail`.
-    const detail = [parsed?.detail, parsed?.message].find((text) => typeof text === 'string')
-      ?? response.statusText;
-    const details = isProblemDetail(parsed) ? parsed.details ?? null : null;
-    throw new ApiError(
-      detail || `HTTP ${response.status}`,
-      response.status,
-      code,
-      details,
-    );
+    const detail = [parsed?.detail, parsed?.message].find((text) => typeof text === 'string') ?? response.statusText;
+    const details = isProblemDetail(parsed) ? (parsed.details ?? null) : null;
+    throw new ApiError(detail || `HTTP ${response.status}`, response.status, code, details);
   }
 
   // Success: 200/201 with a JSON body — but some endpoints (e.g.

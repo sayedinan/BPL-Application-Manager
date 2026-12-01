@@ -79,7 +79,10 @@ export function DayStrip({ applicationId }: { applicationId: number }): JSX.Elem
     return failed ? (
       <p className="text-xs text-muted">History unavailable</p>
     ) : (
-      <div className="h-5 w-full animate-shimmer rounded bg-gradient-to-r from-sunken via-rule/60 to-sunken bg-[length:200%_100%]" aria-hidden="true" />
+      <div
+        className="h-5 w-full animate-shimmer rounded bg-gradient-to-r from-sunken via-rule/60 to-sunken bg-[length:200%_100%]"
+        aria-hidden="true"
+      />
     );
   }
 

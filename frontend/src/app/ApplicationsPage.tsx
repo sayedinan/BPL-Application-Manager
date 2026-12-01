@@ -44,10 +44,22 @@ interface FormState {
 type SaveResult = { warning?: string } | undefined;
 
 const EMPTY_FORM: FormState = {
-  name: '', serverIp: '', sshUsername: '', sshPassword: '', sshHostKeyFingerprint: '',
-  startScript: '', stopScript: '', logScript: '',
-  emailStartMessage: '', emailStopMessage: '', emailExternalOnlineMessage: '', emailExternalOfflineMessage: '',
-  smsStartMessage: '', smsStopMessage: '', smsExternalOnlineMessage: '', smsExternalOfflineMessage: '',
+  name: '',
+  serverIp: '',
+  sshUsername: '',
+  sshPassword: '',
+  sshHostKeyFingerprint: '',
+  startScript: '',
+  stopScript: '',
+  logScript: '',
+  emailStartMessage: '',
+  emailStopMessage: '',
+  emailExternalOnlineMessage: '',
+  emailExternalOfflineMessage: '',
+  smsStartMessage: '',
+  smsStopMessage: '',
+  smsExternalOnlineMessage: '',
+  smsExternalOfflineMessage: '',
 };
 
 const inputClass = CONTROL;
@@ -83,7 +95,9 @@ export function ApplicationsPage(): JSX.Element {
     }
   }
 
-  useEffect(() => { void loadApplications(); }, []);
+  useEffect(() => {
+    void loadApplications();
+  }, []);
 
   function showWarning(result: SaveResult) {
     if (result?.warning) toast.push('error', result.warning);
@@ -100,17 +114,29 @@ export function ApplicationsPage(): JSX.Element {
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
-    if (!form.name.trim()) { setFormError('Name is required.'); return; }
+    if (!form.name.trim()) {
+      setFormError('Name is required.');
+      return;
+    }
     setSubmitting(true);
     try {
       const saved = await api.post<SaveResult>(API.APPLICATIONS.CREATE, {
-        name: form.name, serverIp: form.serverIp, sshUsername: form.sshUsername,
-        sshPassword: form.sshPassword, sshHostKeyFingerprint: form.sshHostKeyFingerprint,
-        startScript: form.startScript, stopScript: form.stopScript, logScript: form.logScript,
-        emailStartMessage: form.emailStartMessage, emailStopMessage: form.emailStopMessage,
-        emailExternalOnlineMessage: form.emailExternalOnlineMessage, emailExternalOfflineMessage: form.emailExternalOfflineMessage,
-        smsStartMessage: form.smsStartMessage, smsStopMessage: form.smsStopMessage,
-        smsExternalOnlineMessage: form.smsExternalOnlineMessage, smsExternalOfflineMessage: form.smsExternalOfflineMessage,
+        name: form.name,
+        serverIp: form.serverIp,
+        sshUsername: form.sshUsername,
+        sshPassword: form.sshPassword,
+        sshHostKeyFingerprint: form.sshHostKeyFingerprint,
+        startScript: form.startScript,
+        stopScript: form.stopScript,
+        logScript: form.logScript,
+        emailStartMessage: form.emailStartMessage,
+        emailStopMessage: form.emailStopMessage,
+        emailExternalOnlineMessage: form.emailExternalOnlineMessage,
+        emailExternalOfflineMessage: form.emailExternalOfflineMessage,
+        smsStartMessage: form.smsStartMessage,
+        smsStopMessage: form.smsStopMessage,
+        smsExternalOnlineMessage: form.smsExternalOnlineMessage,
+        smsExternalOfflineMessage: form.smsExternalOfflineMessage,
       });
       showWarning(saved);
       setForm(EMPTY_FORM);
@@ -128,10 +154,12 @@ export function ApplicationsPage(): JSX.Element {
     setTestStatus('testing');
     setTestMessage(null);
     try {
-      const result = await api.post<{ status: string; fingerprint?: string }>(
-        API.APPLICATIONS.TEST_CONNECTION,
-        { serverIp: form.serverIp, sshUsername: form.sshUsername, sshPassword: form.sshPassword, sshHostKeyFingerprint: form.sshHostKeyFingerprint || undefined },
-      );
+      const result = await api.post<{ status: string; fingerprint?: string }>(API.APPLICATIONS.TEST_CONNECTION, {
+        serverIp: form.serverIp,
+        sshUsername: form.sshUsername,
+        sshPassword: form.sshPassword,
+        sshHostKeyFingerprint: form.sshHostKeyFingerprint || undefined,
+      });
       if (result.fingerprint) updateField('sshHostKeyFingerprint', result.fingerprint);
       setTestStatus(result.status === 'CONFIRM_HOST_KEY' ? 'confirm' : 'verified');
     } catch (err) {
@@ -186,24 +214,37 @@ export function ApplicationsPage(): JSX.Element {
     e.preventDefault();
     if (editingId === null) return;
     setFormError(null);
-    if (!form.name.trim()) { setFormError('Name is required.'); return; }
+    if (!form.name.trim()) {
+      setFormError('Name is required.');
+      return;
+    }
     setSubmitting(true);
     try {
       const saved = await api.put<SaveResult>(API.APPLICATIONS.UPDATE(editingId), {
-        name: form.name, serverIp: form.serverIp, sshUsername: form.sshUsername,
+        name: form.name,
+        serverIp: form.serverIp,
+        sshUsername: form.sshUsername,
         sshPassword: form.sshPassword || undefined,
         sshHostKeyFingerprint: form.sshHostKeyFingerprint || undefined,
-        startScript: form.startScript, stopScript: form.stopScript, logScript: form.logScript,
-        emailStartMessage: form.emailStartMessage, emailStopMessage: form.emailStopMessage,
-        emailExternalOnlineMessage: form.emailExternalOnlineMessage, emailExternalOfflineMessage: form.emailExternalOfflineMessage,
-        smsStartMessage: form.smsStartMessage, smsStopMessage: form.smsStopMessage,
-        smsExternalOnlineMessage: form.smsExternalOnlineMessage, smsExternalOfflineMessage: form.smsExternalOfflineMessage,
+        startScript: form.startScript,
+        stopScript: form.stopScript,
+        logScript: form.logScript,
+        emailStartMessage: form.emailStartMessage,
+        emailStopMessage: form.emailStopMessage,
+        emailExternalOnlineMessage: form.emailExternalOnlineMessage,
+        emailExternalOfflineMessage: form.emailExternalOfflineMessage,
+        smsStartMessage: form.smsStartMessage,
+        smsStopMessage: form.smsStopMessage,
+        smsExternalOnlineMessage: form.smsExternalOnlineMessage,
+        smsExternalOfflineMessage: form.smsExternalOfflineMessage,
       });
       showWarning(saved);
       cancelEdit();
       await loadApplications();
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : 'Failed to update application. It may no longer be offline.');
+      setFormError(
+        err instanceof ApiError ? err.message : 'Failed to update application. It may no longer be offline.',
+      );
     } finally {
       setSubmitting(false);
     }
@@ -237,7 +278,12 @@ export function ApplicationsPage(): JSX.Element {
         title="Applications"
         description="SSH-backed order applications — create, edit, and monitor."
         actions={
-          <Button onClick={() => { if (editingId !== null) cancelEdit(); setShowForm(true); }}>
+          <Button
+            onClick={() => {
+              if (editingId !== null) cancelEdit();
+              setShowForm(true);
+            }}
+          >
             + Add Application
           </Button>
         }
@@ -269,8 +315,8 @@ export function ApplicationsPage(): JSX.Element {
           title="Delete application?"
           message={
             <>
-              You are about to permanently delete <strong>{pendingDelete.name}</strong>, including its settings and history.
-              This cannot be undone.
+              You are about to permanently delete <strong>{pendingDelete.name}</strong>, including its settings and
+              history. This cannot be undone.
             </>
           }
           loading={deletingId === pendingDelete.id}
@@ -283,7 +329,10 @@ export function ApplicationsPage(): JSX.Element {
         <Modal
           widthClass="max-w-xl"
           // Closing discards what was typed, so the SSH password does not stay in memory.
-          onClose={() => { cancelEdit(); setShowForm(false); }}
+          onClose={() => {
+            cancelEdit();
+            setShowForm(false);
+          }}
         >
           <form onSubmit={editingId !== null ? handleUpdate : handleCreate} noValidate>
             <div className="border-b border-rule px-5 py-3.5">
@@ -292,135 +341,232 @@ export function ApplicationsPage(): JSX.Element {
               </h2>
             </div>
             <div className="bg-panel p-5">
-
-            <label className="mb-3 block">
-              <span className={labelClass}>Name</span>
-              <input value={form.name} onChange={(e) => updateField('name', e.target.value)} className={inputClass} required />
-            </label>
-
-            <label className="mb-3 block">
-              <span className={labelClass}>Server IP</span>
-              <input value={form.serverIp} onChange={(e) => updateField('serverIp', e.target.value)} placeholder="192.168.1.10" className={inputClass} required />
-            </label>
-
-            <div className="mb-3 grid grid-cols-2 gap-3">
-              <label className="block">
-                <span className={labelClass}>SSH Username</span>
-                <input value={form.sshUsername} onChange={(e) => updateField('sshUsername', e.target.value)} className={inputClass} required />
-              </label>
-              <label className="block">
-                <span className={labelClass}>SSH Password</span>
-                <input type="password" value={form.sshPassword} onChange={(e) => updateField('sshPassword', e.target.value)} className={inputClass} required />
-              </label>
-            </div>
-
-            <label className="mb-3 block">
-              <span className={labelClass}>SSH Host Key Fingerprint</span>
-              <input
-                value={form.sshHostKeyFingerprint}
-                readOnly
-                placeholder="Captured after a successful Test Connection"
-                className={`${inputClass} cursor-default bg-sunken font-mono text-xs`}
-              />
-            </label>
-
-            <div className="mb-5 flex items-center gap-3">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={handleTestConnection}
-                disabled={testStatus === 'testing' || !form.serverIp || !form.sshUsername || !form.sshPassword}
-              >
-                {testStatus === 'testing' ? 'Testing…' : testStatus === 'confirm' ? 'Trust key and sign in' : 'Test Connection'}
-              </Button>
-              {testStatus === 'verified' && <Badge tone="online">Verified — fingerprint captured</Badge>}
-              {testStatus === 'confirm' && (
-                <span className="text-xs text-warn">
-                  Check that the fingerprint above is this server&apos;s. The password has not been sent yet.
-                </span>
-              )}
-              {testStatus === 'failed' && <Badge tone="error">{testMessage ?? 'Connection failed'}</Badge>}
-            </div>
-
-            <label className="mb-3 block">
-              <span className={labelClass}>Start Script</span>
-              <textarea value={form.startScript} onChange={(e) => updateField('startScript', e.target.value)} className={`${inputClass} font-mono`} rows={3} required />
-            </label>
-            <label className="mb-3 block">
-              <span className={labelClass}>Stop Script</span>
-              <textarea value={form.stopScript} onChange={(e) => updateField('stopScript', e.target.value)} className={`${inputClass} font-mono`} rows={3} required />
-            </label>
-            <label className="mb-3 block">
-              <span className={labelClass}>Log Script</span>
-              <textarea value={form.logScript} onChange={(e) => updateField('logScript', e.target.value)} className={`${inputClass} font-mono`} rows={3} required />
-            </label>
-            <div className="mt-6 mb-5 border-t border-rule pt-4">
-              <h3 className="mb-1 text-sm font-semibold text-ink">Custom notification messages</h3>
-              <p className="mb-4 text-xs text-muted">
-                Optional. Leave blank to use the default wording. Placeholders: <code>{'{appName}'}</code>, <code>{'{actor}'}</code>, <code>{'{role}'}</code>, <code>{'{timestamp}'}</code> ({'{actor}'}/{'{role}'} only apply to Start/Stop — external events have no logged-in actor).
-              </p>
-
               <label className="mb-3 block">
-                <span className={labelClass}>Email — Start message</span>
-                <textarea value={form.emailStartMessage} onChange={(e) => updateField('emailStartMessage', e.target.value)} className={inputClass} rows={2} />
-              </label>
-              <label className="mb-3 block">
-                <span className={labelClass}>Email — Stop message</span>
-                <textarea value={form.emailStopMessage} onChange={(e) => updateField('emailStopMessage', e.target.value)} className={inputClass} rows={2} />
-              </label>
-              <label className="mb-3 block">
-                <span className={labelClass}>Email — External online (⚠️ alert)</span>
-                <textarea value={form.emailExternalOnlineMessage} onChange={(e) => updateField('emailExternalOnlineMessage', e.target.value)} className={inputClass} rows={2} />
-              </label>
-              <label className="mb-4 block">
-                <span className={labelClass}>Email — External offline (⚠️ alert)</span>
-                <textarea value={form.emailExternalOfflineMessage} onChange={(e) => updateField('emailExternalOfflineMessage', e.target.value)} className={inputClass} rows={2} />
+                <span className={labelClass}>Name</span>
+                <input
+                  value={form.name}
+                  onChange={(e) => updateField('name', e.target.value)}
+                  className={inputClass}
+                  required
+                />
               </label>
 
               <label className="mb-3 block">
-                <span className={labelClass}>SMS — Start message ({form.smsStartMessage.length}/160)</span>
-                <textarea value={form.smsStartMessage} onChange={(e) => updateField('smsStartMessage', e.target.value)} className={inputClass} rows={2} maxLength={160} />
+                <span className={labelClass}>Server IP</span>
+                <input
+                  value={form.serverIp}
+                  onChange={(e) => updateField('serverIp', e.target.value)}
+                  placeholder="192.168.1.10"
+                  className={inputClass}
+                  required
+                />
+              </label>
+
+              <div className="mb-3 grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className={labelClass}>SSH Username</span>
+                  <input
+                    value={form.sshUsername}
+                    onChange={(e) => updateField('sshUsername', e.target.value)}
+                    className={inputClass}
+                    required
+                  />
+                </label>
+                <label className="block">
+                  <span className={labelClass}>SSH Password</span>
+                  <input
+                    type="password"
+                    value={form.sshPassword}
+                    onChange={(e) => updateField('sshPassword', e.target.value)}
+                    className={inputClass}
+                    required
+                  />
+                </label>
+              </div>
+
+              <label className="mb-3 block">
+                <span className={labelClass}>SSH Host Key Fingerprint</span>
+                <input
+                  value={form.sshHostKeyFingerprint}
+                  readOnly
+                  placeholder="Captured after a successful Test Connection"
+                  className={`${inputClass} cursor-default bg-sunken font-mono text-xs`}
+                />
+              </label>
+
+              <div className="mb-5 flex items-center gap-3">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleTestConnection}
+                  disabled={testStatus === 'testing' || !form.serverIp || !form.sshUsername || !form.sshPassword}
+                >
+                  {testStatus === 'testing'
+                    ? 'Testing…'
+                    : testStatus === 'confirm'
+                      ? 'Trust key and sign in'
+                      : 'Test Connection'}
+                </Button>
+                {testStatus === 'verified' && <Badge tone="online">Verified — fingerprint captured</Badge>}
+                {testStatus === 'confirm' && (
+                  <span className="text-xs text-warn">
+                    Check that the fingerprint above is this server&apos;s. The password has not been sent yet.
+                  </span>
+                )}
+                {testStatus === 'failed' && <Badge tone="error">{testMessage ?? 'Connection failed'}</Badge>}
+              </div>
+
+              <label className="mb-3 block">
+                <span className={labelClass}>Start Script</span>
+                <textarea
+                  value={form.startScript}
+                  onChange={(e) => updateField('startScript', e.target.value)}
+                  className={`${inputClass} font-mono`}
+                  rows={3}
+                  required
+                />
               </label>
               <label className="mb-3 block">
-                <span className={labelClass}>SMS — Stop message ({form.smsStopMessage.length}/160)</span>
-                <textarea value={form.smsStopMessage} onChange={(e) => updateField('smsStopMessage', e.target.value)} className={inputClass} rows={2} maxLength={160} />
+                <span className={labelClass}>Stop Script</span>
+                <textarea
+                  value={form.stopScript}
+                  onChange={(e) => updateField('stopScript', e.target.value)}
+                  className={`${inputClass} font-mono`}
+                  rows={3}
+                  required
+                />
               </label>
               <label className="mb-3 block">
-                <span className={labelClass}>SMS — External online ({form.smsExternalOnlineMessage.length}/160)</span>
-                <textarea value={form.smsExternalOnlineMessage} onChange={(e) => updateField('smsExternalOnlineMessage', e.target.value)} className={inputClass} rows={2} maxLength={160} />
+                <span className={labelClass}>Log Script</span>
+                <textarea
+                  value={form.logScript}
+                  onChange={(e) => updateField('logScript', e.target.value)}
+                  className={`${inputClass} font-mono`}
+                  rows={3}
+                  required
+                />
               </label>
-              <label className="mb-1 block">
-                <span className={labelClass}>SMS — External offline ({form.smsExternalOfflineMessage.length}/160)</span>
-                <textarea value={form.smsExternalOfflineMessage} onChange={(e) => updateField('smsExternalOfflineMessage', e.target.value)} className={inputClass} rows={2} maxLength={160} />
-              </label>
-            </div>
+              <div className="mt-6 mb-5 border-t border-rule pt-4">
+                <h3 className="mb-1 text-sm font-semibold text-ink">Custom notification messages</h3>
+                <p className="mb-4 text-xs text-muted">
+                  Optional. Leave blank to use the default wording. Placeholders: <code>{'{appName}'}</code>,{' '}
+                  <code>{'{actor}'}</code>, <code>{'{role}'}</code>, <code>{'{timestamp}'}</code> ({'{actor}'}/
+                  {'{role}'} only apply to Start/Stop — external events have no logged-in actor).
+                </p>
 
-            {formError && <Alert className="mb-4">{formError}</Alert>}
+                <label className="mb-3 block">
+                  <span className={labelClass}>Email — Start message</span>
+                  <textarea
+                    value={form.emailStartMessage}
+                    onChange={(e) => updateField('emailStartMessage', e.target.value)}
+                    className={inputClass}
+                    rows={2}
+                  />
+                </label>
+                <label className="mb-3 block">
+                  <span className={labelClass}>Email — Stop message</span>
+                  <textarea
+                    value={form.emailStopMessage}
+                    onChange={(e) => updateField('emailStopMessage', e.target.value)}
+                    className={inputClass}
+                    rows={2}
+                  />
+                </label>
+                <label className="mb-3 block">
+                  <span className={labelClass}>Email — External online (⚠️ alert)</span>
+                  <textarea
+                    value={form.emailExternalOnlineMessage}
+                    onChange={(e) => updateField('emailExternalOnlineMessage', e.target.value)}
+                    className={inputClass}
+                    rows={2}
+                  />
+                </label>
+                <label className="mb-4 block">
+                  <span className={labelClass}>Email — External offline (⚠️ alert)</span>
+                  <textarea
+                    value={form.emailExternalOfflineMessage}
+                    onChange={(e) => updateField('emailExternalOfflineMessage', e.target.value)}
+                    className={inputClass}
+                    rows={2}
+                  />
+                </label>
 
-            <div className="flex gap-2">
-              <Button type="submit" loading={submitting} disabled={testStatus !== 'verified'}>
-                {submitting ? (editingId !== null ? 'Saving…' : 'Creating…') : (editingId !== null ? 'Save Changes' : 'Create Application')}
-              </Button>
-              {testStatus !== 'verified' && (
-                <span className="self-center text-xs text-muted">Run Test Connection first.</span>
-              )}
-              {editingId !== null && (
-                <Button type="button" variant="secondary" onClick={cancelEdit}>Cancel</Button>
-              )}
-            </div>
+                <label className="mb-3 block">
+                  <span className={labelClass}>SMS — Start message ({form.smsStartMessage.length}/160)</span>
+                  <textarea
+                    value={form.smsStartMessage}
+                    onChange={(e) => updateField('smsStartMessage', e.target.value)}
+                    className={inputClass}
+                    rows={2}
+                    maxLength={160}
+                  />
+                </label>
+                <label className="mb-3 block">
+                  <span className={labelClass}>SMS — Stop message ({form.smsStopMessage.length}/160)</span>
+                  <textarea
+                    value={form.smsStopMessage}
+                    onChange={(e) => updateField('smsStopMessage', e.target.value)}
+                    className={inputClass}
+                    rows={2}
+                    maxLength={160}
+                  />
+                </label>
+                <label className="mb-3 block">
+                  <span className={labelClass}>SMS — External online ({form.smsExternalOnlineMessage.length}/160)</span>
+                  <textarea
+                    value={form.smsExternalOnlineMessage}
+                    onChange={(e) => updateField('smsExternalOnlineMessage', e.target.value)}
+                    className={inputClass}
+                    rows={2}
+                    maxLength={160}
+                  />
+                </label>
+                <label className="mb-1 block">
+                  <span className={labelClass}>
+                    SMS — External offline ({form.smsExternalOfflineMessage.length}/160)
+                  </span>
+                  <textarea
+                    value={form.smsExternalOfflineMessage}
+                    onChange={(e) => updateField('smsExternalOfflineMessage', e.target.value)}
+                    className={inputClass}
+                    rows={2}
+                    maxLength={160}
+                  />
+                </label>
+              </div>
+
+              {formError && <Alert className="mb-4">{formError}</Alert>}
+
+              <div className="flex gap-2">
+                <Button type="submit" loading={submitting} disabled={testStatus !== 'verified'}>
+                  {submitting
+                    ? editingId !== null
+                      ? 'Saving…'
+                      : 'Creating…'
+                    : editingId !== null
+                      ? 'Save Changes'
+                      : 'Create Application'}
+                </Button>
+                {testStatus !== 'verified' && (
+                  <span className="self-center text-xs text-muted">Run Test Connection first.</span>
+                )}
+                {editingId !== null && (
+                  <Button type="button" variant="secondary" onClick={cancelEdit}>
+                    Cancel
+                  </Button>
+                )}
+              </div>
             </div>
           </form>
         </Modal>
       )}
 
-      {!formOpen && (
-        loading ? (
-        <LoadingBlock className="py-10" />
-      ) : apps.length === 0 ? (
-        <Card className="p-8 text-center text-sm text-muted">
-            No applications yet. Add one above.
-          </Card>
+      {!formOpen &&
+        (loading ? (
+          <LoadingBlock className="py-10" />
+        ) : apps.length === 0 ? (
+          <Card className="p-8 text-center text-sm text-muted">No applications yet. Add one above.</Card>
         ) : (
           <Card className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -446,10 +592,21 @@ export function ApplicationsPage(): JSX.Element {
                     </td>
                     <td className="px-3 py-3 sm:px-4">
                       <div className="ml-auto grid w-36 grid-cols-2 gap-2 sm:flex sm:w-auto sm:justify-end">
-                        <Button size="sm" variant="secondary" onClick={() => setHealthApp(app)} aria-label={`Health settings for ${app.name}`}>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => setHealthApp(app)}
+                          aria-label={`Health settings for ${app.name}`}
+                        >
                           Health
                         </Button>
-                        <Button size="sm" variant="secondary" onClick={() => setGroupApp(app)} title={app.groupName ?? 'No group'} aria-label={`Group for ${app.name}`}>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => setGroupApp(app)}
+                          title={app.groupName ?? 'No group'}
+                          aria-label={`Group for ${app.name}`}
+                        >
                           Group
                         </Button>
                         <Button
@@ -479,8 +636,7 @@ export function ApplicationsPage(): JSX.Element {
               </tbody>
             </table>
           </Card>
-        )
-      )}
+        ))}
     </div>
   );
 }

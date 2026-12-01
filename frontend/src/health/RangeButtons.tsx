@@ -9,11 +9,7 @@ export function RangeButtons<K extends string>({
   onChange: (key: K) => void;
 }): JSX.Element {
   return (
-    <span
-      role="group"
-      aria-label="Time range"
-      className="inline-flex overflow-hidden rounded-lg border border-rule"
-    >
+    <span role="group" aria-label="Time range" className="inline-flex overflow-hidden rounded-lg border border-rule">
       {options.map((o) => {
         const active = o.key === value;
         return (
@@ -24,9 +20,7 @@ export function RangeButtons<K extends string>({
             onClick={() => onChange(o.key)}
             className={
               'px-2.5 py-1 text-xs font-medium transition-colors ' +
-              (active
-                ? 'bg-brand-600 text-white'
-                : 'bg-panel text-muted hover:bg-sunken')
+              (active ? 'bg-brand-600 text-white' : 'bg-panel text-muted hover:bg-sunken')
             }
           >
             {o.label}

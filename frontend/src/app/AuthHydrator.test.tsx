@@ -22,13 +22,7 @@ import { AuthProvider, useAuth } from '@/auth/AuthContext';
 // internal implementation details.
 function ContextProbe(): JSX.Element {
   const auth = useAuth();
-  return (
-    <div
-      data-testid="probe"
-      data-status={auth.status}
-      data-user={auth.user ? JSON.stringify(auth.user) : ''}
-    />
-  );
+  return <div data-testid="probe" data-status={auth.status} data-user={auth.user ? JSON.stringify(auth.user) : ''} />;
 }
 
 const assignMock = vi.fn();
@@ -86,9 +80,7 @@ describe('AuthHydrator', () => {
     // and returns a never-resolving promise. The mock for fetch
     // therefore never has its .json() awaited for a real
     // response — it just resolves with the 401 status.
-    const fetchMock = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response(null, { status: 401 }));
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 401 }));
     assignMock.mockImplementation(() => {
       // In a real browser this would change window.location.
       // In jsdom, just throw to verify the wrapper doesn't try

@@ -41,14 +41,9 @@ export function UptimeBar({ applicationId }: { applicationId: number }): JSX.Ele
   const ready = data !== null && data.range === opt.key;
   const bars: Bar[] = useMemo(() => (ready && data ? data.bars : []), [ready, data]);
   const pct = ready && data ? data.availabilityPercent : null;
-  const pctColor =
-    pct === null ? '' : pct >= 99 ? 'text-ok' : pct >= 90 ? 'text-warn' : 'text-danger';
+  const pctColor = pct === null ? '' : pct >= 99 ? 'text-ok' : pct >= 90 ? 'text-warn' : 'text-danger';
 
-  const leftLabel = bars.length
-    ? hourly
-      ? time(new Date(bars[0].start))
-      : shortDate(new Date(bars[0].start))
-    : '';
+  const leftLabel = bars.length ? (hourly ? time(new Date(bars[0].start)) : shortDate(new Date(bars[0].start))) : '';
   const rightLabel = bars.length ? (hourly ? time(lastMinute(bars[bars.length - 1])) : 'Today') : '';
 
   return (
@@ -57,7 +52,11 @@ export function UptimeBar({ applicationId }: { applicationId: number }): JSX.Ele
         <span className={`text-sm font-semibold ${pctColor}`}>
           {pct === null ? 'Availability —' : `Availability ${pct.toFixed(1)}%`}
         </span>
-        <RangeButtons options={OPTIONS.map((o) => ({ key: o.key, label: o.label }))} value={range} onChange={(k) => setRange(k)} />
+        <RangeButtons
+          options={OPTIONS.map((o) => ({ key: o.key, label: o.label }))}
+          value={range}
+          onChange={(k) => setRange(k)}
+        />
       </div>
 
       <div className="flex h-9 gap-[2px]" role="img" aria-label={`Availability, ${opt.label}`}>
