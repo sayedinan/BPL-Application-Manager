@@ -29,9 +29,10 @@ import org.springframework.security.web.header.writers.StaticHeadersWriter;
  * CSRF header, and the forced password change. Spring's own CSRF protection is off and replaced by
  * {@link CsrfHeaderFilter}.
  *
- * <p>Apart from creating Admins, roles are <em>not</em> checked here by address: controllers use
- * {@link AccessGuard} or {@code @PreAuthorize}. A new endpoint is open to every signed-in user until you
- * add such a check.
+ * <p>Apart from creating Admins, roles are <em>not</em> checked here by address. Each controller checks
+ * for itself: most use {@link AccessGuard} or {@code @PreAuthorize}, health calls {@link Rbac}, and the
+ * application list compares the role in its own code. A new endpoint is open to every signed-in user
+ * until you add a check.
  */
 @Configuration
 @EnableMethodSecurity

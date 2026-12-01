@@ -10,8 +10,9 @@ import java.util.List;
 import org.springframework.messaging.MessageDeliveryException;
 
 /**
- * Who may follow which live topic. The rules match the REST API: the audit log is for Admins and
- * Sys.Admins, and a User may follow only assigned applications.
+ * Who may follow which live topic. The audit log is for Admins and Sys.Admins, and a User may follow
+ * only assigned applications. This matches the REST API, but the log and audit checks here are separate
+ * copies that do not use {@link Rbac}: change them together with the endpoints.
  *
  * <p>These checks run only when a browser subscribes. When access ends later, {@link LiveSocketRegistry}
  * closes the connection, so the browser has to subscribe, and be checked, again.

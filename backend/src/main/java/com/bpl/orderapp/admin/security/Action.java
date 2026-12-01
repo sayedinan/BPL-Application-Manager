@@ -3,10 +3,18 @@ package com.bpl.orderapp.admin.security;
 /**
  * Things a person may try to do. {@link Rbac} says which role may do which.
  *
- * <p><strong>Not every constant is enforced through this list.</strong> Endpoints for applications,
- * health and maintenance, and live topics, ask {@link AccessGuard} or {@link Rbac}. The user endpoints
- * and the audit log check roles with {@code @PreAuthorize} on the controller instead, so for those,
- * changing {@link Rbac} changes nothing. Check the controller.
+ * <p><strong>Not every check goes through this list.</strong> Most application endpoints, and the group,
+ * health and maintenance endpoints, ask {@link AccessGuard} or {@link Rbac}; so do the live health and
+ * online/offline topics. These check roles in their own code, so changing {@link Rbac} changes nothing
+ * for them:
+ *
+ * <ul>
+ *   <li>the application list, in {@code ApplicationController.list}
+ *   <li>the user endpoints and the audit log, with {@code @PreAuthorize} on the controller
+ *   <li>the live log and audit topics, in {@code TopicAccess}
+ * </ul>
+ *
+ * <p>To change who may do something, find the endpoint and the topic, and see what they check.
  *
  * <p>To add an action: add it here, decide it for every role in {@link Rbac#canAccess} (the compiler
  * insists), and add its cases to {@code RbacTest}.

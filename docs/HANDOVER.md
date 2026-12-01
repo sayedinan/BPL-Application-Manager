@@ -16,7 +16,7 @@ Cleaning the code in stages without intended behaviour changes:
 | Stage | State |
 |---|---|
 | 1. Safety net and handover basics | Done, accepted by the owner |
-| 2. Backend, one package at a time | Batch 2A done and independently reviewed ([plan](superpowers/plans/2026-12-01-clean-code-stage-2a.md)). Batch 2B-1 in progress ([plan](superpowers/plans/2026-12-01-clean-code-stage-2b1.md)): tasks 1 to 4 of 6 done |
+| 2. Backend, one package at a time | Batch 2A done and independently reviewed ([plan](superpowers/plans/2026-12-01-clean-code-stage-2a.md)). Batch 2B-1 done and independently reviewed ([plan](superpowers/plans/2026-12-01-clean-code-stage-2b1.md), [coverage](refactor/baseline.md#after-stage-2b-1-2026-12-01)) |
 | 3. Frontend, one page at a time | Not started |
 | 4. Final check, including a real beginner following the guides | Not started |
 
@@ -77,8 +77,8 @@ Commit `df0b921` of this branch replaced `db_change` at `762ae40` on staging.
 - Restoring a backup, and rolling back a deployment.
 - The GitLab pipeline with these changes. `origin` is on GitHub and has no
   workflow there, so pushes to GitHub run no checks.
-- Coverage is still low in `ssh`, `status`, `application` and most of the
-  frontend. Add tests before changing them.
+- Coverage is still low in `application`, `health` and most of the frontend. Add
+  tests before changing them.
 - No beginner has tried the guides yet.
 
 ## Do not
@@ -98,16 +98,32 @@ On 2026-12-01 the owner asked for the remaining stages to be done in order,
 without a review after each, stopping only when a decision is needed.
 
 1. The owner signs in on staging and checks the dashboard and logs.
-2. Batch 2B-1, continuing at task 5 (`security` and `ssh` tidy-up). Tasks 2 to 4
-   covered `status` and `websocket`. Task 1
-   added `SshConnectionTest` with a local test SSH server. It is not on staging,
-   which runs `df0b921`.
+2. Batch 2B-2 (`user`, `health`). Nothing after `df0b921` is on staging.
+
+## Small review items still open
+
+Left for the final check. None needs a change in how the app behaves.
+
+- From 2B-1: `GlobalExceptionHandler` says two answers differ, but
+  `ApplicationController` also sends an empty 403 and 409. The `SshConnection`
+  comment should say that every **sign-in** needs an expected fingerprint. The
+  alert comments in `StatusPollingOrchestrator` and `FlapDetector` leave out some
+  cases. `websocket/package-info.java` is out of date. `BrowserClosedLogout`
+  leaves out other ways a session ends.
+- Tests from 2B-1: the maintenance audit-failure test does not check that the
+  audit write was attempted; the 60-second flap gap and the 120-second logout
+  delay are not tested at their limits; the SSH hang test could fail on a very
+  slow machine.
+- From stage 1: README wording on test keys, `CORS_ORIGIN`, unexplained settings
+  and the backup time zone; step 9 of start and stop in the architecture note;
+  outdated `run.sh` and `run.bat`; a wrong screenshot number in the walkthrough.
+- From 2A: one live-feed test waits a fixed 400 ms.
 
 ## How to continue
 
-Order: batch 2B-1 (`ssh`, `status`, `websocket`, `security`), 2B-2 (`user`,
+Order: batch 2B-2 (`user`,
 `health`), 2B-3 (`application`, `auth`), the frontend, then the final check.
 Each batch: tests of current behaviour first, refactor, all checks, one
-independent review, documents, push. Ask the owner before fixing a found bug,
+independent review (on Sonnet, as the owner asked), documents, push. Ask the owner before fixing a found bug,
 deploying again, merging, rewriting history or replacing the TLS key. See "Open
 security item" above.

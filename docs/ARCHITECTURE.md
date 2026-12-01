@@ -91,7 +91,9 @@ The **server decides**. The frontend only hides what a user cannot use.
   assigned to that application. Admins and Sys.Admins can reach all applications.
 - A few rules are elsewhere: `SecurityConfig` limits `create-admin` to
   Sys.Admin, and `ApplicationController.list` reads the role itself to choose
-  which applications to return.
+  which applications to return. The user endpoints and the audit log use
+  `@PreAuthorize`, and `websocket/TopicAccess` has its own checks for the live
+  log and audit topics. Changing `Rbac` changes none of these.
 - Frontend guards are in `app/App.tsx` (`SysAdminOnly`, `AdminPlus`),
   `app/RequireAuth.tsx` and `app/Shell.tsx`.
 
