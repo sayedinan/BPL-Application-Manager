@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -106,6 +107,17 @@ class HealthEndpointsTest {
                                 + " and action_type = 'UPDATE_APPLICATION' order by id",
                         String.class,
                         id);
+    }
+
+    private static void assertRefused(
+            java.util.concurrent.Callable<HttpResponse<String>> request, int status, String message, String sent) {
+        try {
+            HttpResponse<String> response = request.call();
+            assertThat(response.statusCode()).as(sent).isEqualTo(status);
+            assertThat(response.body()).as(sent).contains(message);
+        } catch (Exception e) {
+            throw new AssertionError(sent, e);
+        }
     }
 
     private static void check(long id, Instant at, boolean ok, Integer ms, Double cpu) {
@@ -203,11 +215,12 @@ class HealthEndpointsTest {
     void historyAndUptimeRefuseUnknownRanges() throws Exception {
         long id = app.createApplication("bad-ranges");
 
-        for (String rest : List.of("/history?hours=0", "/history?hours=721", "/uptime?range=year")) {
-            assertThat(app.send("GET", path(id, rest), admin, null).statusCode())
-                    .as(rest)
-                    .isEqualTo(400);
-        }
+        Map.of(
+                        "/history?hours=0", "hours must be between 1 and 720",
+                        "/history?hours=721", "hours must be between 1 and 720",
+                        "/uptime?range=year", "range must be day, week or month")
+                .forEach((rest, message) ->
+                        assertRefused(() -> app.send("GET", path(id, rest), admin, null), 400, message, rest));
     }
 
     @Test
@@ -294,20 +307,35 @@ class HealthEndpointsTest {
     void badSettingsAreRefusedAndNothingIsSaved() throws Exception {
         long id = app.createApplication("bad-settings");
         String ok = "\"url\":\"" + UNUSED + "\"";
+        String secure = "\"url\":\"https://127.0.0.1:1/health\"";
+        String noUrl = "url is required (at most 2048 characters)";
+        String interval = "pollIntervalSeconds must be between 3 and 300";
+        String badScheme = "url must start with http:// or https:// and include a host";
 
-        for (String body : List.of(
-                "{}",
-                "{\"url\":\"ftp://host/x\"}",
-                "{\"url\":\"http://user:pass@host/x\"}",
-                "{\"url\":\"http://host:70000/x\"}",
-                "{\"url\":\"http://" + "a".repeat(2050) + "\"}",
-                "{" + ok + ",\"pollIntervalSeconds\":2}",
-                "{" + ok + ",\"pollIntervalSeconds\":301}",
-                "{" + ok + ",\"tlsPinSha256\":\"abcd\"}",
-                "{" + ok + ",\"tlsPinSha256\":\"" + "a".repeat(64) + "\"}",
-                "{" + ok + ",\"apiKey\":\"" + "k".repeat(513) + "\"}",
-                "{" + ok + ",\"apiKey\":\"two\\nlines\"}")) {
-            assertThat(save(id, body).statusCode()).as(body).isEqualTo(400);
+        List<List<String>> cases = List.of(
+                List.of("{}", noUrl),
+                List.of("{\"url\":\"ftp://host/x\"}", badScheme),
+                List.of(
+                        "{\"url\":\"http://user:pass@host/x\"}",
+                        "url must not contain a user name or password; use the API key field"),
+                List.of("{\"url\":\"http://host:70000/x\"}", "url has an invalid port (use 1 to 65535)"),
+                List.of("{\"url\":\"http://" + "a".repeat(2050) + "\"}", noUrl),
+                List.of("{" + ok + ",\"pollIntervalSeconds\":2}", interval),
+                List.of("{" + ok + ",\"pollIntervalSeconds\":301}", interval),
+                List.of(
+                        "{" + secure + ",\"tlsPinSha256\":\"abcd\"}",
+                        "tlsPinSha256 must be a SHA-256 fingerprint (64 hex characters)"),
+                List.of(
+                        "{" + ok + ",\"tlsPinSha256\":\"" + "a".repeat(64) + "\"}",
+                        "A certificate fingerprint can only be used with an https:// url"),
+                List.of("{" + ok + ",\"apiKey\":\"" + "k".repeat(513) + "\"}", "apiKey must be at most 512 characters"),
+                List.of(
+                        "{" + ok + ",\"apiKey\":\"two\\nlines\"}",
+                        "apiKey must not contain control characters or line breaks"),
+                // With two mistakes, the address is reported first.
+                List.of("{\"url\":\"ftp://host/x\",\"pollIntervalSeconds\":2}", badScheme));
+        for (List<String> bad : cases) {
+            assertRefused(() -> save(id, bad.get(0)), 400, bad.get(1), bad.get(0));
         }
         assertJson("{\"configured\":false}", get(id, "/config"));
         assertThat(auditDetails(id)).isEmpty();
@@ -335,6 +363,10 @@ class HealthEndpointsTest {
         HttpResponse<String> removed = app.send("DELETE", path(id, "/config"), admin, null);
 
         assertThat(disabled.statusCode()).isEqualTo(409);
+        assertThat(disabled.body()).contains("Stop the application before turning off or removing health monitoring.");
+        // Being online is reported before a bad address.
+        assertThat(save(id, "{\"enabled\":false,\"url\":\"ftp://x\"}").statusCode())
+                .isEqualTo(409);
         assertThat(removed.statusCode()).isEqualTo(409);
         assertThat(get(id, "/config").get("enabled").asBoolean()).isTrue();
     }

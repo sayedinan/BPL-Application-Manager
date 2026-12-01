@@ -99,12 +99,11 @@ final class HealthStatistics {
     }
 
     private static Double availabilityPercent(long checks, long failed) {
-        // The cast to Double matters: with a plain "? null : double" Java would try to unbox the null.
-        return checks == 0 ? null : Double.valueOf(Math.round(1000.0 * (checks - failed) / checks) / 10.0);
+        return checks == 0 ? null : Math.round(1000.0 * (checks - failed) / checks) / 10.0;
     }
 
     // Null stays null, so a bucket without a reading draws as a gap in the chart.
     private static Double oneDecimal(Object value) {
-        return value == null ? null : Double.valueOf(Math.round(((Number) value).doubleValue() * 10.0) / 10.0);
+        return value == null ? null : Math.round(((Number) value).doubleValue() * 10.0) / 10.0;
     }
 }
