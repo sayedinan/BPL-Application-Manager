@@ -50,6 +50,27 @@ still in use or already replaced is **not known**. If it is real and in use,
 replace it first. Deleting the file does not remove it from past commits.
 Changing Git history needs the owner's decision.
 
+## Staging deployment, 2026-12-02
+
+Commit `92b9cd7` (the whole backend cleanup) replaced `df0b921`. Only the backend
+container changed.
+
+- **Checked:** healthy after 37 seconds; front page and `/login` answered 200;
+  requests without sign-in or without the CSRF header were refused; database check
+  ok with unchanged row counts in the four tables counted. In a browser, signed in
+  as a Sys.Admin: dashboard, logs, applications, one application's page and users
+  loaded with no failed requests; the audit log updated live; one live application
+  log delivered messages; sign-out worked. No backend errors or warnings in the
+  15 minutes checked afterwards.
+- **Not checked:** start, stop, saving anything, email and SMS, other roles.
+- **Seen in the browser console:** a "WebSocket is closed before the connection is
+  established" warning on the Logs page (live updates still worked) and a closed
+  WebSocket error at sign-out. Not compared with the version before.
+- **To roll back:** check out `df0b921` on the server, tag the `rollback-df0b921`
+  images as `latest`, run `docker compose up -d --no-build`. No schema change, so
+  do not restore the database. A verified backup `predeploy-df0b921.db` is in the
+  backup volume and on the server outside Docker. Rollback is untested.
+
 ## Staging deployment, 2026-12-01
 
 Commit `df0b921` of this branch replaced `db_change` at `762ae40` on staging.
@@ -97,9 +118,10 @@ Commit `df0b921` of this branch replaced `db_change` at `762ae40` on staging.
 On 2026-12-01 the owner asked for the remaining stages to be done in order,
 without a review after each, stopping only when a decision is needed.
 
-1. The owner signs in on staging and checks the dashboard and logs.
-2. Stage 3, the frontend: tests first, one page or feature at a time. Nothing
-   after `df0b921` is on staging.
+1. The owner looks over staging; Claude has viewed the main pages.
+2. Stage 3 ([plan](superpowers/plans/2026-12-02-clean-code-stage-3.md)), the
+   frontend. Batch 3A has its tests; `UsersPage.tsx` is next to be split.
+   Staging runs `92b9cd7`.
 
 ## Small review items still open
 
