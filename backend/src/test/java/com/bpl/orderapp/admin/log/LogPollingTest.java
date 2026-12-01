@@ -26,11 +26,14 @@ class LogPollingTest {
 
     private final List<ApplicationLogLine> stored = new ArrayList<>();
     private final SshConnection ssh = mock(SshConnection.class);
+    private final ApplicationLogLineRepository lines = mock(ApplicationLogLineRepository.class);
+    private final WebSocketBroadcast broadcast = mock(WebSocketBroadcast.class);
+    private final ApplicationRepository apps = mock(ApplicationRepository.class);
+    private final WebSocketSubscriptionRepository viewers = mock(WebSocketSubscriptionRepository.class);
     private LogPollingOrchestrator poller;
 
     @BeforeEach
     void setUp() throws Exception {
-        ApplicationLogLineRepository lines = mock(ApplicationLogLineRepository.class);
         when(lines.save(any())).thenAnswer(i -> {
             stored.add(i.getArgument(0));
             return i.getArgument(0);
@@ -38,21 +41,13 @@ class LogPollingTest {
         when(lines.findByApplicationIdOrderByLineNumberAsc(1L)).thenAnswer(i -> List.copyOf(stored));
         when(lines.findFirstByApplicationIdOrderByLineNumberDesc(1L))
                 .thenAnswer(i -> stored.isEmpty() ? Optional.empty() : Optional.of(stored.get(stored.size() - 1)));
-        ApplicationRepository apps = mock(ApplicationRepository.class);
         Application app = new Application();
         app.setServerIp(InetAddress.getByName("192.0.2.1"));
         when(apps.findById(1L)).thenReturn(Optional.of(app));
-        WebSocketSubscriptionRepository viewers = mock(WebSocketSubscriptionRepository.class);
         when(viewers.countByTopicKey("1")).thenReturn(1L);
         SshCredentialCipher cipher = mock(SshCredentialCipher.class);
         poller = new LogPollingOrchestrator(
-                cipher,
-                ssh,
-                mock(WebSocketBroadcast.class),
-                apps,
-                mock(ApplicationStatusStreakRepository.class),
-                lines,
-                viewers);
+                cipher, ssh, broadcast, apps, mock(ApplicationStatusStreakRepository.class), lines, viewers);
     }
 
     @AfterEach
@@ -110,5 +105,95 @@ class LogPollingTest {
         poll("start\nheartbeat\nwork done\nheartbeat\n");
 
         assertThat(contents()).containsExactly("start", "heartbeat", "work done", "heartbeat");
+    }
+
+    @Test
+    void linesAreNumberedFromOneAndEachIsSentToViewers() throws Exception {
+        poll("a\nb\n");
+        poll("a\nb\nc\n");
+
+        assertThat(stored).extracting(ApplicationLogLine::getLineNumber).containsExactly(1L, 2L, 3L);
+        org.mockito.InOrder sent = org.mockito.Mockito.inOrder(broadcast);
+        for (ApplicationLogLine line : stored) {
+            sent.verify(broadcast)
+                    .broadcast(
+                            1L,
+                            line.getContent(),
+                            line.getLineNumber(),
+                            line.getCapturedAt().toString());
+        }
+        sent.verifyNoMoreInteractions();
+    }
+
+    @Test
+    void onlyTheNewestFiveHundredLinesAreKept() throws Exception {
+        stored.add(new ApplicationLogLine(1L, 700L, "old", java.time.Instant.now()));
+
+        poll("old\nnew\n");
+
+        org.mockito.Mockito.verify(lines).deleteUpToLine(1L, 201L);
+    }
+
+    @Test
+    void aRunThatTimesOutKeepsWholeLinesAndIsNotAFailure() throws Exception {
+        org.mockito.Mockito.doReturn(new SshConnection.SshResult("a\nb\nhalf", -1))
+                .when(ssh)
+                .runScriptWithTimeout(any(), any(), anyInt());
+
+        ReflectionTestUtils.invokeMethod(poller, "pollOnce", 1L);
+
+        assertThat(contents()).containsExactly("a", "b");
+    }
+
+    @Test
+    void aTimeoutWithoutAWholeLineAndABadExitCodeAreReported() throws Exception {
+        org.mockito.Mockito.doReturn(new SshConnection.SshResult("half", -1), new SshConnection.SshResult("x\n", 2))
+                .when(ssh)
+                .runScriptWithTimeout(any(), any(), anyInt());
+
+        ReflectionTestUtils.invokeMethod(poller, "pollOnce", 1L);
+        ReflectionTestUtils.invokeMethod(poller, "pollOnce", 1L);
+
+        assertThat(contents())
+                .containsExactly(
+                        "[ERROR] Log poll failed: the log script did not finish in time",
+                        "x",
+                        "[ERROR] Log poll failed: the log script exited with code 2");
+    }
+
+    @Test
+    void blankLinesAtTheEndOfTheOutputAreNotStored() throws Exception {
+        poll("a\n\nb\n\n\n");
+
+        assertThat(contents()).containsExactly("a", "", "b");
+    }
+
+    @Test
+    void pollingStopsWhenNobodyIsWatching() throws Exception {
+        java.util.concurrent.ScheduledFuture<?> future = pretendPolling();
+        when(viewers.countByTopicKey("1")).thenReturn(0L);
+
+        ReflectionTestUtils.invokeMethod(poller, "pollOnce", 1L);
+
+        org.mockito.Mockito.verify(future).cancel(false);
+        org.mockito.Mockito.verifyNoInteractions(ssh);
+    }
+
+    @Test
+    void pollingStopsWhenTheApplicationWasDeleted() throws Exception {
+        java.util.concurrent.ScheduledFuture<?> future = pretendPolling();
+        when(apps.findById(1L)).thenReturn(Optional.empty());
+
+        ReflectionTestUtils.invokeMethod(poller, "pollOnce", 1L);
+
+        org.mockito.Mockito.verify(future).cancel(false);
+        org.mockito.Mockito.verifyNoInteractions(ssh);
+    }
+
+    @SuppressWarnings("unchecked")
+    private java.util.concurrent.ScheduledFuture<?> pretendPolling() {
+        java.util.concurrent.ScheduledFuture<?> future = mock(java.util.concurrent.ScheduledFuture.class);
+        ((java.util.Map<Long, Object>) ReflectionTestUtils.getField(poller, "activePollers")).put(1L, future);
+        return future;
     }
 }
