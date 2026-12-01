@@ -44,8 +44,8 @@ its constructor asks for. This is **dependency injection**.
 From `ApplicationGroupController.java`:
 
 ```java
-public ApplicationGroupController(AccessGuard accessGuard, AuditWriter auditWriter,
-        ApplicationRepository applicationRepository) {
+public ApplicationGroupController(
+        AccessGuard accessGuard, AuditWriter auditWriter, ApplicationRepository applicationRepository) {
 ```
 
 Nothing in your code calls this constructor to run the app; Spring does.
@@ -170,7 +170,8 @@ endpoint stays down? (Look for `STATUS_CONFIRMATION_TIMEOUT`.)
 1. Find the code. Search for the text you see on screen.
 2. Find its test (`*.test.tsx` beside it, or under `backend/src/test/java`).
 3. Make one small change.
-4. Run the tests ([commands](../README.md#tests-and-checks)).
+4. Format your code ([commands](../README.md#formatting)) and run the tests
+   ([commands](../README.md#tests-and-checks)).
 5. Read your whole change before committing. If it changes setup or behaviour,
    update the documents.
 

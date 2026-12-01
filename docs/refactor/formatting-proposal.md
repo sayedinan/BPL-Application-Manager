@@ -1,6 +1,9 @@
-# Formatter settings: your choice
+# Formatter settings
 
-Tried 2026-12-01 on throwaway clones. Nothing on the branch has been formatted.
+**Chosen by the owner on 2026-12-01: frontend A, backend A. Both are applied.**
+The text below is the proposal as it was written before that choice.
+
+Tried 2026-12-01 on throwaway clones. Nothing on the branch had been formatted.
 
 A formatter rewrites layout automatically, so nobody has to argue about it. The
 first run changes many lines. That run gets its own commit, listed in
