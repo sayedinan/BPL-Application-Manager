@@ -75,7 +75,5 @@ Changing Git history needs the owner's decision.
 ## Next
 
 1. The owner reviews batch 2A.
-2. Fix the CI gap before script code changes: the Java image has no `shellcheck`
-   (found problem 8). This needs the owner's agreement.
-3. Write the plan for batch 2B: `ssh`, `status`, `websocket`, `security`, `user`,
+2. Write the plan for batch 2B: `ssh`, `status`, `websocket`, `security`, `user`,
    `health`, `application`, `auth`.
