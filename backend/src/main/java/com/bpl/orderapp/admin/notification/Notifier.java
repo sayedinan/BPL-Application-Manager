@@ -1,20 +1,12 @@
 package com.bpl.orderapp.admin.notification;
 
 /**
- * A channel that can deliver an application-lifecycle notification.
+ * A way of telling people that an application started, stopped, or changed outside the dashboard.
  *
- * <p>Implemented by {@link EmailNotificationService} and (once added)
- * {@code SmsNotificationService}. Callers such as {@code
- * StatusPollingOrchestrator} and {@code ApplicationController} hold a
- * {@code List<Notifier>} (Spring auto-injects every bean implementing
- * this interface) and loop over it, rather than calling each channel
- * by name — adding a future channel means writing one new class that
- * implements this interface, with zero changes to the call sites.
- *
- * <p>{@code recipients} is a generic string identifier per channel —
- * an email address for {@code EmailNotificationService}, a phone
- * number for {@code SmsNotificationService} — resolved beforehand by
- * {@link NotificationRecipientResolver}.
+ * <p>{@link EmailNotificationService} and {@code SmsNotificationService} implement it. Callers hold a
+ * {@code List<Notifier>}, which Spring fills with whichever of them exist (possibly none), and call
+ * each one. A new channel needs a new implementation and no change to the callers. Each implementation
+ * finds its own recipients with {@link NotificationRecipientResolver}.
  */
 public interface Notifier {
 

@@ -5,34 +5,19 @@ import com.bpl.orderapp.admin.application.ApplicationRepository;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
 
 /**
- * Sends application-lifecycle SMS alerts via the Durbar SMS gateway.
+ * Sends lifecycle alerts by SMS through the Durbar gateway. It exists only when both the mail user name
+ * and the SMS user id are set (see {@link NotificationConfig}). Like email, its public method is
+ * {@code @Async}, so a slow gateway does not hold up the caller.
  *
- * <p>Mirrors {@link EmailNotificationService}'s shape closely — same
- * four lifecycle events, same recipient-scope rules (resolved
- * separately via {@link NotificationRecipientResolver#resolvePhoneNumbersForApplication}),
- * same {@code @Async} dispatch so a slow Durbar response never blocks
- * {@code StatusPollingOrchestrator}.
- *
- * <p>Sends one Durbar API call per recipient (not one batched call
- * with comma-separated numbers, even though Durbar's API supports
- * that) — per-recipient calls let a single bad number's failure be
- * attributed and logged precisely, and let the escalation email name
- * exactly which number failed. See {@code sms_send_log} (V16).
- *
- * <p>On any send failure ({@code isError: true}, or the HTTP call
- * itself throwing), this fails silently for the SMS recipient
- * (matching {@code EmailNotificationService}'s no-retry policy) but
- * additionally sends an escalation email to SYS_ADMIN/ADMIN via
- * {@link EmailNotificationService#sendAdminAlert}, since SMS failures
- * are otherwise invisible.
- *
- * <p>Only instantiated by {@code NotificationConfig} when {@code
- * durbar.sms.user-id} is set — see that class.
+ * <p>Each number gets its own request, so a failure can be traced to one number. Every attempt is
+ * recorded in the {@code sms_send_log} table. A failed message is not retried; because it would
+ * otherwise go unnoticed, admins are told by email.
  */
 public class SmsNotificationService implements Notifier {
 
@@ -42,7 +27,7 @@ public class SmsNotificationService implements Notifier {
     private final SmsSendLogRepository smsSendLogRepository;
     private final NotificationRecipientResolver recipientResolver;
     private final Optional<EmailNotificationService> emailNotificationService;
-    private final ApplicationRepository applicationRepository;
+    private final CustomMessageLookup customMessages;
 
     public SmsNotificationService(
             DurbarSmsClient durbarSmsClient,
@@ -54,7 +39,7 @@ public class SmsNotificationService implements Notifier {
         this.smsSendLogRepository = smsSendLogRepository;
         this.recipientResolver = recipientResolver;
         this.emailNotificationService = emailNotificationService;
-        this.applicationRepository = applicationRepository;
+        this.customMessages = new CustomMessageLookup(applicationRepository);
     }
 
     @Async
@@ -76,8 +61,6 @@ public class SmsNotificationService implements Notifier {
         }
     }
 
-    // applicationId is now threaded through to logAttempt so
-    // sms_send_log records which application triggered the SMS.
     private void sendOne(Long applicationId, String phoneNumber, LifecycleEventType eventType, String smsText) {
         DurbarSmsClient.SmsSendResult result;
         try {
@@ -130,57 +113,41 @@ public class SmsNotificationService implements Notifier {
             String actorUsername,
             String actorRole,
             String flapNote) {
-        String customMessage = fetchCustomMessage(applicationId, eventType);
+        String customMessage = customMessages.find(applicationId, eventType, customMessageField(eventType));
         String message;
         if (customMessage != null) {
             message = NotificationMessageTemplates.substitute(
                     customMessage, appName, actorUsername, actorRole, NotificationTimeFormatter.format(Instant.now()));
         } else {
-            switch (eventType) {
-                case STARTED_VIA_DASHBOARD ->
-                    message = "WT: " + appName + " started via dashboard by " + actorUsername + " (" + actorRole + ").";
-                case STOPPED_VIA_DASHBOARD ->
-                    message = "WT: " + appName + " stopped via dashboard by " + actorUsername + " (" + actorRole + ").";
-                case EXTERNAL_ONLINE ->
-                    message = "WT ALERT: " + appName + " came online OUTSIDE the dashboard. Please verify.";
-                case EXTERNAL_OFFLINE ->
-                    message = "WT ALERT: " + appName + " went offline OUTSIDE the dashboard. Please investigate.";
-                default -> throw new IllegalArgumentException("Unknown lifecycle event type: " + eventType);
-            }
+            message = standardText(appName, eventType, actorUsername, actorRole);
             if (flapNote != null) {
                 message = message + " (Was flapping, now stabilized.)";
             }
         }
-        // Enforced here regardless of source (custom or default) —
-        // the DB CHECK constraint only limits the raw template before
-        // {appName} etc. are substituted in, so this is the actual
-        // guarantee that Durbar never receives more than one SMS
-        // segment's worth of text.
+        // Custom and standard texts are both cut here. The database limit applies to a custom message
+        // before {appName} and the other placeholders are filled in, so only this guarantees one SMS.
         return NotificationMessageTemplates.truncateForSms(message);
     }
 
-    // Mirrors EmailNotificationService.fetchCustomMessage exactly,
-    // just against the sms_* columns instead of email_*.
-    private String fetchCustomMessage(Long applicationId, LifecycleEventType eventType) {
-        try {
-            Application app = applicationRepository.findById(applicationId).orElse(null);
-            if (app == null) {
-                return null;
-            }
-            String value = switch (eventType) {
-                case STARTED_VIA_DASHBOARD -> app.getSmsStartMessage();
-                case STOPPED_VIA_DASHBOARD -> app.getSmsStopMessage();
-                case EXTERNAL_ONLINE -> app.getSmsExternalOnlineMessage();
-                case EXTERNAL_OFFLINE -> app.getSmsExternalOfflineMessage();
-            };
-            return (value == null || value.isBlank()) ? null : value;
-        } catch (Exception e) {
-            log.warn(
-                    "Failed to look up custom message for application id={} event={}: {}",
-                    applicationId,
-                    eventType,
-                    e.getMessage());
-            return null;
-        }
+    private static String standardText(
+            String appName, LifecycleEventType eventType, String actorUsername, String actorRole) {
+        return switch (eventType) {
+            case STARTED_VIA_DASHBOARD ->
+                "WT: " + appName + " started via dashboard by " + actorUsername + " (" + actorRole + ").";
+            case STOPPED_VIA_DASHBOARD ->
+                "WT: " + appName + " stopped via dashboard by " + actorUsername + " (" + actorRole + ").";
+            case EXTERNAL_ONLINE -> "WT ALERT: " + appName + " came online OUTSIDE the dashboard. Please verify.";
+            case EXTERNAL_OFFLINE ->
+                "WT ALERT: " + appName + " went offline OUTSIDE the dashboard. Please investigate.";
+        };
+    }
+
+    private static Function<Application, String> customMessageField(LifecycleEventType eventType) {
+        return switch (eventType) {
+            case STARTED_VIA_DASHBOARD -> Application::getSmsStartMessage;
+            case STOPPED_VIA_DASHBOARD -> Application::getSmsStopMessage;
+            case EXTERNAL_ONLINE -> Application::getSmsExternalOnlineMessage;
+            case EXTERNAL_OFFLINE -> Application::getSmsExternalOfflineMessage;
+        };
     }
 }
