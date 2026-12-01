@@ -18,41 +18,20 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
 import org.springframework.security.web.header.writers.StaticHeadersWriter;
 
 /**
- * Spring Security filter chain (SPEC §8.1, §8.2).
+ * What every request passes through before it reaches a controller (SPEC section 8).
  *
- * <p>This is the minimum chain needed for session-based auth to
- * actually run. The login endpoint writes a SecurityContext into
- * the holder, Spring Session's filter persists the SPRING_SESSION
- * row in the database, and the response gets a {@code SESSION}
- * cookie. The filter chain's job here is narrow:
+ * <p>Sign-in works with a session cookie. {@code AuthController} checks the password and stores who the
+ * user is in the session; this chain then only requires that a session exists. Login, "who am I", logout
+ * and the health check are open, so that the controllers can answer them in their own way. A request
+ * without a session gets 401 (not Spring's usual 403), which sends the browser to the sign-in page.
  *
- * <ol>
- *   <li>Permit the login endpoint and the actuator health
- *       endpoint without authentication. Login is what produces a
- *       session, so it can't require a session; health is
- *       unauthenticated by industry convention.</li>
- *   <li>For every other request, require authentication. The
- *       controller-driven approach to authentication (the
- *       {@code AuthController} writes the SecurityContext on
- *       successful login) means the filter chain doesn't need to
- *       know about credentials — it just enforces "do you have
- *       a session?"</li>
- *   <li>Use {@code IF_REQUIRED} session creation: Spring Session
- *       writes a row only when something is actually put in the
- *       SecurityContextHolder. Unauthenticated requests don't
- *       create a session row.</li>
- * </ol>
+ * <p>Our own filters, in {@code addFilter...} calls below: an age limit on sessions, rate limits, the
+ * CSRF header, and the forced password change. Spring's own CSRF protection is off and replaced by
+ * {@link CsrfHeaderFilter}.
  *
- * <p>Role checks are made in the controllers (AccessGuard, Rbac and
- * {@code @PreAuthorize}), not by path here.
- *
- * <h2>Why permitAll on /actuator/health and not /actuator/info</h2>
- * {@code info} requires explicit content to be useful, and
- * exposing it without authentication is a small information leak
- * (build version, git commit, etc.). Health is required for
- * load-balancer probes; info is not. Both are public in the
- * current SPEC §13.1 config (which only exposes health+info),
- * but only health is on the public path here.
+ * <p>Apart from creating Admins, roles are <em>not</em> checked here by address: controllers use
+ * {@link AccessGuard} or {@code @PreAuthorize}. A new endpoint is open to every signed-in user until you
+ * add such a check.
  */
 @Configuration
 @EnableMethodSecurity
@@ -82,16 +61,6 @@ public class SecurityConfig {
                 // Spring's token-based CSRF is off; CsrfHeaderFilter below requires a
                 // custom header on every state-changing request instead.
                 .csrf(csrf -> csrf.disable())
-
-                // Permitted paths. Login is the entry point; /auth/me
-                // and /auth/logout are also permitted at the filter-
-                // chain level so that an unauthenticated request
-                // reaches the controller, which then returns the
-                // right response (401 for /me, idempotent 204 for
-                // /logout). If we let Spring Security's default 403
-                // path handle the unauthenticated case, the SPA would
-                // see a different error shape than the rest of the
-                // auth flow. Health is the load-balancer probe.
                 .authorizeHttpRequests(auth -> auth.requestMatchers(
                                 "/api/v1/auth/login", "/api/v1/auth/me", "/api/v1/auth/logout", "/actuator/health")
                         .permitAll()
@@ -107,10 +76,7 @@ public class SecurityConfig {
                         new org.springframework.security.web.authentication.HttpStatusEntryPoint(
                                 org.springframework.http.HttpStatus.UNAUTHORIZED)))
 
-                // Session policy: only create a session when
-                // something is actually put in the SecurityContext
-                // (i.e. after a successful login). Unauthenticated
-                // requests don't get a session row.
+                // A session is created only when something is stored in it, at sign-in.
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
 
                 // Browser security headers. Spring already adds nosniff,
@@ -137,21 +103,8 @@ public class SecurityConfig {
     }
 
     /**
-     * The {@code SecurityContextRepository} bean that the
-     * AuthController uses to persist the SecurityContext after
-     * a successful login. Spring Security 6 does not auto-configure
-     * this bean when the rest of the security autoconfig is in its
-     * minimal "permit login, deny everything else" state, so we
-     * declare it explicitly.
-     *
-     * <p>This is the standard {@code HttpSessionSecurityContextRepository},
-     * which stores the SecurityContext in the HTTP session. With
-     * Spring Session JDBC on the classpath, the underlying
-     * {@code HttpSession} is a {@code SessionRepositoryFilter.SessionRepositoryRequestWrapper}
-     * that persists the session attributes (including this
-     * SecurityContext) to the {@code SPRING_SESSION} table on
-     * commit. The {@code SESSION} cookie is also set by Spring
-     * Session on the same write path.
+     * Where {@code AuthController} stores who signed in: in the session, which Spring Session keeps in
+     * the database.
      */
     @Bean
     public SecurityContextRepository securityContextRepository() {

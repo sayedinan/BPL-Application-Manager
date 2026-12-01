@@ -5,15 +5,22 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 
+/**
+ * SSH sign-in and running scripts on the servers of applications.
+ *
+ * <p><strong>The host key rule:</strong> every connection needs the fingerprint saved for the server,
+ * and the server's key is compared with it <em>before</em> the password is sent. A server that is not
+ * the saved one never sees the password.
+ *
+ * <p>Connections are kept and reused, one for each server, user, fingerprint and "purpose". Log reading
+ * has its own purpose, so dropping a broken log connection cannot cut off a start or stop script.
+ * What a script writes to standard error is discarded, because it can contain secrets.
+ */
 @Component
 public class SshConnection {
-    // Cached session; key = host+":"+user+":"+fingerprint+":"+purpose, value = JSch Session.
-    // "purpose" (e.g. "log", "status") keeps the log poller and the status
-    // poller on independent connections even when they target the same
-    // host/user/fingerprint — each has its own schedule and shouldn't
-    // contend on one shared session. Existing call sites that don't pass a
-    // purpose keep working unchanged via the "default" overloads below.
+    /** Open connections. The key is host, user, fingerprint and purpose. */
     private final Map<String, Session> sessionCache = new ConcurrentHashMap<>();
+
     private final Map<String, Object> locks = new ConcurrentHashMap<>();
 
     /** Log polling has its own session, so dropping it cannot cut off a start or stop script. */
@@ -173,11 +180,7 @@ public class SshConnection {
         }
     }
 
-    // Only disconnect/remove from cache on genuine connection-level failure
-    public void invalidateCache(String host, String user, String fingerprint) {
-        invalidateCache(host, user, fingerprint, "default");
-    }
-
+    /** Drops a connection that failed, so that the next call opens a new one. */
     public void invalidateCache(String host, String user, String fingerprint, String purpose) {
         String key = cacheKey(host, user, fingerprint, purpose);
         Session session = sessionCache.get(key);
@@ -187,10 +190,10 @@ public class SshConnection {
         sessionCache.remove(key);
     }
 
-    // Cleanup when an application stops / is deleted — called externally.
-    // Callers that need to close BOTH the log and status connections for an
-    // application must call this once per purpose (see status redesign —
-    // stop/delete now has two cached sessions to tear down, not one).
+    /**
+     * Closes a kept connection, for example when its application is deleted. Each purpose has its own
+     * connection, so close each one.
+     */
     public void closeConnection(String host, String user, String fingerprint) {
         closeConnection(host, user, fingerprint, "default");
     }
@@ -203,6 +206,7 @@ public class SshConnection {
         }
     }
 
+    /** The two-minute limit. The application passes its own limit; tests use this one. */
     public SshResult runScript(Session session, String script) throws Exception {
         return runScriptWithTimeout(session, script, 120_000);
     }
