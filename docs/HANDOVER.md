@@ -50,6 +50,34 @@ still in use or already replaced is **not known**. If it is real and in use,
 replace it first. Deleting the file does not remove it from past commits.
 Changing Git history needs the owner's decision.
 
+## Staging deployment, 2026-12-02 (frontend)
+
+Commit `d561803` (the whole frontend cleanup, plus comment fixes in the backend) is on
+staging. **Only the frontend container was replaced.** The backend, database and Caddy
+were left running, because the backend's code had not changed since `92b9cd7` (only
+comments) and no deploy file, migration or dependency changed.
+
+- **Options considered:** deploy everything (needless backend restart of about 40
+  seconds, dropping live connections, for no change in behaviour); deploy only the
+  frontend (chosen: smallest change, nothing else touched, easy to undo); wait (no
+  reason to).
+- **Checked:** the frontend was healthy after 43 seconds; `/`, `/login` and the health
+  address answered 200; requests without sign-in gave 401 and without the CSRF header
+  403; the backend container kept running and logged no errors. In a browser, signed
+  in as Sys.Admin and only looking: Dashboard (filters, search), the application
+  page of the monitored and the unmonitored application, graphs for response time, CPU,
+  memory and disk, the 7-day and Live ranges, the maintenance, health-settings, group,
+  edit and delete dialogs (all closed without saving), Applications, Users, Logs
+  (audit search, an application log), narrow screens (390 px), sign-out. A failed
+  sign-in attempt appeared in the open audit log at once (total 1024 to 1025).
+- **Not checked:** start, stop, saving anything, email and SMS, other roles. The
+  application log of the monitored application delivered no new lines in 70 seconds
+  (the application wrote none); the page did subscribe to its topic and the backend
+  started its log poller.
+- **To roll back the frontend:** `docker tag watchtower-frontend:rollback-92b9cd7
+  watchtower-frontend:latest`, then `docker compose up -d --no-deps frontend` in the
+  repository folder on the server, and check `/login`. The database was not touched.
+
 ## Staging deployment, 2026-12-02
 
 Commit `92b9cd7` (the whole backend cleanup) replaced `df0b921`. Only the backend
