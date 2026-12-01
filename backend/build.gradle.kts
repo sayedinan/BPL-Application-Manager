@@ -1,5 +1,6 @@
 plugins {
     java
+    jacoco
     id("org.springframework.boot") version "3.5.16"
     id("io.spring.dependency-management") version "1.1.7"
 }
@@ -106,4 +107,14 @@ tasks.withType<Test> {
 // After changing a dependency: ./gradlew dependencies --write-locks
 dependencyLocking {
     lockAllConfigurations()
+}
+
+// Coverage report: ./gradlew test jacocoTestReport
+// HTML in build/reports/jacoco/test/html, XML beside it.
+tasks.jacocoTestReport {
+    dependsOn(tasks.test)
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+    }
 }
