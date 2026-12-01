@@ -7,7 +7,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.regex.Pattern;
-
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -44,16 +43,14 @@ class SshCredentialCipherTest {
     static void loadTestKey() {
         TEST_KEY = System.getenv("SSH_CIPHER_KEY");
         if (TEST_KEY == null || TEST_KEY.isEmpty()) {
-            throw new IllegalStateException(
-                "SSH_CIPHER_KEY is not set. Set a 32+ char test-only key in the "
+            throw new IllegalStateException("SSH_CIPHER_KEY is not set. Set a 32+ char test-only key in the "
                     + "environment before running tests, e.g.\n"
                     + "  SSH_CIPHER_KEY='test-only-32-char-key-set-by-CI-not-committed' "
                     + "./gradlew test");
         }
         if (TEST_KEY.length() < 32) {
             throw new IllegalStateException(
-                "SSH_CIPHER_KEY must be at least 32 characters (SPEC §8.3); got length="
-                    + TEST_KEY.length());
+                    "SSH_CIPHER_KEY must be at least 32 characters (SPEC §8.3); got length=" + TEST_KEY.length());
         }
     }
 
@@ -101,22 +98,19 @@ class SshCredentialCipherTest {
         chars[mid] = chars[mid] == 'a' ? 'b' : 'a';
         String tampered = new String(chars);
 
-        assertThatThrownBy(() -> cipher.decrypt(tampered))
-            .isInstanceOf(RuntimeException.class);
+        assertThatThrownBy(() -> cipher.decrypt(tampered)).isInstanceOf(RuntimeException.class);
     }
 
     @Test
     void encrypt_null_throws() {
         SshCredentialCipher cipher = new SshCredentialCipher(TEST_KEY);
-        assertThatThrownBy(() -> cipher.encrypt(null))
-            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> cipher.encrypt(null)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void decrypt_null_throws() {
         SshCredentialCipher cipher = new SshCredentialCipher(TEST_KEY);
-        assertThatThrownBy(() -> cipher.decrypt(null))
-            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> cipher.decrypt(null)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -126,14 +120,13 @@ class SshCredentialCipherTest {
         // failure; the cipher should refuse to construct rather than
         // silently accept a weak key.
         assertThatThrownBy(() -> new SshCredentialCipher("too-short"))
-            .isInstanceOf(IllegalStateException.class)
-            .hasMessageContaining("32 characters");
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("32 characters");
     }
 
     @Test
     void nullMasterKey_isRejectedAtConstruction() {
-        assertThatThrownBy(() -> new SshCredentialCipher(null))
-            .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new SshCredentialCipher(null)).isInstanceOf(IllegalStateException.class);
     }
 
     /**
@@ -154,26 +147,26 @@ class SshCredentialCipherTest {
      */
     @Test
     void sourceFile_containsNoLogCalls() throws Exception {
-        Path source = Path.of(
-            "src/main/java/com/bpl/orderapp/admin/common/SshCredentialCipher.java");
+        Path source = Path.of("src/main/java/com/bpl/orderapp/admin/common/SshCredentialCipher.java");
         String contents = Files.readString(source, StandardCharsets.UTF_8);
 
         // No SLF4J/Log4j/etc. logger field declarations.
         assertThat(contents)
-            .as("SshCredentialCipher must not declare a logger field — logging plaintext by accident is a critical regression")
-            .doesNotContain("private static final Logger")
-            .doesNotContain("private static final org.slf4j.Logger")
-            .doesNotContain("@Slf4j");
+                .as(
+                        "SshCredentialCipher must not declare a logger field — logging plaintext by accident is a critical regression")
+                .doesNotContain("private static final Logger")
+                .doesNotContain("private static final org.slf4j.Logger")
+                .doesNotContain("@Slf4j");
 
         // No log.* or logger.* method calls anywhere in the file.
         // The regex matches any identifier ending in `log` or starting
         // with `logger` followed by a `.` and a method call, plus
         // SLF4J's `LoggerFactory.getLogger` reference.
-        Pattern logCall = Pattern.compile(
-            "\\b(log|logger)\\.\\w+\\(|LoggerFactory\\.getLogger");
+        Pattern logCall = Pattern.compile("\\b(log|logger)\\.\\w+\\(|LoggerFactory\\.getLogger");
         assertThat(logCall.matcher(contents).find())
-            .as("SshCredentialCipher must not contain log/logger method calls; matches: %s",
-                contents.lines().filter(l -> logCall.matcher(l).find()).toList())
-            .isFalse();
+                .as(
+                        "SshCredentialCipher must not contain log/logger method calls; matches: %s",
+                        contents.lines().filter(l -> logCall.matcher(l).find()).toList())
+                .isFalse();
     }
 }

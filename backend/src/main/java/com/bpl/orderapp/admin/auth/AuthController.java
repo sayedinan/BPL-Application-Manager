@@ -1,21 +1,22 @@
 package com.bpl.orderapp.admin.auth;
 
-import com.bpl.orderapp.admin.websocket.LiveSocketRegistry;
-import com.bpl.orderapp.admin.user.UserApplicationAssignmentRepository;
-import com.bpl.orderapp.admin.user.User;
-import com.bpl.orderapp.admin.user.UserRepository;
+import com.bpl.orderapp.admin.audit.AuditWriter;
 import com.bpl.orderapp.admin.auth.dto.ChangePasswordRequest;
 import com.bpl.orderapp.admin.auth.dto.LoginRequest;
 import com.bpl.orderapp.admin.auth.dto.LoginResponse;
 import com.bpl.orderapp.admin.auth.dto.MeResponse;
 import com.bpl.orderapp.admin.common.InvalidCredentialsException;
-import com.bpl.orderapp.admin.audit.AuditWriter;
-import com.bpl.orderapp.admin.security.SessionConfig;
 import com.bpl.orderapp.admin.ratelimit.LoginAttemptLimiter;
-import jakarta.servlet.http.HttpSession;
-import jakarta.servlet.http.HttpServletResponse;
+import com.bpl.orderapp.admin.security.SessionConfig;
+import com.bpl.orderapp.admin.user.User;
+import com.bpl.orderapp.admin.user.UserApplicationAssignmentRepository;
+import com.bpl.orderapp.admin.user.UserRepository;
+import com.bpl.orderapp.admin.websocket.LiveSocketRegistry;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -25,7 +26,6 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,8 +33,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
 
 /**
  * Auth endpoints (SPEC §4.3 "Auth" group).
@@ -106,8 +104,8 @@ public class AuthController {
      * "not a bcrypt hash" exception. The cleartext used to
      * produce this hash is not stored anywhere.
      */
-    private static final String DUMMY_BCRYPT_HASH =
-        "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
+    private static final String DUMMY_BCRYPT_HASH = "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
+
     private static final int REMEMBER_ME_DAYS = 30;
 
     private final UserApplicationAssignmentRepository assignmentRepository;
@@ -120,15 +118,14 @@ public class AuthController {
     private final LiveSocketRegistry liveSockets;
 
     public AuthController(
-        UserApplicationAssignmentRepository assignmentRepository,
-        BCryptPasswordEncoder encoder,
-        SecurityContextRepository securityContextRepository,
-        AuditWriter auditWriter,
-        UserRepository userRepository,
-        FindByIndexNameSessionRepository<?> sessionRepository,
-        LoginAttemptLimiter attemptLimiter,
-        LiveSocketRegistry liveSockets
-    ) {
+            UserApplicationAssignmentRepository assignmentRepository,
+            BCryptPasswordEncoder encoder,
+            SecurityContextRepository securityContextRepository,
+            AuditWriter auditWriter,
+            UserRepository userRepository,
+            FindByIndexNameSessionRepository<?> sessionRepository,
+            LoginAttemptLimiter attemptLimiter,
+            LiveSocketRegistry liveSockets) {
         this.liveSockets = liveSockets;
         this.attemptLimiter = attemptLimiter;
         this.sessionRepository = sessionRepository;
@@ -166,8 +163,16 @@ public class AuthController {
             log.info("Login attempt for an unknown user");
             encoder.matches(request.password(), DUMMY_BCRYPT_HASH);
             try {
-                auditWriter.write("LOGIN", "(unknown user)", "UNKNOWN", null, null, null,
-                    java.util.Map.of(), "FAILURE", httpRequest);
+                auditWriter.write(
+                        "LOGIN",
+                        "(unknown user)",
+                        "UNKNOWN",
+                        null,
+                        null,
+                        null,
+                        java.util.Map.of(),
+                        "FAILURE",
+                        httpRequest);
             } catch (Exception auditEx) {
                 log.warn("Audit write failed for failed LOGIN (unknown user)", auditEx);
             }
@@ -186,8 +191,7 @@ public class AuthController {
         if (!encoder.matches(request.password(), passwordHash)) {
             log.info("Login failed: invalid password for user '{}'", username);
             try {
-                auditWriter.write("LOGIN", username, role, null, null, id,
-                    java.util.Map.of(), "FAILURE", httpRequest);
+                auditWriter.write("LOGIN", username, role, null, null, id, java.util.Map.of(), "FAILURE", httpRequest);
             } catch (Exception auditEx) {
                 log.warn("Audit write failed for failed LOGIN (user id={})", id, auditEx);
             }
@@ -240,10 +244,9 @@ public class AuthController {
         }
 
         UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
-            username,                // principal: the username
-            null,                    // credentials: not stored in the session
-            List.of(new SimpleGrantedAuthority("ROLE_" + role))
-        );
+                username, // principal: the username
+                null, // credentials: not stored in the session
+                List.of(new SimpleGrantedAuthority("ROLE_" + role)));
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(auth);
         SecurityContextHolder.setContext(context);
@@ -258,14 +261,11 @@ public class AuthController {
 
         log.info("Login succeeded for user '{}' (role={}); session established", username, role);
         try {
-            auditWriter.write("LOGIN", username, role, null, null, id,
-                java.util.Map.of(), "SUCCESS", httpRequest);
+            auditWriter.write("LOGIN", username, role, null, null, id, java.util.Map.of(), "SUCCESS", httpRequest);
         } catch (Exception auditEx) {
             log.warn("Audit write failed for successful LOGIN (user id={})", id, auditEx);
         }
-        return ResponseEntity.ok(
-            new LoginResponse(id, username, role, mustChangePassword)
-        );
+        return ResponseEntity.ok(new LoginResponse(id, username, role, mustChangePassword));
     }
 
     /**
@@ -305,16 +305,18 @@ public class AuthController {
      */
     @PostMapping("/change-password")
     public ResponseEntity<LoginResponse> changePassword(
-            @Valid @RequestBody ChangePasswordRequest request,
-            HttpServletRequest httpRequest) {
+            @Valid @RequestBody ChangePasswordRequest request, HttpServletRequest httpRequest) {
 
         // 1. Look up the user through the repository.
         // SECURITY: the target account is always the session principal.
         // The body's username is ignored, otherwise any logged-in user could
         // use this endpoint as a password oracle / reset for other accounts.
         org.springframework.security.core.Authentication auth =
-            org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated() || auth.getName() == null
+                org.springframework.security.core.context.SecurityContextHolder.getContext()
+                        .getAuthentication();
+        if (auth == null
+                || !auth.isAuthenticated()
+                || auth.getName() == null
                 || "anonymousUser".equals(auth.getName())) {
             throw new InvalidCredentialsException();
         }
@@ -345,11 +347,10 @@ public class AuthController {
         //    presumably knows their current password if they're
         //    the legitimate user).
         if (!encoder.matches(request.oldPassword(), currentHash)) {
-            log.info("Change-password rejected: wrong current password for user '{}'",
-                username);
+            log.info("Change-password rejected: wrong current password for user '{}'", username);
             try {
-                auditWriter.write("CHANGE_PASSWORD", username, role, null, null, id,
-                    java.util.Map.of(), "FAILURE", httpRequest);
+                auditWriter.write(
+                        "CHANGE_PASSWORD", username, role, null, null, id, java.util.Map.of(), "FAILURE", httpRequest);
             } catch (Exception auditEx) {
                 log.warn("Audit write failed for failed CHANGE_PASSWORD (user id={})", id, auditEx);
             }
@@ -363,15 +364,14 @@ public class AuthController {
         //    Validation already enforced min/max length.
         if (request.newPassword().equals(request.oldPassword())) {
             throw new org.springframework.web.server.ResponseStatusException(
-                org.springframework.http.HttpStatus.BAD_REQUEST,
-                "New password must differ from the current password"
-            );
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "New password must differ from the current password");
         }
 
         String weakness = PasswordPolicy.weakness(request.newPassword(), username);
         if (weakness != null) {
             throw new org.springframework.web.server.ResponseStatusException(
-                org.springframework.http.HttpStatus.BAD_REQUEST, "New password " + weakness);
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "New password " + weakness);
         }
 
         // 4. Hash the new password and save. updated_at is set by the
@@ -388,16 +388,15 @@ public class AuthController {
         // continues on it.
         HttpSession currentSession = httpRequest.getSession(false);
         String keepSessionId = currentSession != null ? currentSession.getId() : null;
-        new java.util.ArrayList<>(sessionRepository.findByPrincipalName(username).keySet())
-            .stream()
-            .filter(sid -> !sid.equals(keepSessionId))
-            .forEach(sessionRepository::deleteById);
+        new java.util.ArrayList<>(
+                        sessionRepository.findByPrincipalName(username).keySet())
+                .stream().filter(sid -> !sid.equals(keepSessionId)).forEach(sessionRepository::deleteById);
         // Includes this tab's socket, which reconnects on the session that was kept.
         liveSockets.closeForUser(username);
 
         try {
-            auditWriter.write("CHANGE_PASSWORD", username, role, null, null, id,
-                java.util.Map.of(), "SUCCESS", httpRequest);
+            auditWriter.write(
+                    "CHANGE_PASSWORD", username, role, null, null, id, java.util.Map.of(), "SUCCESS", httpRequest);
         } catch (Exception auditEx) {
             log.warn("Audit write failed for CHANGE_PASSWORD (user id={})", id, auditEx);
         }
@@ -407,9 +406,7 @@ public class AuthController {
         //    mustChangePassword is now false, so the SPA's route
         //    guard will let the user navigate away from
         //    /change-password.
-        return ResponseEntity.ok(
-            new LoginResponse(id, username, role, false)
-        );
+        return ResponseEntity.ok(new LoginResponse(id, username, role, false));
     }
 
     /**
@@ -456,7 +453,8 @@ public class AuthController {
         //    principal, this code reads the username field
         //    instead.
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated()
+        if (auth == null
+                || !auth.isAuthenticated()
                 || auth.getPrincipal() == null
                 || "anonymousUser".equals(auth.getPrincipal())) {
             // No session, or Spring Security's anonymous fallback.
@@ -483,8 +481,7 @@ public class AuthController {
         List<Long> assignedApplicationIds = assignmentRepository.findApplicationIdsByUserId(id);
 
         return ResponseEntity.ok(
-            new MeResponse(id, username, role, mustChangePassword, assignedApplicationIds, email, phoneNumber)
-        );
+                new MeResponse(id, username, role, mustChangePassword, assignedApplicationIds, email, phoneNumber));
     }
 
     /**
@@ -536,9 +533,7 @@ public class AuthController {
      * </ul>
      */
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(
-            HttpServletRequest httpRequest,
-            HttpServletResponse httpResponse) {
+    public ResponseEntity<Void> logout(HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
 
         // Capture the caller's identity BEFORE anything below
         // invalidates the session or clears the SecurityContext —
@@ -548,13 +543,17 @@ public class AuthController {
         // the idempotent 204 path), auditLogoutActor stays null and
         // no audit row is written — there's genuinely no actor.
         var currentAuth = SecurityContextHolder.getContext().getAuthentication();
-        String auditLogoutActor = (currentAuth != null && currentAuth.isAuthenticated()
-                && !"anonymousUser".equals(currentAuth.getPrincipal()))
-            ? currentAuth.getName() : null;
-        String auditLogoutRole = (auditLogoutActor == null || currentAuth == null) ? null
-            : currentAuth.getAuthorities().stream()
-                .map(a -> a.getAuthority().replaceFirst("^ROLE_", ""))
-                .findFirst().orElse("UNKNOWN");
+        String auditLogoutActor = (currentAuth != null
+                        && currentAuth.isAuthenticated()
+                        && !"anonymousUser".equals(currentAuth.getPrincipal()))
+                ? currentAuth.getName()
+                : null;
+        String auditLogoutRole = (auditLogoutActor == null || currentAuth == null)
+                ? null
+                : currentAuth.getAuthorities().stream()
+                        .map(a -> a.getAuthority().replaceFirst("^ROLE_", ""))
+                        .findFirst()
+                        .orElse("UNKNOWN");
 
         // 1. Try to get the current session. If there is no
         //    session (e.g. the user is already logged out, or
@@ -606,8 +605,16 @@ public class AuthController {
         //    logged in to attribute it to.
         if (auditLogoutActor != null) {
             try {
-                auditWriter.write("LOGOUT", auditLogoutActor, auditLogoutRole, null, null, null,
-                    java.util.Map.of(), "SUCCESS", httpRequest);
+                auditWriter.write(
+                        "LOGOUT",
+                        auditLogoutActor,
+                        auditLogoutRole,
+                        null,
+                        null,
+                        null,
+                        java.util.Map.of(),
+                        "SUCCESS",
+                        httpRequest);
             } catch (Exception auditEx) {
                 log.warn("Audit write failed for LOGOUT (user='{}')", auditLogoutActor, auditEx);
             }

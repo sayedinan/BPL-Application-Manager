@@ -6,7 +6,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-
 import java.time.Instant;
 
 @Entity
@@ -26,8 +25,7 @@ public class ApplicationStatusTransition {
     @Column(name = "transitioned_at", nullable = false)
     private Instant transitionedAt;
 
-    protected ApplicationStatusTransition() {
-    }
+    protected ApplicationStatusTransition() {}
 
     public ApplicationStatusTransition(Long applicationId, boolean online, Instant transitionedAt) {
         this.applicationId = applicationId;
@@ -35,11 +33,19 @@ public class ApplicationStatusTransition {
         this.transitionedAt = transitionedAt;
     }
 
-    public Long getId() { return id; }
+    public Long getId() {
+        return id;
+    }
 
-    public Long getApplicationId() { return applicationId; }
+    public Long getApplicationId() {
+        return applicationId;
+    }
 
-    public boolean isOnline() { return online; }
+    public boolean isOnline() {
+        return online;
+    }
 
-    public Instant getTransitionedAt() { return transitionedAt; }
+    public Instant getTransitionedAt() {
+        return transitionedAt;
+    }
 }

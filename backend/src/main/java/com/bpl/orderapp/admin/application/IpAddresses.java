@@ -1,10 +1,9 @@
 package com.bpl.orderapp.admin.application;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
-
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 final class IpAddresses {
 
@@ -39,7 +38,6 @@ final class IpAddresses {
     }
 
     private static ResponseStatusException invalid() {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST,
-            "serverIp must be a valid IPv4 address");
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "serverIp must be a valid IPv4 address");
     }
 }

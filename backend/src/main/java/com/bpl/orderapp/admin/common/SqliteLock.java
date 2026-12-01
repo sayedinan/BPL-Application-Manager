@@ -31,8 +31,10 @@ public final class SqliteLock {
                     return true;
                 }
                 String msg = sql.getMessage();
-                if (msg != null && (msg.contains("SQLITE_BUSY") || msg.contains("SQLITE_LOCKED")
-                        || msg.contains("database is locked"))) {
+                if (msg != null
+                        && (msg.contains("SQLITE_BUSY")
+                                || msg.contains("SQLITE_LOCKED")
+                                || msg.contains("database is locked"))) {
                     return true;
                 }
             }

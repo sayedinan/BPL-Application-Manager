@@ -10,11 +10,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-
-import org.hibernate.annotations.DynamicUpdate;
-
 import java.net.InetAddress;
 import java.time.Instant;
+import org.hibernate.annotations.DynamicUpdate;
 
 @DynamicUpdate
 @Entity
@@ -97,59 +95,151 @@ public class Application {
         this.updatedAt = Instant.now();
     }
 
-    public Long getId() { return id; }
+    public Long getId() {
+        return id;
+    }
 
-    public String getName() { return name; }
-    public void setName(String name) { this.name = name; }
+    public String getName() {
+        return name;
+    }
 
-    public InetAddress getServerIp() { return serverIp; }
-    public void setServerIp(InetAddress serverIp) { this.serverIp = serverIp; }
+    public void setName(String name) {
+        this.name = name;
+    }
 
-    public String getSshUsername() { return sshUsername; }
-    public void setSshUsername(String v) { this.sshUsername = v; }
+    public InetAddress getServerIp() {
+        return serverIp;
+    }
 
-    public String getSshPasswordEnc() { return sshPasswordEnc; }
-    public void setSshPasswordEnc(String v) { this.sshPasswordEnc = v; }
+    public void setServerIp(InetAddress serverIp) {
+        this.serverIp = serverIp;
+    }
 
-    public String getSshHostKeyFingerprint() { return sshHostKeyFingerprint; }
-    public void setSshHostKeyFingerprint(String v) { this.sshHostKeyFingerprint = v; }
+    public String getSshUsername() {
+        return sshUsername;
+    }
 
-    public String getStartScript() { return startScript; }
-    public void setStartScript(String v) { this.startScript = v; }
+    public void setSshUsername(String v) {
+        this.sshUsername = v;
+    }
 
-    public String getStopScript() { return stopScript; }
-    public void setStopScript(String v) { this.stopScript = v; }
+    public String getSshPasswordEnc() {
+        return sshPasswordEnc;
+    }
 
-    public String getLogScript() { return logScript; }
-    public void setLogScript(String v) { this.logScript = v; }
+    public void setSshPasswordEnc(String v) {
+        this.sshPasswordEnc = v;
+    }
 
-    public String getGroupName() { return groupName; }
-    public void setGroupName(String v) { this.groupName = v; }
+    public String getSshHostKeyFingerprint() {
+        return sshHostKeyFingerprint;
+    }
 
-    public String getEmailStartMessage() { return emailStartMessage; }
-    public void setEmailStartMessage(String v) { this.emailStartMessage = v; }
+    public void setSshHostKeyFingerprint(String v) {
+        this.sshHostKeyFingerprint = v;
+    }
 
-    public String getEmailStopMessage() { return emailStopMessage; }
-    public void setEmailStopMessage(String v) { this.emailStopMessage = v; }
+    public String getStartScript() {
+        return startScript;
+    }
 
-    public String getEmailExternalOnlineMessage() { return emailExternalOnlineMessage; }
-    public void setEmailExternalOnlineMessage(String v) { this.emailExternalOnlineMessage = v; }
+    public void setStartScript(String v) {
+        this.startScript = v;
+    }
 
-    public String getEmailExternalOfflineMessage() { return emailExternalOfflineMessage; }
-    public void setEmailExternalOfflineMessage(String v) { this.emailExternalOfflineMessage = v; }
+    public String getStopScript() {
+        return stopScript;
+    }
 
-    public String getSmsStartMessage() { return smsStartMessage; }
-    public void setSmsStartMessage(String v) { this.smsStartMessage = v; }
+    public void setStopScript(String v) {
+        this.stopScript = v;
+    }
 
-    public String getSmsStopMessage() { return smsStopMessage; }
-    public void setSmsStopMessage(String v) { this.smsStopMessage = v; }
+    public String getLogScript() {
+        return logScript;
+    }
 
-    public String getSmsExternalOnlineMessage() { return smsExternalOnlineMessage; }
-    public void setSmsExternalOnlineMessage(String v) { this.smsExternalOnlineMessage = v; }
+    public void setLogScript(String v) {
+        this.logScript = v;
+    }
 
-    public String getSmsExternalOfflineMessage() { return smsExternalOfflineMessage; }
-    public void setSmsExternalOfflineMessage(String v) { this.smsExternalOfflineMessage = v; }
+    public String getGroupName() {
+        return groupName;
+    }
 
-    public Instant getCreatedAt() { return createdAt; }
-    public Instant getUpdatedAt() { return updatedAt; }
+    public void setGroupName(String v) {
+        this.groupName = v;
+    }
+
+    public String getEmailStartMessage() {
+        return emailStartMessage;
+    }
+
+    public void setEmailStartMessage(String v) {
+        this.emailStartMessage = v;
+    }
+
+    public String getEmailStopMessage() {
+        return emailStopMessage;
+    }
+
+    public void setEmailStopMessage(String v) {
+        this.emailStopMessage = v;
+    }
+
+    public String getEmailExternalOnlineMessage() {
+        return emailExternalOnlineMessage;
+    }
+
+    public void setEmailExternalOnlineMessage(String v) {
+        this.emailExternalOnlineMessage = v;
+    }
+
+    public String getEmailExternalOfflineMessage() {
+        return emailExternalOfflineMessage;
+    }
+
+    public void setEmailExternalOfflineMessage(String v) {
+        this.emailExternalOfflineMessage = v;
+    }
+
+    public String getSmsStartMessage() {
+        return smsStartMessage;
+    }
+
+    public void setSmsStartMessage(String v) {
+        this.smsStartMessage = v;
+    }
+
+    public String getSmsStopMessage() {
+        return smsStopMessage;
+    }
+
+    public void setSmsStopMessage(String v) {
+        this.smsStopMessage = v;
+    }
+
+    public String getSmsExternalOnlineMessage() {
+        return smsExternalOnlineMessage;
+    }
+
+    public void setSmsExternalOnlineMessage(String v) {
+        this.smsExternalOnlineMessage = v;
+    }
+
+    public String getSmsExternalOfflineMessage() {
+        return smsExternalOfflineMessage;
+    }
+
+    public void setSmsExternalOfflineMessage(String v) {
+        this.smsExternalOfflineMessage = v;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
 }

@@ -1,11 +1,10 @@
 package com.bpl.orderapp.admin.common;
 
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.stereotype.Service;
-
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
 
 /**
  * Deliberately NOT @Transactional: after a unique-index violation the
@@ -21,7 +20,9 @@ public class IdempotencyService {
 
     private final IdempotencyKeyRepository repo;
 
-    public IdempotencyService(IdempotencyKeyRepository repo) { this.repo = repo; }
+    public IdempotencyService(IdempotencyKeyRepository repo) {
+        this.repo = repo;
+    }
 
     public void checkAndStore(String key, UUID userId, Long appId) {
         if (key == null || key.isBlank()) {

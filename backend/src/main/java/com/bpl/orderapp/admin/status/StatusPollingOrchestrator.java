@@ -1,11 +1,7 @@
 package com.bpl.orderapp.admin.status;
 
-import com.bpl.orderapp.admin.audit.AuditWriter;
 import com.bpl.orderapp.admin.application.ApplicationRepository;
-import com.bpl.orderapp.admin.status.ApplicationStatusStreak;
-import com.bpl.orderapp.admin.status.ApplicationStatusStreakRepository;
-import com.bpl.orderapp.admin.status.ApplicationStatusTransition;
-import com.bpl.orderapp.admin.status.ApplicationStatusTransitionRepository;
+import com.bpl.orderapp.admin.audit.AuditWriter;
 import com.bpl.orderapp.admin.health.HealthCheckService;
 import com.bpl.orderapp.admin.health.HealthDecision;
 import com.bpl.orderapp.admin.log.LogPollingOrchestrator;
@@ -14,11 +10,6 @@ import com.bpl.orderapp.admin.maintenance.ApplicationMaintenanceRepository;
 import com.bpl.orderapp.admin.notification.LifecycleEventType;
 import com.bpl.orderapp.admin.notification.Notifier;
 import jakarta.annotation.PostConstruct;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
-import org.springframework.stereotype.Component;
-
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
@@ -29,6 +20,10 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.locks.ReentrantLock;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -67,6 +62,7 @@ public class StatusPollingOrchestrator {
     public void shutdownSchedulers() {
         healthScheduler.shutdown();
     }
+
     private final AuditWriter auditWriter;
     // Spring auto-injects every bean implementing Notifier — empty
     // list if neither email nor SMS is configured, one entry if only
@@ -103,8 +99,10 @@ public class StatusPollingOrchestrator {
 
     public StatusPollingOrchestrator(
             WebSocketBroadcast broadcast,
-            LogPollingOrchestrator logPollingOrchestrator, AuditWriter auditWriter,
-            List<Notifier> notifiers, HealthCheckService healthCheckService,
+            LogPollingOrchestrator logPollingOrchestrator,
+            AuditWriter auditWriter,
+            List<Notifier> notifiers,
+            HealthCheckService healthCheckService,
             ApplicationRepository applicationRepository,
             ApplicationStatusStreakRepository streakRepository,
             ApplicationStatusTransitionRepository transitionRepository,
@@ -144,11 +142,12 @@ public class StatusPollingOrchestrator {
     public synchronized void startPolling(Long applicationId) {
         stopPolling(applicationId);
         ScheduledFuture<?> future = healthScheduler.scheduleAtFixedRate(
-            () -> pollOnce(applicationId),
-            Instant.now(),
-            Duration.ofSeconds(STATUS_POLL_INTERVAL_SECONDS));
+                () -> pollOnce(applicationId), Instant.now(), Duration.ofSeconds(STATUS_POLL_INTERVAL_SECONDS));
         activePollers.put(applicationId, future);
-        log.info("Started status poller for application id={} (interval={}s)", applicationId, STATUS_POLL_INTERVAL_SECONDS);
+        log.info(
+                "Started status poller for application id={} (interval={}s)",
+                applicationId,
+                STATUS_POLL_INTERVAL_SECONDS);
     }
 
     public synchronized void stopPolling(Long applicationId) {
@@ -179,6 +178,7 @@ public class StatusPollingOrchestrator {
     private record PendingAction(String username, String role, boolean expectedOnline, Instant lateUntil) {}
     /** How long after giving up a matching flip still counts as that start/stop. */
     private static final Duration LATE_RESULT_WINDOW = Duration.ofMinutes(5);
+
     private final ConcurrentHashMap<Long, PendingAction> pendingActions = new ConcurrentHashMap<>();
 
     public void expectAction(Long applicationId, String username, String role, boolean expectedOnline) {
@@ -191,8 +191,13 @@ public class StatusPollingOrchestrator {
      * dashboard" alert.
      */
     public void awaitLateResult(Long applicationId) {
-        pendingActions.computeIfPresent(applicationId, (id, p) -> new PendingAction(
-            p.username(), p.role(), p.expectedOnline(), Instant.now().plus(LATE_RESULT_WINDOW)));
+        pendingActions.computeIfPresent(
+                applicationId,
+                (id, p) -> new PendingAction(
+                        p.username(),
+                        p.role(),
+                        p.expectedOnline(),
+                        Instant.now().plus(LATE_RESULT_WINDOW)));
     }
 
     public void clearExpectedAction(Long applicationId) {
@@ -218,10 +223,21 @@ public class StatusPollingOrchestrator {
             if (viaWebApp && pending.lateUntil() != null) {
                 // Only a FAILURE row exists for this action, so record that it took effect.
                 pendingActions.remove(applicationId, pending);
-                auditWriter.write(observedOnline ? "APPLICATION_ONLINE" : "APPLICATION_OFFLINE",
-                    "system", "SYSTEM", applicationId, name, null,
-                    java.util.Map.of("source", "DASHBOARD_DELAYED", "requestedBy", pending.username(),
-                        "detectedBy", detectedBy), "SUCCESS");
+                auditWriter.write(
+                        observedOnline ? "APPLICATION_ONLINE" : "APPLICATION_OFFLINE",
+                        "system",
+                        "SYSTEM",
+                        applicationId,
+                        name,
+                        null,
+                        java.util.Map.of(
+                                "source",
+                                "DASHBOARD_DELAYED",
+                                "requestedBy",
+                                pending.username(),
+                                "detectedBy",
+                                detectedBy),
+                        "SUCCESS");
                 return;
             }
             if (viaWebApp) {
@@ -234,8 +250,15 @@ public class StatusPollingOrchestrator {
             if (inMaintenance) {
                 detail.put("maintenance", true);
             }
-            auditWriter.write(observedOnline ? "APPLICATION_ONLINE" : "APPLICATION_OFFLINE",
-                "system", "SYSTEM", applicationId, name, null, detail, "SUCCESS");
+            auditWriter.write(
+                    observedOnline ? "APPLICATION_ONLINE" : "APPLICATION_OFFLINE",
+                    "system",
+                    "SYSTEM",
+                    applicationId,
+                    name,
+                    null,
+                    detail,
+                    "SUCCESS");
 
             // Notification module: this branch only runs for
             // externally-detected transitions (the "!viaWebApp" check
@@ -277,8 +300,9 @@ public class StatusPollingOrchestrator {
         if (isOnline(applicationId)) {
             return;
         }
-        applicationRepository.findNameById(applicationId)
-            .ifPresent(appName -> notifyExternalTransition(applicationId, appName, false));
+        applicationRepository
+                .findNameById(applicationId)
+                .ifPresent(appName -> notifyExternalTransition(applicationId, appName, false));
     }
 
     // Cheap lookup — no SSH, just the streak pointer's last-known value.
@@ -397,33 +421,38 @@ public class StatusPollingOrchestrator {
 
         if (history.size() >= FLAP_TRANSITION_THRESHOLD) {
             currentlyFlapping.add(applicationId);
-            log.warn("Application id={} is flapping ({} transitions in the last {}) — suppressing email (audit log still records this transition)",
-                applicationId, history.size(), FLAP_WINDOW);
+            log.warn(
+                    "Application id={} is flapping ({} transitions in the last {}) — suppressing email (audit log still records this transition)",
+                    applicationId,
+                    history.size(),
+                    FLAP_WINDOW);
             return;
         }
 
         String flapNote = null;
         if (wasFlapping) {
             boolean stabilized = previousTransition != null
-                && Duration.between(previousTransition, now).compareTo(FLAP_QUIET_PERIOD) >= 0;
+                    && Duration.between(previousTransition, now).compareTo(FLAP_QUIET_PERIOD) >= 0;
             if (!stabilized) {
                 return; // still inside a flap burst, just below the count threshold this instant
             }
             currentlyFlapping.remove(applicationId);
             flapNote = "(This application was flapping between online/offline states recently "
-                + "— this reflects its current, now-stabilized state. See the Audit Log for the "
-                + "full transition history during that period.)";
+                    + "— this reflects its current, now-stabilized state. See the Audit Log for the "
+                    + "full transition history during that period.)";
         }
 
-        LifecycleEventType eventType = observedOnline
-            ? LifecycleEventType.EXTERNAL_ONLINE
-            : LifecycleEventType.EXTERNAL_OFFLINE;
+        LifecycleEventType eventType =
+                observedOnline ? LifecycleEventType.EXTERNAL_ONLINE : LifecycleEventType.EXTERNAL_OFFLINE;
         for (Notifier notifier : notifiers) {
             try {
                 notifier.notifyLifecycleEvent(applicationId, applicationName, eventType, null, null, flapNote);
             } catch (Exception e) {
-                log.warn("Notification dispatch failed ({}) for application id={}",
-                    notifier.getClass().getSimpleName(), applicationId, e);
+                log.warn(
+                        "Notification dispatch failed ({}) for application id={}",
+                        notifier.getClass().getSimpleName(),
+                        applicationId,
+                        e);
             }
         }
     }

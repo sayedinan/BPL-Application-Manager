@@ -3,11 +3,9 @@ package com.bpl.orderapp.admin.health;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.time.Instant;
-
-import org.junit.jupiter.api.Test;
-
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Instant;
+import org.junit.jupiter.api.Test;
 
 /**
  * Unit tests for {@link ContractParser}: the standard health response of
@@ -57,13 +55,13 @@ class ContractParserTest {
 
     private static String withTail(String tail) {
         return "{\"schemaVersion\":\"1.0\",\"status\":\"UP\",\"timestamp\":\"2026-10-01T08:12:20Z\","
-            + "\"app\":{\"name\":\"X\"}" + tail + "}";
+                + "\"app\":{\"name\":\"X\"}" + tail + "}";
     }
 
     private void assertRejected(String json, String messagePart) {
         assertThatThrownBy(() -> parser.parse(json))
-            .isInstanceOf(InvalidHealthResponseException.class)
-            .hasMessageContaining(messagePart);
+                .isInstanceOf(InvalidHealthResponseException.class)
+                .hasMessageContaining(messagePart);
     }
 
     @Test
@@ -164,9 +162,9 @@ class ContractParserTest {
 
     @Test
     void outOfRangeOptionalNumbers_becomeNotProvided() {
-        HealthSnapshot snapshot = parser.parse(withTail(
-            ",\"resources\":{\"cpu\":{\"processPercent\":250,\"systemPercent\":-1}},"
-                + "\"traffic\":{\"requestCount\":-5,\"errorCount\":2}"));
+        HealthSnapshot snapshot =
+                parser.parse(withTail(",\"resources\":{\"cpu\":{\"processPercent\":250,\"systemPercent\":-1}},"
+                        + "\"traffic\":{\"requestCount\":-5,\"errorCount\":2}"));
         assertThat(snapshot.status()).isEqualTo(HealthStatus.UP);
         assertThat(snapshot.resources().cpu().processPercent()).isNull();
         assertThat(snapshot.resources().cpu().systemPercent()).isNull();
@@ -176,8 +174,8 @@ class ContractParserTest {
 
     @Test
     void wrongTypedOptionalParts_becomeNotProvided() {
-        HealthSnapshot snapshot = parser.parse(withTail(
-            ",\"resources\":{\"memory\":\"lots\"},\"build\":{\"commit\":42}"));
+        HealthSnapshot snapshot =
+                parser.parse(withTail(",\"resources\":{\"memory\":\"lots\"},\"build\":{\"commit\":42}"));
         assertThat(snapshot.resources().memory()).isNull();
         assertThat(snapshot.build().commit()).isNull();
     }
@@ -185,7 +183,9 @@ class ContractParserTest {
     @Test
     void longText_isCapped() {
         String longText = "d".repeat(600);
-        HealthSnapshot wordy = parser.parse(MINIMAL.replace("\"app\":{", "\"app\":{\"description\":\"" + longText + "\",").replace("\"name\":\"Order Engine\"", "\"name\":\"X\""));
+        HealthSnapshot wordy =
+                parser.parse(MINIMAL.replace("\"app\":{", "\"app\":{\"description\":\"" + longText + "\",")
+                        .replace("\"name\":\"Order Engine\"", "\"name\":\"X\""));
         assertThat(wordy.app().description()).hasSize(500);
     }
 }

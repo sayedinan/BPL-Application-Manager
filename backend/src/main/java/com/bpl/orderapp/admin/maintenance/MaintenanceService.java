@@ -2,13 +2,12 @@ package com.bpl.orderapp.admin.maintenance;
 
 import com.bpl.orderapp.admin.health.HealthReadService;
 import com.bpl.orderapp.admin.status.StatusPollingOrchestrator;
+import java.time.Instant;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-
-import java.time.Instant;
-import java.util.Optional;
 
 @Component
 public class MaintenanceService {
@@ -23,8 +22,10 @@ public class MaintenanceService {
     private final StatusPollingOrchestrator statusPolling;
     private final HealthReadService healthReadService;
 
-    public MaintenanceService(ApplicationMaintenanceRepository maintenanceRepository,
-            StatusPollingOrchestrator statusPolling, HealthReadService healthReadService) {
+    public MaintenanceService(
+            ApplicationMaintenanceRepository maintenanceRepository,
+            StatusPollingOrchestrator statusPolling,
+            HealthReadService healthReadService) {
         this.maintenanceRepository = maintenanceRepository;
         this.statusPolling = statusPolling;
         this.healthReadService = healthReadService;
@@ -32,8 +33,9 @@ public class MaintenanceService {
 
     public void start(Long applicationId, Instant startsAt, Instant endsAt, String note, String username) {
         // One window per application: replace it if there already is one.
-        ApplicationMaintenance window = maintenanceRepository.findById(applicationId)
-            .orElseGet(() -> new ApplicationMaintenance(applicationId));
+        ApplicationMaintenance window = maintenanceRepository
+                .findById(applicationId)
+                .orElseGet(() -> new ApplicationMaintenance(applicationId));
         window.schedule(startsAt, endsAt, note, username);
         maintenanceRepository.save(window);
         healthReadService.publish(applicationId);
@@ -49,7 +51,7 @@ public class MaintenanceService {
             return false; // someone else closed it a moment ago and handles the follow-up
         }
         if (wasOpen) {
-            afterWindow(applicationId);       // it was open: send the held-back alert if still offline
+            afterWindow(applicationId); // it was open: send the held-back alert if still offline
         } else {
             healthReadService.publish(applicationId); // it was only scheduled: just refresh the UI
         }
@@ -67,8 +69,9 @@ public class MaintenanceService {
                 }
             }
             // Windows that just opened: refresh the UI of everyone watching them.
-            maintenanceRepository.findApplicationIdsStartedBetween(now.minusSeconds(60), now)
-                .forEach(healthReadService::publish);
+            maintenanceRepository
+                    .findApplicationIdsStartedBetween(now.minusSeconds(60), now)
+                    .forEach(healthReadService::publish);
         } catch (RuntimeException e) {
             log.warn("Closing expired maintenance windows failed", e);
         }

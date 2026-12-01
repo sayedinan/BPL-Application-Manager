@@ -2,12 +2,11 @@ package com.bpl.orderapp.admin.common;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.bpl.orderapp.admin.accountDeletion.SelfDeleteForbiddenException;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-
-import com.bpl.orderapp.admin.accountDeletion.SelfDeleteForbiddenException;
 
 /**
  * Tests for the {@code SELF_DELETE_FORBIDDEN} mapping in
@@ -25,12 +24,9 @@ class GlobalExceptionHandlerSelfDeleteTest {
 
     @Test
     void selfDeleteForbidden_mapsTo403WithSELF_DELETE_FORBIDDENCode() {
-        ResponseEntity<ProblemDetail> response = handler.handleSelfDeleteForbidden(
-            new SelfDeleteForbiddenException(
+        ResponseEntity<ProblemDetail> response = handler.handleSelfDeleteForbidden(new SelfDeleteForbiddenException(
                 java.util.UUID.fromString("00000000-0000-0000-0000-00000000002a"),
-                java.util.UUID.fromString("00000000-0000-0000-0000-00000000002a")
-            )
-        );
+                java.util.UUID.fromString("00000000-0000-0000-0000-00000000002a")));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(response.getBody()).isNotNull();
@@ -44,7 +40,7 @@ class GlobalExceptionHandlerSelfDeleteTest {
         assertThat(body.getDetail()).doesNotContain("42");
         // The media type is RFC 7807.
         assertThat(response.getHeaders().getContentType())
-            .isNotNull()
-            .matches(t -> "application/problem+json".equals(t.toString()));
+                .isNotNull()
+                .matches(t -> "application/problem+json".equals(t.toString()));
     }
 }

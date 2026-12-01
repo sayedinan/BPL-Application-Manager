@@ -4,17 +4,15 @@ import com.bpl.orderapp.admin.common.SshCredentialCipher;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-
-import java.time.Duration;
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Checks one application's health endpoint, stores the result, and
@@ -69,9 +67,12 @@ public class HealthCheckService {
     private final Map<Long, Instant> lastPolled = new ConcurrentHashMap<>();
     private final Set<Long> inFlight = ConcurrentHashMap.newKeySet();
 
-    public HealthCheckService(SshCredentialCipher cipher,
-            HealthHttpClient httpClient, ContractParser contractParser,
-            ObjectMapper mapper, HealthReadService readService,
+    public HealthCheckService(
+            SshCredentialCipher cipher,
+            HealthHttpClient httpClient,
+            ContractParser contractParser,
+            ObjectMapper mapper,
+            HealthReadService readService,
             ApplicationHealthConfigRepository configRepository,
             ApplicationHealthLatestRepository latestRepository,
             ApplicationHealthHistoryRepository historyRepository) {
@@ -92,7 +93,7 @@ public class HealthCheckService {
      */
     public HealthDecision check(Long applicationId, boolean force) {
         java.util.Optional<ApplicationHealthConfig> found =
-            configRepository.findByApplicationIdAndEnabledTrue(applicationId);
+                configRepository.findByApplicationIdAndEnabledTrue(applicationId);
         if (found.isEmpty()) {
             return HealthDecision.NOT_CONFIGURED;
         }
@@ -101,8 +102,7 @@ public class HealthCheckService {
 
         Instant now = Instant.now();
         Instant last = lastPolled.get(applicationId);
-        if (!force && last != null
-                && Duration.between(last, now).toMillis() < intervalMs - DUE_SLACK_MS) {
+        if (!force && last != null && Duration.between(last, now).toMillis() < intervalMs - DUE_SLACK_MS) {
             return HealthDecision.UNCHANGED;
         }
         // A scheduled tick and a forced check can overlap; the second one
@@ -128,8 +128,7 @@ public class HealthCheckService {
 
         try {
             String apiKey = decryptKey(config.getApiKeyEnc());
-            HealthHttpClient.Response response = httpClient.fetch(
-                config.getUrl(), apiKey, config.getTlsPinSha256());
+            HealthHttpClient.Response response = httpClient.fetch(config.getUrl(), apiKey, config.getTlsPinSha256());
             httpStatus = response.statusCode();
             responseMs = response.responseMs();
             certNotAfter = response.certNotAfter();
@@ -155,18 +154,31 @@ public class HealthCheckService {
             // No response, bad HTTP status, unusable body, or the
             // application itself reports DOWN: one failed check.
             failures = Math.min(previousFailures + 1, MAX_FAILURE_COUNT);
-            decision = failures >= OFFLINE_AFTER_FAILURES
-                ? HealthDecision.OFFLINE : HealthDecision.UNCHANGED;
+            decision = failures >= OFFLINE_AFTER_FAILURES ? HealthDecision.OFFLINE : HealthDecision.UNCHANGED;
             if (status == HealthStatus.DOWN && error == null) {
                 error = "Application reports DOWN";
             }
         }
 
-        log.debug("Health check application id={} status={} failures={} decision={} error={}",
-            applicationId, status, failures, decision, error);
+        log.debug(
+                "Health check application id={} status={} failures={} decision={} error={}",
+                applicationId,
+                status,
+                failures,
+                decision,
+                error);
 
-        persist(applicationId, checkedAt, httpStatus != null, httpStatus, responseMs,
-            status, snapshot, error, certNotAfter, failures);
+        persist(
+                applicationId,
+                checkedAt,
+                httpStatus != null,
+                httpStatus,
+                responseMs,
+                status,
+                snapshot,
+                error,
+                certNotAfter,
+                failures);
         // Push the new reading to anyone watching this application.
         readService.publish(applicationId);
         return decision;
@@ -181,8 +193,14 @@ public class HealthCheckService {
     }
 
     /** Outcome of a one-off {@link #test} run. */
-    public record TestResult(boolean ok, Integer httpStatus, Long responseMs, HealthStatus status,
-                             String error, Instant certNotAfter, HealthSnapshot snapshot) {}
+    public record TestResult(
+            boolean ok,
+            Integer httpStatus,
+            Long responseMs,
+            HealthStatus status,
+            String error,
+            Instant certNotAfter,
+            HealthSnapshot snapshot) {}
 
     /**
      * One-off check of a configuration for the "Test" button. Fetches and
@@ -195,11 +213,23 @@ public class HealthCheckService {
             HealthHttpClient.Response response = httpClient.fetch(url, apiKey, tlsPinSha256);
             try {
                 HealthSnapshot snapshot = interpret(response);
-                return new TestResult(true, response.statusCode(), response.responseMs(),
-                    snapshot.status(), null, response.certNotAfter(), snapshot);
+                return new TestResult(
+                        true,
+                        response.statusCode(),
+                        response.responseMs(),
+                        snapshot.status(),
+                        null,
+                        response.certNotAfter(),
+                        snapshot);
             } catch (InvalidHealthResponseException e) {
-                return new TestResult(false, response.statusCode(), response.responseMs(),
-                    null, e.getMessage(), response.certNotAfter(), null);
+                return new TestResult(
+                        false,
+                        response.statusCode(),
+                        response.responseMs(),
+                        null,
+                        e.getMessage(),
+                        response.certNotAfter(),
+                        null);
             }
         } catch (HealthFetchException e) {
             return new TestResult(false, null, null, null, e.getMessage(), null, null);
@@ -227,14 +257,24 @@ public class HealthCheckService {
     }
 
     private int previousFailures(Long applicationId) {
-        return latestRepository.findConsecutiveFailuresByApplicationId(applicationId).orElse(0);
+        return latestRepository
+                .findConsecutiveFailuresByApplicationId(applicationId)
+                .orElse(0);
     }
 
     // Best-effort: a failed write is logged but must not stop the
     // decision from reaching the status poller.
-    private void persist(Long applicationId, Instant checkedAt, boolean reachable,
-            Integer httpStatus, Long responseMs, HealthStatus status, HealthSnapshot snapshot,
-            String error, Instant certNotAfter, int failures) {
+    private void persist(
+            Long applicationId,
+            Instant checkedAt,
+            boolean reachable,
+            Integer httpStatus,
+            Long responseMs,
+            HealthStatus status,
+            HealthSnapshot snapshot,
+            String error,
+            Instant certNotAfter,
+            int failures) {
         try {
             String payload = null;
             if (snapshot != null) {
@@ -244,14 +284,22 @@ public class HealthCheckService {
                     log.warn("Could not serialize health payload for application id={}", applicationId);
                 }
             }
-            Integer responseMsValue = responseMs == null
-                ? null : (int) Math.min(responseMs, Integer.MAX_VALUE);
+            Integer responseMsValue = responseMs == null ? null : (int) Math.min(responseMs, Integer.MAX_VALUE);
             String statusText = status == null ? null : status.name();
 
-            ApplicationHealthLatest latest = latestRepository.findById(applicationId)
-                .orElseGet(() -> new ApplicationHealthLatest(applicationId));
-            latest.record(checkedAt, reachable, httpStatus, responseMsValue, statusText,
-                payload, error, certNotAfter, failures);
+            ApplicationHealthLatest latest = latestRepository
+                    .findById(applicationId)
+                    .orElseGet(() -> new ApplicationHealthLatest(applicationId));
+            latest.record(
+                    checkedAt,
+                    reachable,
+                    httpStatus,
+                    responseMsValue,
+                    statusText,
+                    payload,
+                    error,
+                    certNotAfter,
+                    failures);
             latestRepository.save(latest);
             // The resource readings of this check, kept for the history charts
             // (same choice as the frontend: system CPU, else the process's).
@@ -259,14 +307,17 @@ public class HealthCheckService {
             Double cpu = null;
             if (resources != null && resources.cpu() != null) {
                 cpu = resources.cpu().systemPercent() != null
-                    ? resources.cpu().systemPercent() : resources.cpu().processPercent();
+                        ? resources.cpu().systemPercent()
+                        : resources.cpu().processPercent();
             }
             Double memory = resources == null || resources.memory() == null
-                ? null : resources.memory().usedPercent();
+                    ? null
+                    : resources.memory().usedPercent();
             Double disk = resources == null || resources.disk() == null
-                ? null : resources.disk().usedPercent();
+                    ? null
+                    : resources.disk().usedPercent();
             historyRepository.save(new ApplicationHealthHistory(
-                applicationId, checkedAt, reachable, responseMsValue, statusText, cpu, memory, disk));
+                    applicationId, checkedAt, reachable, responseMsValue, statusText, cpu, memory, disk));
         } catch (RuntimeException e) {
             log.warn("Could not store health check result for application id={}", applicationId, e);
         }
@@ -277,8 +328,8 @@ public class HealthCheckService {
     @Scheduled(cron = "0 30 3 * * *")
     public void deleteOldHistory() {
         try {
-            int deleted = historyRepository.deleteOlderThan(
-                Instant.now().minus(Duration.ofDays(HISTORY_RETENTION_DAYS)));
+            int deleted =
+                    historyRepository.deleteOlderThan(Instant.now().minus(Duration.ofDays(HISTORY_RETENTION_DAYS)));
             if (deleted > 0) {
                 log.info("Deleted {} health history rows older than {} days", deleted, HISTORY_RETENTION_DAYS);
             }

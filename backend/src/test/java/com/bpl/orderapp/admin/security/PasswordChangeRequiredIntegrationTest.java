@@ -38,12 +38,19 @@ class PasswordChangeRequiredIntegrationTest {
         assertThat(blocked.statusCode()).isEqualTo(403);
         assertThat(blocked.body()).contains("PASSWORD_CHANGE_REQUIRED");
         // Path tricks do not get round it.
-        assertThat(app.send("GET", "/api/v1/%61pplications", cookie, null).statusCode()).isEqualTo(403);
-        assertThat(app.send("GET", "/api/v1/auth/me", cookie, null).statusCode()).isEqualTo(200);
+        assertThat(app.send("GET", "/api/v1/%61pplications", cookie, null).statusCode())
+                .isEqualTo(403);
+        assertThat(app.send("GET", "/api/v1/auth/me", cookie, null).statusCode())
+                .isEqualTo(200);
 
-        assertThat(app.send("POST", "/api/v1/auth/change-password", cookie,
-            "{\"username\":\"temp\",\"oldPassword\":\"" + TestApp.PASSWORD
-                + "\",\"newPassword\":\"Another-Pass-456!\"}").statusCode()).isEqualTo(200);
+        assertThat(app.send(
+                                "POST",
+                                "/api/v1/auth/change-password",
+                                cookie,
+                                "{\"username\":\"temp\",\"oldPassword\":\"" + TestApp.PASSWORD
+                                        + "\",\"newPassword\":\"Another-Pass-456!\"}")
+                        .statusCode())
+                .isEqualTo(200);
 
         assertThat(app.send("GET", "/api/v1/users", cookie, null).statusCode()).isEqualTo(200);
     }
@@ -51,11 +58,12 @@ class PasswordChangeRequiredIntegrationTest {
     @Test
     void theLiveStreamCannotBeOpened() {
         assertThatThrownBy(() -> app.openSocket(cookie).get(5, TimeUnit.SECONDS))
-            .hasStackTraceContaining("WebSocketHandshakeException");
+                .hasStackTraceContaining("WebSocketHandshakeException");
     }
 
     @Test
     void loggingOutStillWorks() throws Exception {
-        assertThat(app.send("POST", "/api/v1/auth/logout", cookie, null).statusCode()).isEqualTo(204);
+        assertThat(app.send("POST", "/api/v1/auth/logout", cookie, null).statusCode())
+                .isEqualTo(204);
     }
 }

@@ -17,7 +17,7 @@ package com.bpl.orderapp.admin.status;
 public class StatusConfirmationTimeoutException extends RuntimeException {
 
     public StatusConfirmationTimeoutException(Long applicationId, boolean expectedOnline) {
-        super("Status confirmation timed out for application id=" + applicationId
-            + " (expected online=" + expectedOnline + ")");
+        super("Status confirmation timed out for application id=" + applicationId + " (expected online="
+                + expectedOnline + ")");
     }
 }

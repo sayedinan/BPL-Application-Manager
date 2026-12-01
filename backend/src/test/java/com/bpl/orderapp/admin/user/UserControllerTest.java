@@ -11,55 +11,69 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.bpl.orderapp.admin.application.ApplicationRepository;
+import com.bpl.orderapp.admin.audit.AuditWriter;
+import com.bpl.orderapp.admin.common.GlobalExceptionHandler;
+import com.bpl.orderapp.admin.websocket.WebSocketConnectionRepository;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import com.bpl.orderapp.admin.websocket.WebSocketConnectionRepository;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
-import org.springframework.session.FindByIndexNameSessionRepository;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
-
-import com.bpl.orderapp.admin.audit.AuditWriter;
-import com.bpl.orderapp.admin.application.ApplicationRepository;
-import com.bpl.orderapp.admin.common.GlobalExceptionHandler;
 
 @WebMvcTest(UserController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import({GlobalExceptionHandler.class, UserUpdateService.class})
 class UserControllerTest {
 
-    @Autowired private MockMvc mvc;
+    @Autowired
+    private MockMvc mvc;
 
-    @MockBean private FindByIndexNameSessionRepository<?> sessionRepository;
-    @MockBean private com.bpl.orderapp.admin.websocket.LiveSocketRegistry liveSockets;
-    @MockBean private BCryptPasswordEncoder encoder;
-    @MockBean private UserRepository userRepository;
-    @MockBean private AuditWriter auditWriter;
-    @MockBean private ApplicationRepository applicationRepository;
-    @MockBean private UserApplicationAssignmentRepository assignmentRepository;
-    @MockBean private WebSocketConnectionRepository connectionRepository;
+    @MockBean
+    private FindByIndexNameSessionRepository<?> sessionRepository;
+
+    @MockBean
+    private com.bpl.orderapp.admin.websocket.LiveSocketRegistry liveSockets;
+
+    @MockBean
+    private BCryptPasswordEncoder encoder;
+
+    @MockBean
+    private UserRepository userRepository;
+
+    @MockBean
+    private AuditWriter auditWriter;
+
+    @MockBean
+    private ApplicationRepository applicationRepository;
+
+    @MockBean
+    private UserApplicationAssignmentRepository assignmentRepository;
+
+    @MockBean
+    private WebSocketConnectionRepository connectionRepository;
 
     private static final UUID TEST_USER_ID = UUID.fromString("12345678-1234-5678-1234-567812345678");
 
     @BeforeEach
     void loginAsSysAdmin() {
-        SecurityContextHolder.getContext().setAuthentication(
-            new UsernamePasswordAuthenticationToken("admin", "n/a",
-                List.of(new SimpleGrantedAuthority("ROLE_SYS_ADMIN"))));
+        SecurityContextHolder.getContext()
+                .setAuthentication(new UsernamePasswordAuthenticationToken(
+                        "admin", "n/a", List.of(new SimpleGrantedAuthority("ROLE_SYS_ADMIN"))));
     }
 
     @AfterEach
@@ -77,9 +91,9 @@ class UserControllerTest {
         when(encoder.encode(anyString())).thenReturn("new-bcrypt-hash-for-temp");
 
         mvc.perform(post("/api/v1/users/" + TEST_USER_ID + "/reset-password"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.temporaryPassword").exists())
-            .andExpect(jsonPath("$.temporaryPassword").isString());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.temporaryPassword").exists())
+                .andExpect(jsonPath("$.temporaryPassword").isString());
 
         ArgumentCaptor<String> cleartextCaptor = ArgumentCaptor.forClass(String.class);
         verify(encoder, times(1)).encode(cleartextCaptor.capture());
@@ -100,9 +114,10 @@ class UserControllerTest {
         alice.setRole("ADMIN");
         when(userRepository.findById(TEST_USER_ID)).thenReturn(Optional.of(alice));
         org.mockito.Mockito.doReturn(java.util.Map.of(
-                "s1", org.mockito.Mockito.mock(org.springframework.session.Session.class),
-                "s2", org.mockito.Mockito.mock(org.springframework.session.Session.class)))
-            .when(sessionRepository).findByPrincipalName("alice");
+                        "s1", org.mockito.Mockito.mock(org.springframework.session.Session.class),
+                        "s2", org.mockito.Mockito.mock(org.springframework.session.Session.class)))
+                .when(sessionRepository)
+                .findByPrincipalName("alice");
         return alice;
     }
 
@@ -111,8 +126,7 @@ class UserControllerTest {
         aliceWithLiveSessions();
         when(encoder.encode(anyString())).thenReturn("hash");
 
-        mvc.perform(post("/api/v1/users/" + TEST_USER_ID + "/reset-password"))
-            .andExpect(status().isOk());
+        mvc.perform(post("/api/v1/users/" + TEST_USER_ID + "/reset-password")).andExpect(status().isOk());
 
         verify(sessionRepository).deleteById("s1");
         verify(sessionRepository).deleteById("s2");
@@ -122,11 +136,11 @@ class UserControllerTest {
     void updateUser_roleChange_revokesTheUsersSessions() throws Exception {
         aliceWithLiveSessions();
 
-        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                .put("/api/v1/users/" + TEST_USER_ID)
-                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                .content("{\"role\":\"USER\"}"))
-            .andExpect(status().isOk());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
+                                "/api/v1/users/" + TEST_USER_ID)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"USER\"}"))
+                .andExpect(status().isOk());
 
         verify(sessionRepository).deleteById("s1");
         verify(sessionRepository).deleteById("s2");
@@ -138,25 +152,25 @@ class UserControllerTest {
     void updateUser_unknownRole_isRejectedAndNothingIsSaved() throws Exception {
         aliceWithLiveSessions();
 
-        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                .put("/api/v1/users/" + TEST_USER_ID)
-                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                .content("{\"role\":\"BOGUS\"}"))
-            .andExpect(status().isBadRequest());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
+                                "/api/v1/users/" + TEST_USER_ID)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"BOGUS\"}"))
+                .andExpect(status().isBadRequest());
 
         org.mockito.Mockito.verify(userRepository, org.mockito.Mockito.never())
-            .save(org.mockito.ArgumentMatchers.any(User.class));
+                .save(org.mockito.ArgumentMatchers.any(User.class));
     }
 
     @Test
     void updateUser_emailOnlyChange_keepsTheUsersSessions() throws Exception {
         aliceWithLiveSessions();
 
-        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                .put("/api/v1/users/" + TEST_USER_ID)
-                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"alice@example.com\"}"))
-            .andExpect(status().isOk());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
+                                "/api/v1/users/" + TEST_USER_ID)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"alice@example.com\"}"))
+                .andExpect(status().isOk());
 
         verify(sessionRepository, never()).deleteById(anyString());
     }
@@ -166,10 +180,10 @@ class UserControllerTest {
         when(userRepository.existsByUsernameIgnoreCase("BOT")).thenReturn(true);
 
         mvc.perform(post("/api/v1/users")
-                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                .content("{\"username\":\"BOT\",\"fullName\":\"Bot\",\"role\":\"USER\","
-                    + "\"email\":\"bot@example.com\",\"phoneNumber\":\"8801712345678\"}"))
-            .andExpect(status().isConflict());
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"BOT\",\"fullName\":\"Bot\",\"role\":\"USER\","
+                                + "\"email\":\"bot@example.com\",\"phoneNumber\":\"8801712345678\"}"))
+                .andExpect(status().isConflict());
 
         verify(userRepository, never()).save(any());
     }
@@ -177,13 +191,14 @@ class UserControllerTest {
     @Test
     void updateUser_renameToAnotherNameDifferingOnlyInCase_isRejected() throws Exception {
         aliceWithLiveSessions();
-        when(userRepository.existsByUsernameIgnoreCaseAndIdNot("BOT", TEST_USER_ID)).thenReturn(true);
+        when(userRepository.existsByUsernameIgnoreCaseAndIdNot("BOT", TEST_USER_ID))
+                .thenReturn(true);
 
-        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                .put("/api/v1/users/" + TEST_USER_ID)
-                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                .content("{\"username\":\"BOT\"}"))
-            .andExpect(status().isConflict());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
+                                "/api/v1/users/" + TEST_USER_ID)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"BOT\"}"))
+                .andExpect(status().isConflict());
 
         verify(userRepository, never()).save(any());
     }
@@ -193,13 +208,14 @@ class UserControllerTest {
     @Test
     void updateUser_unchangedNameWithAnExistingCaseTwin_isStillSaved() throws Exception {
         aliceWithLiveSessions();
-        when(userRepository.existsByUsernameIgnoreCaseAndIdNot("alice", TEST_USER_ID)).thenReturn(true);
+        when(userRepository.existsByUsernameIgnoreCaseAndIdNot("alice", TEST_USER_ID))
+                .thenReturn(true);
 
-        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                .put("/api/v1/users/" + TEST_USER_ID)
-                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                .content("{\"username\":\"alice\",\"email\":\"alice@example.com\"}"))
-            .andExpect(status().isOk());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
+                                "/api/v1/users/" + TEST_USER_ID)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"alice\",\"email\":\"alice@example.com\"}"))
+                .andExpect(status().isOk());
 
         verify(userRepository).save(any(User.class));
     }
@@ -208,10 +224,10 @@ class UserControllerTest {
     @org.junit.jupiter.params.provider.ValueSource(strings = {"bot ", " bot", "b ot", "bоt"})
     void createUser_nameWithSpacesOrLookalikeLetters_isRejected(String name) throws Exception {
         mvc.perform(post("/api/v1/users")
-                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                .content("{\"username\":\"" + name + "\",\"fullName\":\"Bot\",\"role\":\"USER\","
-                    + "\"email\":\"bot@example.com\",\"phoneNumber\":\"8801712345678\"}"))
-            .andExpect(status().isBadRequest());
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"" + name + "\",\"fullName\":\"Bot\",\"role\":\"USER\","
+                                + "\"email\":\"bot@example.com\",\"phoneNumber\":\"8801712345678\"}"))
+                .andExpect(status().isBadRequest());
 
         verify(userRepository, never()).save(any());
     }
@@ -220,11 +236,11 @@ class UserControllerTest {
     void updateUser_renameToANameWithSpaces_isRejected() throws Exception {
         aliceWithLiveSessions();
 
-        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                .put("/api/v1/users/" + TEST_USER_ID)
-                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                .content("{\"username\":\"al ice\"}"))
-            .andExpect(status().isBadRequest());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
+                                "/api/v1/users/" + TEST_USER_ID)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"al ice\"}"))
+                .andExpect(status().isBadRequest());
 
         verify(userRepository, never()).save(any());
     }
@@ -233,11 +249,11 @@ class UserControllerTest {
     void updateUser_existingNameWithSpaces_canStillBeSaved() throws Exception {
         aliceWithLiveSessions().setUsername("Alice Smith");
 
-        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                .put("/api/v1/users/" + TEST_USER_ID)
-                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                .content("{\"username\":\"Alice Smith\",\"email\":\"a@example.com\"}"))
-            .andExpect(status().isOk());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
+                                "/api/v1/users/" + TEST_USER_ID)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"Alice Smith\",\"email\":\"a@example.com\"}"))
+                .andExpect(status().isOk());
 
         verify(userRepository).save(any(User.class));
     }
@@ -248,8 +264,8 @@ class UserControllerTest {
         when(userRepository.findById(missing)).thenReturn(Optional.empty());
 
         mvc.perform(post("/api/v1/users/" + missing + "/reset-password"))
-            .andExpect(status().isNotFound())
-            .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
 
         verify(userRepository, never()).save(any());
     }

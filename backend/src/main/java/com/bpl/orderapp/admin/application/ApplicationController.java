@@ -1,19 +1,15 @@
 package com.bpl.orderapp.admin.application;
 
-import com.bpl.orderapp.admin.common.ErrorCode;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.http.ProblemDetail;
-import java.net.URI;
+import com.bpl.orderapp.admin.audit.AuditLogReader;
 import com.bpl.orderapp.admin.audit.AuditWriter;
+import com.bpl.orderapp.admin.common.ErrorCode;
 import com.bpl.orderapp.admin.common.IdempotencyService;
 import com.bpl.orderapp.admin.common.NotFoundException;
 import com.bpl.orderapp.admin.common.SshCredentialCipher;
-import com.bpl.orderapp.admin.audit.AuditLogReader;
+import com.bpl.orderapp.admin.health.ApplicationHealthConfigRepository;
 import com.bpl.orderapp.admin.log.ApplicationLogLine;
 import com.bpl.orderapp.admin.log.ApplicationLogLineRepository;
 import com.bpl.orderapp.admin.log.LogPollingOrchestrator;
-import com.bpl.orderapp.admin.health.ApplicationHealthConfigRepository;
 import com.bpl.orderapp.admin.security.AccessGuard;
 import com.bpl.orderapp.admin.security.Action;
 import com.bpl.orderapp.admin.ssh.SshConnection;
@@ -25,15 +21,17 @@ import com.bpl.orderapp.admin.status.StatusConfirmationTimeoutException;
 import com.bpl.orderapp.admin.status.StatusPollingOrchestrator;
 import com.bpl.orderapp.admin.user.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-
-import java.sql.Timestamp;
+import java.net.URI;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * Per STATUS-REDESIGN.md: applications.status no longer exists.
@@ -60,6 +58,7 @@ public class ApplicationController {
     // Injected by Spring; the default only serves a controller built by hand.
     @org.springframework.beans.factory.annotation.Autowired
     private ShellCheckValidator shellCheck = new ShellCheckValidator();
+
     private final java.util.Set<Long> busy = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final SshCredentialCipher cipher;
     private final IdempotencyService idempotencyService;
@@ -76,12 +75,16 @@ public class ApplicationController {
     private final ApplicationHealthConfigRepository healthConfigRepository;
     private final ApplicationLogLineRepository logLineRepository;
 
-    public ApplicationController(SshCredentialCipher cipher,
-            IdempotencyService idempotencyService, SshConnection sshConnection,
-            AuditWriter auditWriter, LogPollingOrchestrator logPollingOrchestrator,
+    public ApplicationController(
+            SshCredentialCipher cipher,
+            IdempotencyService idempotencyService,
+            SshConnection sshConnection,
+            AuditWriter auditWriter,
+            LogPollingOrchestrator logPollingOrchestrator,
             StatusPollingOrchestrator statusPollingOrchestrator,
             java.util.List<com.bpl.orderapp.admin.notification.Notifier> notifiers,
-            AccessGuard accessGuard, UserRepository userRepository,
+            AccessGuard accessGuard,
+            UserRepository userRepository,
             ApplicationRepository applicationRepository,
             ApplicationStatusStreakRepository streakRepository,
             ApplicationStatusTransitionRepository transitionRepository,
@@ -108,13 +111,15 @@ public class ApplicationController {
     @GetMapping
     public ResponseEntity<List<Map<String, Object>>> list() {
         org.springframework.security.core.Authentication auth =
-            org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+                org.springframework.security.core.context.SecurityContextHolder.getContext()
+                        .getAuthentication();
         if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getPrincipal())) {
             throw new com.bpl.orderapp.admin.common.InvalidCredentialsException();
         }
         String username = auth.getPrincipal().toString();
-        com.bpl.orderapp.admin.user.User user = userRepository.findByUsername(username)
-            .orElseThrow(com.bpl.orderapp.admin.common.InvalidCredentialsException::new);
+        com.bpl.orderapp.admin.user.User user = userRepository
+                .findByUsername(username)
+                .orElseThrow(com.bpl.orderapp.admin.common.InvalidCredentialsException::new);
         java.util.UUID userId = user.getId();
         String role = user.getRole();
 
@@ -122,8 +127,8 @@ public class ApplicationController {
         // status check hasn't landed); the repository returns null online for
         // it, which reads as offline here.
         List<ApplicationListRow> rows = ("SYS_ADMIN".equals(role) || "ADMIN".equals(role))
-            ? applicationRepository.findAllWithStatus()
-            : applicationRepository.findAssignedWithStatus(userId);
+                ? applicationRepository.findAllWithStatus()
+                : applicationRepository.findAssignedWithStatus(userId);
 
         List<Map<String, Object>> result = new java.util.ArrayList<>();
         for (ApplicationListRow row : rows) {
@@ -135,9 +140,11 @@ public class ApplicationController {
             item.put("online", online);
             // Instant.toString() is ISO-8601 with a "Z", so the browser parses it
             // as UTC. Only meaningful while online (null while stopped).
-            item.put("startedAt", (online && row.streakStartedAt() != null)
-                ? row.streakStartedAt().toString()
-                : null);
+            item.put(
+                    "startedAt",
+                    (online && row.streakStartedAt() != null)
+                            ? row.streakStartedAt().toString()
+                            : null);
             result.add(item);
         }
         return ResponseEntity.ok(result);
@@ -173,13 +180,13 @@ public class ApplicationController {
     public ResponseEntity<Map<String, Object>> getStats(@PathVariable Long id) {
         accessGuard.requireApplication(Action.LIST_APPLICATIONS, id);
         java.sql.Timestamp createdAt = java.sql.Timestamp.from(
-            applicationRepository.findCreatedAtById(id).orElseThrow(NotFoundException::new));
+                applicationRepository.findCreatedAtById(id).orElseThrow(NotFoundException::new));
 
         // Walk every recorded flip chronologically and sum the duration
         // spent in each state. A brand-new app with zero transitions yet
         // is assumed offline from creation (it starts stopped by design).
         List<ApplicationStatusTransition> transitions =
-            transitionRepository.findByApplicationIdOrderByTransitionedAtAsc(id);
+                transitionRepository.findByApplicationIdOrderByTransitionedAtAsc(id);
 
         long uptimeSeconds = 0;
         long downtimeSeconds = 0;
@@ -188,12 +195,14 @@ public class ApplicationController {
         for (ApplicationStatusTransition t : transitions) {
             Instant flipAt = t.getTransitionedAt();
             long delta = flipAt.getEpochSecond() - cursor.getEpochSecond();
-            if (state) uptimeSeconds += delta; else downtimeSeconds += delta;
+            if (state) uptimeSeconds += delta;
+            else downtimeSeconds += delta;
             cursor = flipAt;
             state = t.isOnline();
         }
         long tail = Instant.now().getEpochSecond() - cursor.getEpochSecond();
-        if (state) uptimeSeconds += tail; else downtimeSeconds += tail;
+        if (state) uptimeSeconds += tail;
+        else downtimeSeconds += tail;
 
         java.util.Optional<ApplicationStatusStreak> streak = streakRepository.findById(id);
 
@@ -203,9 +212,11 @@ public class ApplicationController {
         body.put("createdAt", createdAt.toInstant().toString());
         body.put("totalUptimeSeconds", uptimeSeconds);
         body.put("totalDowntimeSeconds", downtimeSeconds);
-        body.put("currentlyOnline", streak.map(ApplicationStatusStreak::isOnline).orElse(false));
-        body.put("currentStreakStartedAt",
-            streak.map(s -> s.getStreakStartedAt().toString()).orElse(null));
+        body.put(
+                "currentlyOnline", streak.map(ApplicationStatusStreak::isOnline).orElse(false));
+        body.put(
+                "currentStreakStartedAt",
+                streak.map(s -> s.getStreakStartedAt().toString()).orElse(null));
         body.put("lastRanAt", lastRan.map(Instant::toString).orElse(null));
         body.put("lastWentOnlineAt", lastTransitionAt(id, true));
         body.put("lastWentOfflineAt", lastTransitionAt(id, false));
@@ -214,8 +225,7 @@ public class ApplicationController {
     }
 
     @PostMapping("/test-connection")
-    public ResponseEntity<Object> testConnection(@RequestBody Map<String, Object> req,
-            HttpServletRequest httpRequest) {
+    public ResponseEntity<Object> testConnection(@RequestBody Map<String, Object> req, HttpServletRequest httpRequest) {
         accessGuard.require(Action.UPDATE_APPLICATION);
         requireTextFields(req);
         String serverIp = (String) req.get("serverIp");
@@ -233,7 +243,9 @@ public class ApplicationController {
                 ok.put("fingerprint", sshConnection.readHostKeyFingerprint(serverIp, sshUsername));
                 return ResponseEntity.ok(ok);
             }
-            sshConnection.openUncached(serverIp, sshUsername, sshPassword, sshHostKeyFingerprint).disconnect();
+            sshConnection
+                    .openUncached(serverIp, sshUsername, sshPassword, sshHostKeyFingerprint)
+                    .disconnect();
             auditConnectionTest(serverIp, sshUsername, "SUCCESS", httpRequest);
             ok.put("status", "OK");
             ok.put("fingerprint", sshHostKeyFingerprint.trim());
@@ -241,23 +253,34 @@ public class ApplicationController {
         } catch (Exception e) {
             log.error("SSH connection test failed for server={}", serverIp, e);
             auditConnectionTest(serverIp, sshUsername, "FAILURE", httpRequest);
-            ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY,
-                e instanceof SecurityException ? "SSH host key fingerprint mismatch"
-                    : "Could not establish an SSH connection with the supplied details");
+            ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                    HttpStatus.BAD_GATEWAY,
+                    e instanceof SecurityException
+                            ? "SSH host key fingerprint mismatch"
+                            : "Could not establish an SSH connection with the supplied details");
             problem.setType(URI.create("https://errors.bpl-orderapp.com/" + ErrorCode.SSH_CONNECTION_FAILED));
             problem.setTitle("Ssh Connection Failed");
             problem.setProperty("code", ErrorCode.SSH_CONNECTION_FAILED);
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-                .contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem);
+                    .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                    .body(problem);
         }
     }
 
-    private void auditConnectionTest(String serverIp, String sshUsername, String result,
-            HttpServletRequest httpRequest) {
+    private void auditConnectionTest(
+            String serverIp, String sshUsername, String result, HttpServletRequest httpRequest) {
         try {
             var actor = currentActor();
-            auditWriter.write("TEST_CONNECTION", actor.get("username"), actor.get("role"), null, null, null,
-                Map.of("serverIp", serverIp, "sshUsername", String.valueOf(sshUsername)), result, httpRequest);
+            auditWriter.write(
+                    "TEST_CONNECTION",
+                    actor.get("username"),
+                    actor.get("role"),
+                    null,
+                    null,
+                    null,
+                    Map.of("serverIp", serverIp, "sshUsername", String.valueOf(sshUsername)),
+                    result,
+                    httpRequest);
         } catch (Exception auditEx) {
             log.warn("Audit write failed for TEST_CONNECTION", auditEx);
         }
@@ -281,7 +304,8 @@ public class ApplicationController {
     }
 
     @PostMapping
-    public ResponseEntity<Map<String, Object>> createApplication(@RequestBody Map<String, Object> req, HttpServletRequest httpRequest) {
+    public ResponseEntity<Map<String, Object>> createApplication(
+            @RequestBody Map<String, Object> req, HttpServletRequest httpRequest) {
         accessGuard.require(Action.CREATE_APPLICATION);
         requireTextFields(req);
         String name = requireName(req, "name", "Name");
@@ -304,13 +328,14 @@ public class ApplicationController {
         String smsExternalOnlineMessage = (String) req.get("smsExternalOnlineMessage");
         String smsExternalOfflineMessage = (String) req.get("smsExternalOfflineMessage");
         rejectIfAnySmsTooLong(smsStartMessage, smsStopMessage, smsExternalOnlineMessage, smsExternalOfflineMessage);
-        rejectIfAnyEmailTooLong(emailStartMessage, emailStopMessage, emailExternalOnlineMessage, emailExternalOfflineMessage);
+        rejectIfAnyEmailTooLong(
+                emailStartMessage, emailStopMessage, emailExternalOnlineMessage, emailExternalOfflineMessage);
         String fingerprint = (String) req.get("sshHostKeyFingerprint");
         requireFingerprintShape(fingerprint);
         if (fingerprint == null || fingerprint.isBlank()) {
             throw new org.springframework.web.server.ResponseStatusException(
-                org.springframework.http.HttpStatus.BAD_REQUEST,
-                "SSH host key fingerprint is required: run Test Connection first");
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "SSH host key fingerprint is required: run Test Connection first");
         }
         String encPassword = cipher.encrypt(sshPassword);
         boolean validated = validateScripts(httpRequest, startScript, stopScript, logScript);
@@ -341,8 +366,16 @@ public class ApplicationController {
 
         try {
             var actor = currentActor();
-            auditWriter.write("CREATE_APPLICATION", actor.get("username"), actor.get("role"),
-                newId, name, null, Map.of("serverIp", serverIp), "SUCCESS", httpRequest);
+            auditWriter.write(
+                    "CREATE_APPLICATION",
+                    actor.get("username"),
+                    actor.get("role"),
+                    newId,
+                    name,
+                    null,
+                    Map.of("serverIp", serverIp),
+                    "SUCCESS",
+                    httpRequest);
         } catch (Exception auditEx) {
             log.warn("Audit write failed for CREATE_APPLICATION (id={})", newId, auditEx);
         }
@@ -351,17 +384,20 @@ public class ApplicationController {
     }
 
     @PostMapping("/{id}/start")
-    public ResponseEntity<Map<String, Object>> startApplication(@PathVariable Long id,
+    public ResponseEntity<Map<String, Object>> startApplication(
+            @PathVariable Long id,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             HttpServletRequest httpRequest) {
         accessGuard.requireApplication(Action.CONTROL_APPLICATION, id);
         return exclusively(id, () -> doStart(id, idempotencyKey, httpRequest));
     }
 
-    private ResponseEntity<Map<String, Object>> doStart(Long id, String idempotencyKey, HttpServletRequest httpRequest) {
+    private ResponseEntity<Map<String, Object>> doStart(
+            Long id, String idempotencyKey, HttpServletRequest httpRequest) {
         Application app = applicationRepository.findById(id).orElseThrow(NotFoundException::new);
         requireHealthMonitoring(id);
-        idempotencyService.checkAndStore(idempotencyKey, accessGuard.currentCaller().userId(), id);
+        idempotencyService.checkAndStore(
+                idempotencyKey, accessGuard.currentCaller().userId(), id);
 
         // getHostAddress(), not toString(): toString() would give "/10.0.0.5" and SSH would fail.
         String host = app.getServerIp().getHostAddress();
@@ -416,8 +452,16 @@ public class ApplicationController {
 
         try {
             var actor = currentActor();
-            auditWriter.write("START_APPLICATION", actor.get("username"), actor.get("role"),
-                id, null, null, Map.of(), "SUCCESS", httpRequest);
+            auditWriter.write(
+                    "START_APPLICATION",
+                    actor.get("username"),
+                    actor.get("role"),
+                    id,
+                    null,
+                    null,
+                    Map.of(),
+                    "SUCCESS",
+                    httpRequest);
         } catch (Exception auditEx) {
             log.warn("Audit write failed for START_APPLICATION (id={})", id, auditEx);
         }
@@ -427,7 +471,8 @@ public class ApplicationController {
     }
 
     @PostMapping("/{id}/stop")
-    public ResponseEntity<Map<String, Object>> stopApplication(@PathVariable Long id,
+    public ResponseEntity<Map<String, Object>> stopApplication(
+            @PathVariable Long id,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             HttpServletRequest httpRequest) {
         accessGuard.requireApplication(Action.CONTROL_APPLICATION, id);
@@ -437,7 +482,8 @@ public class ApplicationController {
     private ResponseEntity<Map<String, Object>> doStop(Long id, String idempotencyKey, HttpServletRequest httpRequest) {
         Application app = applicationRepository.findById(id).orElseThrow(NotFoundException::new);
         requireHealthMonitoring(id);
-        idempotencyService.checkAndStore(idempotencyKey, accessGuard.currentCaller().userId(), id);
+        idempotencyService.checkAndStore(
+                idempotencyKey, accessGuard.currentCaller().userId(), id);
 
         String host = app.getServerIp().getHostAddress();
         String user = app.getSshUsername();
@@ -491,8 +537,16 @@ public class ApplicationController {
 
         try {
             var actor = currentActor();
-            auditWriter.write("STOP_APPLICATION", actor.get("username"), actor.get("role"),
-                id, null, null, Map.of(), "SUCCESS", httpRequest);
+            auditWriter.write(
+                    "STOP_APPLICATION",
+                    actor.get("username"),
+                    actor.get("role"),
+                    id,
+                    null,
+                    null,
+                    Map.of(),
+                    "SUCCESS",
+                    httpRequest);
         } catch (Exception auditEx) {
             log.warn("Audit write failed for STOP_APPLICATION (id={})", id, auditEx);
         }
@@ -507,25 +561,27 @@ public class ApplicationController {
     // sharing the caller's, and called outside that caller's own
     // try/catch so a mail failure never gets logged as if it were an
     // audit-write failure.
-    private void notifyWebAppAction(Long applicationId,
-            com.bpl.orderapp.admin.notification.LifecycleEventType eventType) {
+    private void notifyWebAppAction(
+            Long applicationId, com.bpl.orderapp.admin.notification.LifecycleEventType eventType) {
         if (notifiers.isEmpty()) {
             return;
         }
         try {
             var actor = currentActor();
-            applicationRepository.findNameById(applicationId)
-                .ifPresent(appName -> {
-                    for (com.bpl.orderapp.admin.notification.Notifier notifier : notifiers) {
-                        try {
-                            notifier.notifyLifecycleEvent(
+            applicationRepository.findNameById(applicationId).ifPresent(appName -> {
+                for (com.bpl.orderapp.admin.notification.Notifier notifier : notifiers) {
+                    try {
+                        notifier.notifyLifecycleEvent(
                                 applicationId, appName, eventType, actor.get("username"), actor.get("role"), null);
-                        } catch (Exception e) {
-                            log.warn("Notification dispatch failed ({}) for application id={}",
-                                notifier.getClass().getSimpleName(), applicationId, e);
-                        }
+                    } catch (Exception e) {
+                        log.warn(
+                                "Notification dispatch failed ({}) for application id={}",
+                                notifier.getClass().getSimpleName(),
+                                applicationId,
+                                e);
                     }
-                });
+                }
+            });
         } catch (Exception e) {
             log.warn("Notification dispatch failed for application id={}", applicationId, e);
         }
@@ -561,8 +617,16 @@ public class ApplicationController {
             log.warn("ShellCheck unavailable; saving unvalidated scripts", e);
             try {
                 var actor = currentActor();
-                auditWriter.write("SHELLCHECK_UNAVAILABLE", actor.get("username"), actor.get("role"),
-                    null, null, null, Map.of("note", "scripts saved without validation"), "SUCCESS", httpRequest);
+                auditWriter.write(
+                        "SHELLCHECK_UNAVAILABLE",
+                        actor.get("username"),
+                        actor.get("role"),
+                        null,
+                        null,
+                        null,
+                        Map.of("note", "scripts saved without validation"),
+                        "SUCCESS",
+                        httpRequest);
             } catch (Exception auditEx) {
                 log.warn("Audit write failed for SHELLCHECK_UNAVAILABLE", auditEx);
             }
@@ -573,8 +637,8 @@ public class ApplicationController {
 
     private static ResponseEntity<Map<String, Object>> saved(boolean scriptsValidated) {
         return scriptsValidated
-            ? ResponseEntity.ok().build()
-            : ResponseEntity.ok(Map.of("warning", "Script validation unavailable: saved without checking."));
+                ? ResponseEntity.ok().build()
+                : ResponseEntity.ok(Map.of("warning", "Script validation unavailable: saved without checking."));
     }
 
     /** Start, stop, edit and delete of one application never overlap (single backend instance). */
@@ -590,12 +654,14 @@ public class ApplicationController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Map<String, Object>> updateApplication(@PathVariable Long id, @RequestBody Map<String, Object> req, HttpServletRequest httpRequest) {
+    public ResponseEntity<Map<String, Object>> updateApplication(
+            @PathVariable Long id, @RequestBody Map<String, Object> req, HttpServletRequest httpRequest) {
         accessGuard.require(Action.UPDATE_APPLICATION);
         return exclusively(id, () -> doUpdate(id, req, httpRequest));
     }
 
-    private ResponseEntity<Map<String, Object>> doUpdate(Long id, Map<String, Object> req, HttpServletRequest httpRequest) {
+    private ResponseEntity<Map<String, Object>> doUpdate(
+            Long id, Map<String, Object> req, HttpServletRequest httpRequest) {
         if (statusPollingOrchestrator.isOnline(id)) {
             return ResponseEntity.status(403).build();
         }
@@ -616,7 +682,8 @@ public class ApplicationController {
         String smsExternalOnlineMessage = (String) req.get("smsExternalOnlineMessage");
         String smsExternalOfflineMessage = (String) req.get("smsExternalOfflineMessage");
         rejectIfAnySmsTooLong(smsStartMessage, smsStopMessage, smsExternalOnlineMessage, smsExternalOfflineMessage);
-        rejectIfAnyEmailTooLong(emailStartMessage, emailStopMessage, emailExternalOnlineMessage, emailExternalOfflineMessage);
+        rejectIfAnyEmailTooLong(
+                emailStartMessage, emailStopMessage, emailExternalOnlineMessage, emailExternalOfflineMessage);
         java.net.InetAddress serverAddress = IpAddresses.parseIpv4(serverIp);
         if (name != null && applicationRepository.existsByNameIgnoreCaseAndIdNot(name, id)) {
             throw com.bpl.orderapp.admin.common.DuplicateNameException.application(name);
@@ -628,8 +695,8 @@ public class ApplicationController {
         boolean newHost = !serverAddress.equals(app.getServerIp());
         if (newHost && (sshPassword == null || sshPassword.isBlank())) {
             throw new org.springframework.web.server.ResponseStatusException(
-                org.springframework.http.HttpStatus.BAD_REQUEST,
-                "The server address changed. Enter the SSH password again.");
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "The server address changed. Enter the SSH password again.");
         }
         boolean validated = validateScripts(httpRequest, startScript, stopScript, logScript);
         String oldHost = app.getServerIp() == null ? null : app.getServerIp().getHostAddress();
@@ -664,8 +731,16 @@ public class ApplicationController {
 
         try {
             var actor = currentActor();
-            auditWriter.write("UPDATE_APPLICATION", actor.get("username"), actor.get("role"),
-                id, null, null, Map.of(), "SUCCESS", httpRequest);
+            auditWriter.write(
+                    "UPDATE_APPLICATION",
+                    actor.get("username"),
+                    actor.get("role"),
+                    id,
+                    null,
+                    null,
+                    Map.of(),
+                    "SUCCESS",
+                    httpRequest);
         } catch (Exception auditEx) {
             log.warn("Audit write failed for UPDATE_APPLICATION (id={})", id, auditEx);
         }
@@ -698,8 +773,16 @@ public class ApplicationController {
 
         try {
             var actor = currentActor();
-            auditWriter.write("DELETE_APPLICATION", actor.get("username"), actor.get("role"),
-                id, deletedName, null, Map.of(), "SUCCESS", httpRequest);
+            auditWriter.write(
+                    "DELETE_APPLICATION",
+                    actor.get("username"),
+                    actor.get("role"),
+                    id,
+                    deletedName,
+                    null,
+                    Map.of(),
+                    "SUCCESS",
+                    httpRequest);
         } catch (Exception auditEx) {
             log.warn("Audit write failed for DELETE_APPLICATION (id={})", id, auditEx);
         }
@@ -714,9 +797,9 @@ public class ApplicationController {
 
     private String lastTransitionAt(Long id, boolean online) {
         return transitionRepository
-            .findFirstByApplicationIdAndOnlineOrderByTransitionedAtDesc(id, online)
-            .map(t -> t.getTransitionedAt().toString())
-            .orElse(null);
+                .findFirstByApplicationIdAndOnlineOrderByTransitionedAtDesc(id, online)
+                .map(t -> t.getTransitionedAt().toString())
+                .orElse(null);
     }
 
     private List<Map<String, Object>> recentTransitions(Long id, int limit) {
@@ -740,8 +823,8 @@ public class ApplicationController {
     private void requireHealthMonitoring(Long id) {
         if (!healthConfigRepository.existsByApplicationIdAndEnabledTrue(id)) {
             throw new org.springframework.web.server.ResponseStatusException(
-                org.springframework.http.HttpStatus.CONFLICT,
-                "Set up health monitoring for this application before starting or stopping it.");
+                    org.springframework.http.HttpStatus.CONFLICT,
+                    "Set up health monitoring for this application before starting or stopping it.");
         }
     }
 
@@ -785,7 +868,7 @@ public class ApplicationController {
 
     private static org.springframework.web.server.ResponseStatusException invalid(String reason) {
         return new org.springframework.web.server.ResponseStatusException(
-            org.springframework.http.HttpStatus.BAD_REQUEST, reason);
+                org.springframework.http.HttpStatus.BAD_REQUEST, reason);
     }
 
     private static final int MAX_EMAIL_TEMPLATE_LENGTH = 5_000;
@@ -800,8 +883,9 @@ public class ApplicationController {
     }
 
     private static void requireFingerprintShape(String fingerprint) {
-        if (fingerprint != null && (fingerprint.length() > MAX_FINGERPRINT_LENGTH
-                || fingerprint.chars().anyMatch(Character::isISOControl))) {
+        if (fingerprint != null
+                && (fingerprint.length() > MAX_FINGERPRINT_LENGTH
+                        || fingerprint.chars().anyMatch(Character::isISOControl))) {
             throw invalid("SSH host key fingerprint is not valid");
         }
     }
@@ -810,8 +894,8 @@ public class ApplicationController {
         for (String msg : smsMessages) {
             if (msg != null && msg.length() > 160) {
                 throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.BAD_REQUEST,
-                    "SMS message templates must be 160 characters or fewer");
+                        org.springframework.http.HttpStatus.BAD_REQUEST,
+                        "SMS message templates must be 160 characters or fewer");
             }
         }
     }
@@ -821,8 +905,16 @@ public class ApplicationController {
     private void auditFailure(String action, Long id, String reason, HttpServletRequest httpRequest) {
         try {
             var actor = currentActor();
-            auditWriter.write(action, actor.get("username"), actor.get("role"),
-                id, null, null, Map.of("reason", reason), "FAILURE", httpRequest);
+            auditWriter.write(
+                    action,
+                    actor.get("username"),
+                    actor.get("role"),
+                    id,
+                    null,
+                    null,
+                    Map.of("reason", reason),
+                    "FAILURE",
+                    httpRequest);
         } catch (Exception auditEx) {
             log.warn("Audit write failed for failed {} (id={})", action, id, auditEx);
         }

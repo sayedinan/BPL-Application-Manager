@@ -15,7 +15,6 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -48,12 +47,12 @@ class SysAdminSeederTest {
         verify(users).save(saved.capture());
         String password = Files.readString(file).strip();
         assertThat(password).hasSizeGreaterThanOrEqualTo(32);
-        assertThat(encoder.matches(password, saved.getValue().getPasswordHash())).isTrue();
+        assertThat(encoder.matches(password, saved.getValue().getPasswordHash()))
+                .isTrue();
         assertThat(saved.getValue().isMustChangePassword()).isTrue();
         assertThat(output.getAll()).doesNotContain(password).contains(file.toString());
         if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
-            assertThat(Files.getPosixFilePermissions(file))
-                .isEqualTo(PosixFilePermissions.fromString("rw-------"));
+            assertThat(Files.getPosixFilePermissions(file)).isEqualTo(PosixFilePermissions.fromString("rw-------"));
         }
     }
 

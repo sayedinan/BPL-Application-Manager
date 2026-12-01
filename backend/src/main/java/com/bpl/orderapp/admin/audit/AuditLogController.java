@@ -1,13 +1,12 @@
 package com.bpl.orderapp.admin.audit;
 
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
+import java.util.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-
-import java.time.Instant;
-import java.time.format.DateTimeParseException;
-import java.util.*;
 
 @RestController
 @RequestMapping("/api/v1/audit-logs")
@@ -70,8 +69,8 @@ public class AuditLogController {
             return t;
         } catch (DateTimeParseException e) {
             throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                paramName + " must be an ISO-8601 instant, e.g. 2026-09-13T00:00:00Z, between years 1970 and 9999");
+                    HttpStatus.BAD_REQUEST,
+                    paramName + " must be an ISO-8601 instant, e.g. 2026-09-13T00:00:00Z, between years 1970 and 9999");
         }
     }
 }

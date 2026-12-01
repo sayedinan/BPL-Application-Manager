@@ -68,8 +68,7 @@ public class SshCredentialCipher {
 
     public SshCredentialCipher(@Value("${ssh.cipher.key}") String masterKey) {
         if (masterKey == null || masterKey.length() < 32) {
-            throw new IllegalStateException(
-                "ssh.cipher.key must be at least 32 characters (SPEC §8.3); "
+            throw new IllegalStateException("ssh.cipher.key must be at least 32 characters (SPEC §8.3); "
                     + "got length=" + (masterKey == null ? "null" : masterKey.length()));
         }
         // Encryptors.delux uses AES-256-GCM with a random IV per

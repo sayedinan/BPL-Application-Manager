@@ -50,14 +50,14 @@ public class DurbarSmsClient {
         form.add("commaSeperatedReceiverNumbers", phoneNumber);
 
         try {
-            SmsSendResult result = restClient.post()
-                .uri("/httpapi/sendsms")
-                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                .body(form)
-                .retrieve()
-                .body(SmsSendResult.class);
-            return result != null ? result
-                : new SmsSendResult(true, null, "Empty response body from Durbar");
+            SmsSendResult result = restClient
+                    .post()
+                    .uri("/httpapi/sendsms")
+                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                    .body(form)
+                    .retrieve()
+                    .body(SmsSendResult.class);
+            return result != null ? result : new SmsSendResult(true, null, "Empty response body from Durbar");
         } catch (Exception e) {
             return new SmsSendResult(true, null, "Request to Durbar failed: " + e.getMessage());
         }

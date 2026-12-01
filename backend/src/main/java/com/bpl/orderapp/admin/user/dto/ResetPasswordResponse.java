@@ -17,7 +17,4 @@ package com.bpl.orderapp.admin.user.dto;
  * added without breaking the SPEC's contract, which only requires
  * {@code temporaryPassword}.
  */
-public record ResetPasswordResponse(
-    String temporaryPassword
-) {
-}
+public record ResetPasswordResponse(String temporaryPassword) {}

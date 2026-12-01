@@ -2,16 +2,14 @@ package com.bpl.orderapp.admin.notification;
 
 import com.bpl.orderapp.admin.application.ApplicationRepository;
 import com.bpl.orderapp.admin.user.UserRepository;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.mail.javamail.JavaMailSender;
-
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.web.client.RestClient;
-
-import java.util.Optional;
 
 /**
  * Wires the notification module's beans — but only when Gmail
@@ -67,10 +65,8 @@ public class NotificationConfig {
         SimpleClientHttpRequestFactory requests = new SimpleClientHttpRequestFactory();
         requests.setConnectTimeout(java.time.Duration.ofSeconds(5));
         requests.setReadTimeout(java.time.Duration.ofSeconds(10));
-        RestClient restClient = RestClient.builder()
-                .baseUrl(baseUrl)
-                .requestFactory(requests)
-                .build();
+        RestClient restClient =
+                RestClient.builder().baseUrl(baseUrl).requestFactory(requests).build();
         return new DurbarSmsClient(restClient, userId, password);
     }
 
@@ -82,6 +78,11 @@ public class NotificationConfig {
             NotificationRecipientResolver recipientResolver,
             Optional<EmailNotificationService> emailNotificationService,
             ApplicationRepository applicationRepository) {
-        return new SmsNotificationService(durbarSmsClient, smsSendLogRepository, recipientResolver, emailNotificationService, applicationRepository);
+        return new SmsNotificationService(
+                durbarSmsClient,
+                smsSendLogRepository,
+                recipientResolver,
+                emailNotificationService,
+                applicationRepository);
     }
 }

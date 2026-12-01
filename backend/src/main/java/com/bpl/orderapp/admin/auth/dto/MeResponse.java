@@ -20,12 +20,10 @@ import java.util.List;
  * current (no stale state from the moment they logged in).
  */
 public record MeResponse(
-    java.util.UUID id,
-    String username,
-    String role,
-    boolean mustChangePassword,
-    List<Long> assignedApplicationIds,
-    String email,
-    String phoneNumber
-) {
-}
+        java.util.UUID id,
+        String username,
+        String role,
+        boolean mustChangePassword,
+        List<Long> assignedApplicationIds,
+        String email,
+        String phoneNumber) {}

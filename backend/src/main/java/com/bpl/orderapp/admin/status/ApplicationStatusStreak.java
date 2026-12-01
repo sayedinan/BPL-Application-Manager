@@ -4,7 +4,6 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-
 import java.time.Instant;
 
 @Entity
@@ -21,8 +20,7 @@ public class ApplicationStatusStreak {
     @Column(name = "streak_started_at", nullable = false)
     private Instant streakStartedAt;
 
-    protected ApplicationStatusStreak() {
-    }
+    protected ApplicationStatusStreak() {}
 
     public ApplicationStatusStreak(Long applicationId, boolean online, Instant streakStartedAt) {
         this.applicationId = applicationId;
@@ -30,11 +28,17 @@ public class ApplicationStatusStreak {
         this.streakStartedAt = streakStartedAt;
     }
 
-    public Long getApplicationId() { return applicationId; }
+    public Long getApplicationId() {
+        return applicationId;
+    }
 
-    public boolean isOnline() { return online; }
+    public boolean isOnline() {
+        return online;
+    }
 
-    public Instant getStreakStartedAt() { return streakStartedAt; }
+    public Instant getStreakStartedAt() {
+        return streakStartedAt;
+    }
 
     public void flipTo(boolean online, Instant at) {
         this.online = online;

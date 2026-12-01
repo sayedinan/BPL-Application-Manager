@@ -36,9 +36,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Short busy_timeout so the hazard tests fail fast. audit_logs is insert-only
  * (trigger), so tests compare row-count deltas.
  */
-@DataJpaTest(properties = "spring.datasource.url="
-        + "jdbc:sqlite:${java.io.tmpdir}/bpl-audit-hazard-${random.uuid}.db"
-        + "?foreign_keys=on&busy_timeout=300&journal_mode=WAL&synchronous=NORMAL&transaction_mode=IMMEDIATE")
+@DataJpaTest(
+        properties = "spring.datasource.url="
+                + "jdbc:sqlite:${java.io.tmpdir}/bpl-audit-hazard-${random.uuid}.db"
+                + "?foreign_keys=on&busy_timeout=300&journal_mode=WAL&synchronous=NORMAL&transaction_mode=IMMEDIATE")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
 @Transactional(propagation = Propagation.NOT_SUPPORTED) // the test itself must not hold a transaction
@@ -49,22 +50,29 @@ class AuditTransactionHazardTest {
     static class Config {
         @Bean
         AuditWriter auditWriter(AuditLogRepository audits, ApplicationRepository apps) {
-            return new AuditWriter(audits, apps,
-                new com.bpl.orderapp.admin.ratelimit.ClientAddress(false));
+            return new AuditWriter(audits, apps, new com.bpl.orderapp.admin.ratelimit.ClientAddress(false));
         }
     }
 
-    @Autowired PlatformTransactionManager txm;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired AuditWriter auditWriter;
+    @Autowired
+    PlatformTransactionManager txm;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    AuditWriter auditWriter;
 
     private int auditRows() {
         return jdbc.queryForObject("select count(*) from audit_logs", Integer.class);
     }
 
     private void writeSomething() {
-        jdbc.update("insert into websocket_connections (session_id, username, connected_at) values (?,?,?)",
-                "s-" + System.nanoTime(), "alice", 1L);
+        jdbc.update(
+                "insert into websocket_connections (session_id, username, connected_at) values (?,?,?)",
+                "s-" + System.nanoTime(),
+                "alice",
+                1L);
     }
 
     private void audit() {
@@ -75,10 +83,12 @@ class AuditTransactionHazardTest {
     void hazard_auditInsideAnOpenWriteTransactionCannotGetTheLock() {
         TransactionTemplate tx = new TransactionTemplate(txm);
         int before = auditRows();
-        assertThrows(Exception.class, () -> tx.executeWithoutResult(s -> {
-            writeSomething();
-            audit();
-        }));
+        assertThrows(
+                Exception.class,
+                () -> tx.executeWithoutResult(s -> {
+                    writeSomething();
+                    audit();
+                }));
         assertEquals(before, auditRows());
     }
 

@@ -27,10 +27,11 @@ class WebSocketSecurityIntegrationTest {
     void boot() throws Exception {
         app = new TestApp(dir);
         bobId = app.createUser("bob", "USER", false);
-        app.ctx.getBean(JdbcTemplate.class).update(
-            "insert into applications (name, server_ip, ssh_username, ssh_password_enc, "
-                + "ssh_host_key_fingerprint, start_script, stop_script, log_script, created_at, updated_at) "
-                + "values ('a1', '192.0.2.1', 'u', 'x', 'f', 's', 's', 'l', 0, 0)");
+        app.ctx
+                .getBean(JdbcTemplate.class)
+                .update("insert into applications (name, server_ip, ssh_username, ssh_password_enc, "
+                        + "ssh_host_key_fingerprint, start_script, stop_script, log_script, created_at, updated_at) "
+                        + "values ('a1', '192.0.2.1', 'u', 'x', 'f', 's', 's', 'l', 0, 0)");
         adminCookie = app.login("admin");
         bobCookie = app.login("bob");
     }
@@ -45,13 +46,19 @@ class WebSocketSecurityIntegrationTest {
     }
 
     private void assignBob() throws Exception {
-        assertThat(app.send("PUT", "/api/v1/users/" + bobId, adminCookie,
-            "{\"assignedApplicationIds\":[" + appId() + "]}").statusCode()).isEqualTo(200);
+        assertThat(app.send(
+                                "PUT",
+                                "/api/v1/users/" + bobId,
+                                adminCookie,
+                                "{\"assignedApplicationIds\":[" + appId() + "]}")
+                        .statusCode())
+                .isEqualTo(200);
     }
 
     private static void assertClosed(TestApp.Stomp socket) {
         assertThatCode(() -> socket.closed.get(5, TimeUnit.SECONDS))
-            .as("socket should be closed by the server").doesNotThrowAnyException();
+                .as("socket should be closed by the server")
+                .doesNotThrowAnyException();
     }
 
     @Test
@@ -70,7 +77,9 @@ class WebSocketSecurityIntegrationTest {
     void deletingAUserClosesTheirOpenSocket() throws Exception {
         TestApp.Stomp bob = app.stomp(bobCookie);
 
-        assertThat(app.send("DELETE", "/api/v1/users/" + bobId, adminCookie, null).statusCode()).isEqualTo(204);
+        assertThat(app.send("DELETE", "/api/v1/users/" + bobId, adminCookie, null)
+                        .statusCode())
+                .isEqualTo(204);
 
         assertClosed(bob);
     }
@@ -80,7 +89,8 @@ class WebSocketSecurityIntegrationTest {
         TestApp.Stomp bob = app.stomp(bobCookie);
 
         assertThat(app.send("POST", "/api/v1/users/" + bobId + "/reset-password", adminCookie, null)
-            .statusCode()).isEqualTo(200);
+                        .statusCode())
+                .isEqualTo(200);
 
         assertClosed(bob);
     }
@@ -91,11 +101,13 @@ class WebSocketSecurityIntegrationTest {
         TestApp.Stomp bob = app.stomp(bobCookie);
         bob.subscribe("/topic/application-status/" + appId());
 
-        assertThat(app.send("PUT", "/api/v1/users/" + bobId, adminCookie,
-            "{\"assignedApplicationIds\":[]}").statusCode()).isEqualTo(200);
+        assertThat(app.send("PUT", "/api/v1/users/" + bobId, adminCookie, "{\"assignedApplicationIds\":[]}")
+                        .statusCode())
+                .isEqualTo(200);
 
         assertClosed(bob);
-        assertThat(app.send("GET", "/api/v1/auth/me", bobCookie, null).statusCode()).isEqualTo(200);
+        assertThat(app.send("GET", "/api/v1/auth/me", bobCookie, null).statusCode())
+                .isEqualTo(200);
     }
 
     @Test
@@ -103,8 +115,13 @@ class WebSocketSecurityIntegrationTest {
         assignBob();
         TestApp.Stomp bob = app.stomp(bobCookie);
 
-        assertThat(app.send("PUT", "/api/v1/users/" + bobId, adminCookie,
-            "{\"fullName\":\"Bob B\",\"assignedApplicationIds\":[" + appId() + "]}").statusCode()).isEqualTo(200);
+        assertThat(app.send(
+                                "PUT",
+                                "/api/v1/users/" + bobId,
+                                adminCookie,
+                                "{\"fullName\":\"Bob B\",\"assignedApplicationIds\":[" + appId() + "]}")
+                        .statusCode())
+                .isEqualTo(200);
         Thread.sleep(1000);
 
         assertThat(bob.closed).isNotDone();

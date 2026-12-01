@@ -3,12 +3,11 @@ package com.bpl.orderapp.admin.user;
 import com.bpl.orderapp.admin.application.ApplicationRepository;
 import com.bpl.orderapp.admin.common.NotFoundException;
 import com.bpl.orderapp.admin.user.dto.UpdateUserRequest;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.Map;
 
 /**
  * The database work of {@code PUT /api/v1/users/{id}}, in its own transaction.
@@ -34,9 +33,10 @@ public class UserUpdateService {
      */
     public record Result(Map<String, Object> auditDetail, String usernameToRevoke, String usernameToDisconnect) {}
 
-    public UserUpdateService(UserRepository userRepository,
-                             ApplicationRepository applicationRepository,
-                             UserApplicationAssignmentRepository assignmentRepository) {
+    public UserUpdateService(
+            UserRepository userRepository,
+            ApplicationRepository applicationRepository,
+            UserApplicationAssignmentRepository assignmentRepository) {
         this.userRepository = userRepository;
         this.applicationRepository = applicationRepository;
         this.assignmentRepository = assignmentRepository;
@@ -59,8 +59,8 @@ public class UserUpdateService {
     static void requireValidNewUsername(String username) {
         if (!username.matches("[A-Za-z0-9._@-]+")) {
             throw new org.springframework.web.server.ResponseStatusException(
-                org.springframework.http.HttpStatus.BAD_REQUEST,
-                "Username may contain only letters, numbers and . _ - @ (no spaces)");
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Username may contain only letters, numbers and . _ - @ (no spaces)");
         }
     }
 
@@ -73,7 +73,7 @@ public class UserUpdateService {
 
     private static org.springframework.web.server.ResponseStatusException badRequest(String message) {
         return new org.springframework.web.server.ResponseStatusException(
-            org.springframework.http.HttpStatus.BAD_REQUEST, message);
+                org.springframework.http.HttpStatus.BAD_REQUEST, message);
     }
 
     /** A missing or unknown application ID is a bad request, not a data conflict. */
@@ -145,7 +145,7 @@ public class UserUpdateService {
         if (req.username() != null) {
             if (req.username().isBlank()) {
                 throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.BAD_REQUEST, "username cannot be blank");
+                        org.springframework.http.HttpStatus.BAD_REQUEST, "username cannot be blank");
             }
             if (!req.username().equals(oldUsername)) {
                 requireValidNewUsername(req.username());
@@ -163,21 +163,24 @@ public class UserUpdateService {
         // itself forbid an empty string, so that check lives here.
         if (req.email() != null && req.email().isBlank()) {
             throw new org.springframework.web.server.ResponseStatusException(
-                org.springframework.http.HttpStatus.BAD_REQUEST, "email cannot be blank");
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "email cannot be blank");
         }
 
         if (req.fullName() != null && req.fullName().isBlank()) {
             throw new org.springframework.web.server.ResponseStatusException(
-                org.springframework.http.HttpStatus.BAD_REQUEST, "fullName cannot be blank");
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "fullName cannot be blank");
         }
         // phoneNumber, unlike email, genuinely supports being cleared:
         // an empty string means "remove the phone number" (sets NULL
         // below), null means "leave it alone" (per hasChange()'s
         // semantics), and any other value has already passed the
         // 8801+9-digits @Pattern check on the DTO.
-        if (req.phoneNumber() != null && !req.phoneNumber().isBlank() && !req.phoneNumber().matches("^8801[0-9]{9}$")) {
+        if (req.phoneNumber() != null
+                && !req.phoneNumber().isBlank()
+                && !req.phoneNumber().matches("^8801[0-9]{9}$")) {
             throw new org.springframework.web.server.ResponseStatusException(
-                org.springframework.http.HttpStatus.BAD_REQUEST, "phoneNumber must be 8801 followed by 9 digits, or empty to clear it");
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "phoneNumber must be 8801 followed by 9 digits, or empty to clear it");
         }
 
         if (req.role() != null) {
@@ -186,7 +189,7 @@ public class UserUpdateService {
             if (java.util.Arrays.stream(com.bpl.orderapp.admin.common.Role.values())
                     .noneMatch(r -> r.name().equals(req.role()))) {
                 throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.BAD_REQUEST, "role must be USER, ADMIN or SYS_ADMIN");
+                        org.springframework.http.HttpStatus.BAD_REQUEST, "role must be USER, ADMIN or SYS_ADMIN");
             }
             if (!"USER".equals(req.role()) && !callerIsSysAdmin) {
                 throw new com.bpl.orderapp.admin.common.AdminCeilingException();
@@ -238,7 +241,7 @@ public class UserUpdateService {
         String usernameToRevoke = roleChanged || usernameChanged ? oldUsername : null;
 
         boolean assignmentsChanged = !new java.util.HashSet<>(oldAssignedIds)
-            .equals(new java.util.HashSet<>(assignmentRepository.findApplicationIdsByUserId(id)));
+                .equals(new java.util.HashSet<>(assignmentRepository.findApplicationIdsByUserId(id)));
         String usernameToDisconnect = assignmentsChanged ? oldUsername : null;
 
         try {

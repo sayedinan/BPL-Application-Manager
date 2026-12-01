@@ -43,9 +43,10 @@ public class SqliteBackupService {
     private final Path dir;
     private final int retentionDays;
 
-    public SqliteBackupService(DataSource dataSource,
-                               @Value("${app.backup.dir:./backups}") String dir,
-                               @Value("${app.backup.retention-days:14}") int retentionDays) {
+    public SqliteBackupService(
+            DataSource dataSource,
+            @Value("${app.backup.dir:./backups}") String dir,
+            @Value("${app.backup.retention-days:14}") int retentionDays) {
         this.dataSource = dataSource;
         this.dir = Path.of(dir).toAbsolutePath();
         this.retentionDays = retentionDays;
@@ -100,7 +101,8 @@ public class SqliteBackupService {
             for (Path p : (Iterable<Path>) files::iterator) {
                 String name = p.getFileName().toString();
                 boolean ours = name.startsWith(PREFIX) || name.startsWith(PREDEPLOY_PREFIX);
-                if (ours && name.endsWith(SUFFIX)
+                if (ours
+                        && name.endsWith(SUFFIX)
                         && Files.getLastModifiedTime(p).toInstant().isBefore(cutoff)) {
                     Files.delete(p);
                     log.info("Deleted old SQLite backup {}", name);

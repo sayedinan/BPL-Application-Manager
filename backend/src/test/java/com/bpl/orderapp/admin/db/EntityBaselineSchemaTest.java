@@ -29,8 +29,11 @@ import org.springframework.test.context.ActiveProfiles;
 @ActiveProfiles("test")
 class EntityBaselineSchemaTest {
 
-    @Autowired EntityManagerFactory emf;
-    @Autowired JdbcTemplate jdbc;
+    @Autowired
+    EntityManagerFactory emf;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     @Test
     void entitiesMatchBaselineSchema() {

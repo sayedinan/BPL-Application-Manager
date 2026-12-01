@@ -52,11 +52,22 @@ class ApplicationConflictAndWarningTest {
         Application saved = mock(Application.class);
         when(saved.getId()).thenReturn(1L);
         when(applications.save(any())).thenReturn(saved);
-        controller = new ApplicationController(mock(SshCredentialCipher.class), mock(IdempotencyService.class),
-            ssh, mock(AuditWriter.class), mock(LogPollingOrchestrator.class), mock(StatusPollingOrchestrator.class),
-            List.of(), guard, mock(UserRepository.class), applications,
-            mock(ApplicationStatusStreakRepository.class), mock(ApplicationStatusTransitionRepository.class),
-            health, mock(ApplicationLogLineRepository.class), mock(AuditLogReader.class));
+        controller = new ApplicationController(
+                mock(SshCredentialCipher.class),
+                mock(IdempotencyService.class),
+                ssh,
+                mock(AuditWriter.class),
+                mock(LogPollingOrchestrator.class),
+                mock(StatusPollingOrchestrator.class),
+                List.of(),
+                guard,
+                mock(UserRepository.class),
+                applications,
+                mock(ApplicationStatusStreakRepository.class),
+                mock(ApplicationStatusTransitionRepository.class),
+                health,
+                mock(ApplicationLogLineRepository.class),
+                mock(AuditLogReader.class));
     }
 
     @Test
@@ -68,18 +79,18 @@ class ApplicationConflictAndWarningTest {
             release.await(10, TimeUnit.SECONDS);
             throw new IllegalStateException("unreachable");
         });
-        CompletableFuture<?> first = CompletableFuture.supplyAsync(
-            () -> controller.startApplication(1L, null, request));
+        CompletableFuture<?> first =
+                CompletableFuture.supplyAsync(() -> controller.startApplication(1L, null, request));
         assertThat(running.await(5, TimeUnit.SECONDS)).isTrue();
         try {
             assertThatThrownBy(() -> controller.stopApplication(1L, null, request))
-                .isInstanceOf(ApplicationBusyException.class);
+                    .isInstanceOf(ApplicationBusyException.class);
             assertThatThrownBy(() -> controller.startApplication(1L, null, request))
-                .isInstanceOf(ApplicationBusyException.class);
+                    .isInstanceOf(ApplicationBusyException.class);
             assertThatThrownBy(() -> controller.updateApplication(1L, Map.of(), request))
-                .isInstanceOf(ApplicationBusyException.class);
+                    .isInstanceOf(ApplicationBusyException.class);
             assertThatThrownBy(() -> controller.deleteApplication(1L, request))
-                .isInstanceOf(ApplicationBusyException.class);
+                    .isInstanceOf(ApplicationBusyException.class);
         } finally {
             release.countDown();
         }
@@ -90,17 +101,32 @@ class ApplicationConflictAndWarningTest {
     }
 
     private Object create() {
-        return controller.createApplication(new java.util.HashMap<>(Map.of(
-            "name", "a1", "serverIp", "192.0.2.1", "sshUsername", "u", "sshPassword", "p",
-            "sshHostKeyFingerprint", "SHA256:x", "startScript", "true", "stopScript", "true",
-            "logScript", "true")), request);
+        return controller.createApplication(
+                new java.util.HashMap<>(Map.of(
+                        "name",
+                        "a1",
+                        "serverIp",
+                        "192.0.2.1",
+                        "sshUsername",
+                        "u",
+                        "sshPassword",
+                        "p",
+                        "sshHostKeyFingerprint",
+                        "SHA256:x",
+                        "startScript",
+                        "true",
+                        "stopScript",
+                        "true",
+                        "logScript",
+                        "true")),
+                request);
     }
 
     private void shellCheck(boolean available) throws Exception {
         ShellCheckValidator validator = mock(ShellCheckValidator.class);
         if (!available) {
-            when(validator.validate(any())).thenThrow(
-                new ShellCheckValidator.ShellCheckUnavailableException("missing", null));
+            when(validator.validate(any()))
+                    .thenThrow(new ShellCheckValidator.ShellCheckUnavailableException("missing", null));
         }
         ReflectionTestUtils.setField(controller, "shellCheck", validator);
     }

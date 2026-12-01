@@ -28,10 +28,13 @@ class WebSocketAccessInterceptorCommandTest {
     private final WebSocketConnectionRepository connections = mock(WebSocketConnectionRepository.class);
 
     private final WebSocketAccessInterceptor interceptor = new WebSocketAccessInterceptor(
-        mock(FindByIndexNameSessionRepository.class), mock(AuditWriter.class),
-        mock(ApplicationEventPublisher.class), mock(UserRepository.class),
-        mock(UserApplicationAssignmentRepository.class), connections,
-        mock(WebSocketSubscriptionRepository.class));
+            mock(FindByIndexNameSessionRepository.class),
+            mock(AuditWriter.class),
+            mock(ApplicationEventPublisher.class),
+            mock(UserRepository.class),
+            mock(UserApplicationAssignmentRepository.class),
+            connections,
+            mock(WebSocketSubscriptionRepository.class));
 
     private static Message<byte[]> frame(StompCommand command, String destination) {
         StompHeaderAccessor accessor = StompHeaderAccessor.create(command);
@@ -43,19 +46,20 @@ class WebSocketAccessInterceptorCommandTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = StompCommand.class,
-        names = {"MESSAGE", "BEGIN", "COMMIT", "ABORT", "CONNECTED", "RECEIPT", "ERROR"})
+    @EnumSource(
+            value = StompCommand.class,
+            names = {"MESSAGE", "BEGIN", "COMMIT", "ABORT", "CONNECTED", "RECEIPT", "ERROR"})
     void otherCommandsAreRefused(StompCommand command) {
         assertThatThrownBy(() -> interceptor.preSend(frame(command, "/topic/audit-log"), null))
-            .isInstanceOf(MessageDeliveryException.class);
+                .isInstanceOf(MessageDeliveryException.class);
     }
 
     @Test
     void sendIsOnlyAllowedToTheApplicationPrefix() {
         assertThatThrownBy(() -> interceptor.preSend(frame(StompCommand.SEND, "/topic/audit-log"), null))
-            .isInstanceOf(MessageDeliveryException.class);
+                .isInstanceOf(MessageDeliveryException.class);
         assertThatThrownBy(() -> interceptor.preSend(frame(StompCommand.SEND, "/apptopic"), null))
-            .isInstanceOf(MessageDeliveryException.class);
+                .isInstanceOf(MessageDeliveryException.class);
     }
 
     @Test

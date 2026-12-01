@@ -27,8 +27,14 @@ public record HealthSnapshot(
         List<Check> checks,
         Traffic traffic) {
 
-    public record App(String name, String description, String environment, String version,
-                      String owner, String contact, Links links) {}
+    public record App(
+            String name,
+            String description,
+            String environment,
+            String version,
+            String owner,
+            String contact,
+            Links links) {}
 
     public record Links(String app, String docs, String runbook) {}
 
@@ -41,13 +47,10 @@ public record HealthSnapshot(
     public record Memory(Double usedMb, Double limitMb, Double usedPercent) {}
 
     /** One subsystem or dependency (database, cache, queue, external API...). */
-    public record Check(String name, String type, HealthStatus status,
-                        Double latencyMs, String message) {}
+    public record Check(String name, String type, HealthStatus status, Double latencyMs, String message) {}
 
     public record Disk(String path, Double totalGb, Double freeGb, Double usedPercent, Double minFreeGb) {}
 
     /** Request statistics over a recent window. */
-    public record Traffic(Double windowMinutes, Long requestCount, Long errorCount,
-                          Double avgLatencyMs) {}
-
+    public record Traffic(Double windowMinutes, Long requestCount, Long errorCount, Double avgLatencyMs) {}
 }

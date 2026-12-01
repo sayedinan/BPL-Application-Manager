@@ -31,7 +31,8 @@ class GlobalExceptionHandlerLockTimeoutTest {
 
     @Test
     void busySqlExceptionInsideJpaSystemExceptionIs503() {
-        assertBusy(handler.handleDataAccess(new JpaSystemException(new jakarta.persistence.PersistenceException(busy()))));
+        assertBusy(
+                handler.handleDataAccess(new JpaSystemException(new jakarta.persistence.PersistenceException(busy()))));
     }
 
     @Test
@@ -46,8 +47,8 @@ class GlobalExceptionHandlerLockTimeoutTest {
 
     @Test
     void otherDataAccessErrorsStayInternalError() {
-        ResponseEntity<ProblemDetail> r = handler.handleDataAccess(
-                new JpaSystemException(new jakarta.persistence.PersistenceException(new SQLException("disk I/O error", "x", 10))));
+        ResponseEntity<ProblemDetail> r = handler.handleDataAccess(new JpaSystemException(
+                new jakarta.persistence.PersistenceException(new SQLException("disk I/O error", "x", 10))));
         assertThat(r.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
         assertThat(r.getBody().getProperties()).containsEntry("code", "INTERNAL_ERROR");
     }

@@ -3,14 +3,12 @@ package com.bpl.orderapp.admin.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.bpl.orderapp.admin.common.Role;
 import java.util.List;
 import java.util.Set;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-
-import com.bpl.orderapp.admin.common.Role;
 
 /**
  * Unit tests for {@link Rbac} — the role-vs-action and
@@ -35,8 +33,8 @@ class RbacTest {
         // action must return true.
         for (Action action : Action.values()) {
             assertThat(Rbac.canAccess(Role.SYS_ADMIN, action))
-                .as("SYS_ADMIN must be able to %s", action)
-                .isTrue();
+                    .as("SYS_ADMIN must be able to %s", action)
+                    .isTrue();
         }
     }
 
@@ -138,15 +136,15 @@ class RbacTest {
     @Test
     void canAccess_nullRole_throws() {
         assertThatThrownBy(() -> Rbac.canAccess(null, Action.LIST_APPLICATIONS))
-            .isInstanceOf(IllegalArgumentException.class)
-            .hasMessageContaining("role");
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("role");
     }
 
     @Test
     void canAccess_nullAction_throws() {
         assertThatThrownBy(() -> Rbac.canAccess(Role.USER, null))
-            .isInstanceOf(IllegalArgumentException.class)
-            .hasMessageContaining("action");
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("action");
     }
 
     // -----------------------------------------------------------------
@@ -159,7 +157,8 @@ class RbacTest {
         // SYS_ADMIN — per the SPEC §1 row "All applications".
         assertThat(Rbac.canAccessApplication(Role.SYS_ADMIN, List.of(), 1L)).isTrue();
         assertThat(Rbac.canAccessApplication(Role.SYS_ADMIN, List.of(99L), 1L)).isTrue();
-        assertThat(Rbac.canAccessApplication(Role.SYS_ADMIN, List.of(1L, 2L, 3L), 999L)).isTrue();
+        assertThat(Rbac.canAccessApplication(Role.SYS_ADMIN, List.of(1L, 2L, 3L), 999L))
+                .isTrue();
     }
 
     @Test
@@ -192,8 +191,8 @@ class RbacTest {
     @Test
     void canAccessApplication_nullRole_throws() {
         assertThatThrownBy(() -> Rbac.canAccessApplication(null, List.of(), 1L))
-            .isInstanceOf(IllegalArgumentException.class)
-            .hasMessageContaining("role");
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("role");
     }
 
     @Test
@@ -202,15 +201,15 @@ class RbacTest {
         // for SYS_ADMIN/ADMIN (who ignore it). This catches
         // call-site bugs that pass an undefined value.
         assertThatThrownBy(() -> Rbac.canAccessApplication(Role.SYS_ADMIN, null, 1L))
-            .isInstanceOf(IllegalArgumentException.class)
-            .hasMessageContaining("assignedApplicationIds");
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("assignedApplicationIds");
     }
 
     @Test
     void canAccessApplication_nullApplicationId_throws() {
         assertThatThrownBy(() -> Rbac.canAccessApplication(Role.USER, List.of(), null))
-            .isInstanceOf(IllegalArgumentException.class)
-            .hasMessageContaining("applicationId");
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("applicationId");
     }
 
     // -----------------------------------------------------------------
@@ -237,8 +236,8 @@ class RbacTest {
             // assert). If Rbac had a missing arm, this line
             // would throw before reaching the assertion.
             assertThat(result == true || result == false)
-                .as("Rbac.canAccess(%s, %s) must return a boolean", role, action)
-                .isTrue();
+                    .as("Rbac.canAccess(%s, %s) must return a boolean", role, action)
+                    .isTrue();
         }
     }
 
@@ -251,12 +250,20 @@ class RbacTest {
         // current set is the locked one — if anyone changes it,
         // they have to update this assertion deliberately.
         Set<String> expected = Set.of(
-            "CREATE_APPLICATION", "UPDATE_APPLICATION", "DELETE_APPLICATION",
-            "LIST_APPLICATIONS", "ACCESS_APPLICATION", "CONTROL_APPLICATION",
-            "CREATE_USER", "UPDATE_USER", "DELETE_USER", "ASSIGN_APPLICATION",
-            "CREATE_ADMIN", "VIEW_AUDIT_LOG",
-            "RESET_PASSWORD", "CHANGE_OWN_PASSWORD"
-        );
+                "CREATE_APPLICATION",
+                "UPDATE_APPLICATION",
+                "DELETE_APPLICATION",
+                "LIST_APPLICATIONS",
+                "ACCESS_APPLICATION",
+                "CONTROL_APPLICATION",
+                "CREATE_USER",
+                "UPDATE_USER",
+                "DELETE_USER",
+                "ASSIGN_APPLICATION",
+                "CREATE_ADMIN",
+                "VIEW_AUDIT_LOG",
+                "RESET_PASSWORD",
+                "CHANGE_OWN_PASSWORD");
         Set<String> actual = new java.util.HashSet<>();
         for (Action a : Action.values()) {
             actual.add(a.name());

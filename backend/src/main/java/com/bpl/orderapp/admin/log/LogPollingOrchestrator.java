@@ -4,21 +4,19 @@ import com.bpl.orderapp.admin.application.Application;
 import com.bpl.orderapp.admin.application.ApplicationRepository;
 import com.bpl.orderapp.admin.common.SshCredentialCipher;
 import com.bpl.orderapp.admin.ssh.SshConnection;
-import com.bpl.orderapp.admin.websocket.WebSocketSubscriptionRepository;
 import com.bpl.orderapp.admin.status.ApplicationStatusStreakRepository;
+import com.bpl.orderapp.admin.websocket.WebSocketSubscriptionRepository;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ScheduledFuture;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.stereotype.Component;
-
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ScheduledFuture;
 
 /**
  * Runs log_script on an interval, only while the application is
@@ -53,6 +51,7 @@ public class LogPollingOrchestrator {
     public void shutdownScheduler() {
         scheduler.shutdown();
     }
+
     private final ApplicationRepository applicationRepository;
     private final ApplicationStatusStreakRepository streakRepository;
     private final ApplicationLogLineRepository logLineRepository;
@@ -60,8 +59,11 @@ public class LogPollingOrchestrator {
 
     private final ConcurrentHashMap<Long, ScheduledFuture<?>> activePollers = new ConcurrentHashMap<>();
 
-    public LogPollingOrchestrator(SshCredentialCipher cipher,
-            SshConnection sshConnection, WebSocketBroadcast broadcast, ApplicationRepository applicationRepository,
+    public LogPollingOrchestrator(
+            SshCredentialCipher cipher,
+            SshConnection sshConnection,
+            WebSocketBroadcast broadcast,
+            ApplicationRepository applicationRepository,
             ApplicationStatusStreakRepository streakRepository,
             ApplicationLogLineRepository logLineRepository,
             WebSocketSubscriptionRepository subscriptionRepository) {
@@ -87,9 +89,7 @@ public class LogPollingOrchestrator {
         }
 
         ScheduledFuture<?> future = scheduler.scheduleAtFixedRate(
-            () -> pollOnce(applicationId),
-            Instant.now(),
-            Duration.ofSeconds(LOG_POLL_INTERVAL_SECONDS));
+                () -> pollOnce(applicationId), Instant.now(), Duration.ofSeconds(LOG_POLL_INTERVAL_SECONDS));
         activePollers.put(applicationId, future);
         log.info("Started log poller for application id={} (interval={}s)", applicationId, LOG_POLL_INTERVAL_SECONDS);
     }
@@ -146,7 +146,8 @@ public class LogPollingOrchestrator {
         SshConnection.SshResult result;
         try {
             String plainPass = cipher.decrypt(encPass);
-            com.jcraft.jsch.Session session = sshConnection.connect(host, user, plainPass, fingerprint, SshConnection.LOG_PURPOSE);
+            com.jcraft.jsch.Session session =
+                    sshConnection.connect(host, user, plainPass, fingerprint, SshConnection.LOG_PURPOSE);
             result = sshConnection.runScriptWithTimeout(session, logScript, LOG_SCRIPT_TIMEOUT_MS);
         } catch (Exception e) {
             log.warn("Log poll failed for application id={}: {}", applicationId, e.getMessage());
@@ -168,9 +169,11 @@ public class LogPollingOrchestrator {
         if (result.exitCode == 0 || (timedOut && !output.isBlank())) {
             lastFailure.remove(applicationId);
         } else {
-            recordFailure(applicationId, timedOut
-                ? "the log script did not finish in time"
-                : "the log script exited with code " + result.exitCode);
+            recordFailure(
+                    applicationId,
+                    timedOut
+                            ? "the log script did not finish in time"
+                            : "the log script exited with code " + result.exitCode);
         }
     }
 
@@ -190,16 +193,17 @@ public class LogPollingOrchestrator {
 
         // The poller's own error lines are not part of the remote log.
         List<String> stored = logLineRepository.findByApplicationIdOrderByLineNumberAsc(applicationId).stream()
-            .map(ApplicationLogLine::getContent)
-            .filter(content -> !content.startsWith(FAILURE_PREFIX))
-            .toList();
+                .map(ApplicationLogLine::getContent)
+                .filter(content -> !content.startsWith(FAILURE_PREFIX))
+                .toList();
         return LogDedup.newLines(Arrays.asList(Arrays.copyOf(batch, end)), stored);
     }
 
     private void appendAndBroadcast(Long applicationId, String content) {
-        long nextLineNumber = logLineRepository.findFirstByApplicationIdOrderByLineNumberDesc(applicationId)
-            .map(last -> last.getLineNumber() + 1)
-            .orElse(1L);
+        long nextLineNumber = logLineRepository
+                .findFirstByApplicationIdOrderByLineNumberDesc(applicationId)
+                .map(last -> last.getLineNumber() + 1)
+                .orElse(1L);
         Instant now = Instant.now();
         logLineRepository.save(new ApplicationLogLine(applicationId, nextLineNumber, content, now));
         logLineRepository.deleteUpToLine(applicationId, nextLineNumber - MAX_RETAINED_LINES);

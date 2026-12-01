@@ -1,9 +1,8 @@
 package com.bpl.orderapp.admin.security;
 
-import com.bpl.orderapp.admin.user.UserRepository;
-import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import com.bpl.orderapp.admin.ratelimit.ClientAddress;
 import com.bpl.orderapp.admin.ratelimit.RateLimitFilter;
+import com.bpl.orderapp.admin.user.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -11,6 +10,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
@@ -63,9 +63,9 @@ public class SecurityConfig {
      * WebSocket.
      */
     static final String CONTENT_SECURITY_POLICY =
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-        + "font-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; "
-        + "base-uri 'self'; form-action 'self'";
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+                    + "font-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; "
+                    + "base-uri 'self'; form-action 'self'";
 
     static final String PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
 
@@ -76,67 +76,62 @@ public class SecurityConfig {
             UserRepository userRepository,
             @Value("${rate-limit.login-per-second:10}") int loginPerSecond,
             @Value("${rate-limit.api-per-ip-per-minute:6000}") int apiPerAddressPerMinute,
-            @Value("${rate-limit.api-per-user-per-minute:1200}") int apiPerUserPerMinute) throws Exception {
+            @Value("${rate-limit.api-per-user-per-minute:1200}") int apiPerUserPerMinute)
+            throws Exception {
         http
-            // Spring's token-based CSRF is off; CsrfHeaderFilter below requires a
-            // custom header on every state-changing request instead.
-            .csrf(csrf -> csrf.disable())
+                // Spring's token-based CSRF is off; CsrfHeaderFilter below requires a
+                // custom header on every state-changing request instead.
+                .csrf(csrf -> csrf.disable())
 
-            // Permitted paths. Login is the entry point; /auth/me
-            // and /auth/logout are also permitted at the filter-
-            // chain level so that an unauthenticated request
-            // reaches the controller, which then returns the
-            // right response (401 for /me, idempotent 204 for
-            // /logout). If we let Spring Security's default 403
-            // path handle the unauthenticated case, the SPA would
-            // see a different error shape than the rest of the
-            // auth flow. Health is the load-balancer probe.
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers(
-                    "/api/v1/auth/login",
-                    "/api/v1/auth/me",
-                    "/api/v1/auth/logout",
-                    "/actuator/health"
-                ).permitAll()
-                // Checked here so a non-Sys.Admin is refused before the request body is validated.
-                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/users/create-admin")
-                    .hasRole("SYS_ADMIN")
-                .anyRequest().authenticated()
-            )
+                // Permitted paths. Login is the entry point; /auth/me
+                // and /auth/logout are also permitted at the filter-
+                // chain level so that an unauthenticated request
+                // reaches the controller, which then returns the
+                // right response (401 for /me, idempotent 204 for
+                // /logout). If we let Spring Security's default 403
+                // path handle the unauthenticated case, the SPA would
+                // see a different error shape than the rest of the
+                // auth flow. Health is the load-balancer probe.
+                .authorizeHttpRequests(auth -> auth.requestMatchers(
+                                "/api/v1/auth/login", "/api/v1/auth/me", "/api/v1/auth/logout", "/actuator/health")
+                        .permitAll()
+                        // Checked here so a non-Sys.Admin is refused before the request body is validated.
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/users/create-admin")
+                        .hasRole("SYS_ADMIN")
+                        .anyRequest()
+                        .authenticated())
 
-            // Unauthenticated access to protected paths must be 401 (not
-            // Spring's default 403) so the SPA's expired-session redirect fires.
-            .exceptionHandling(e -> e.authenticationEntryPoint(
-                new org.springframework.security.web.authentication.HttpStatusEntryPoint(
-                    org.springframework.http.HttpStatus.UNAUTHORIZED)))
+                // Unauthenticated access to protected paths must be 401 (not
+                // Spring's default 403) so the SPA's expired-session redirect fires.
+                .exceptionHandling(e -> e.authenticationEntryPoint(
+                        new org.springframework.security.web.authentication.HttpStatusEntryPoint(
+                                org.springframework.http.HttpStatus.UNAUTHORIZED)))
 
-            // Session policy: only create a session when
-            // something is actually put in the SecurityContext
-            // (i.e. after a successful login). Unauthenticated
-            // requests don't get a session row.
-            .sessionManagement(session -> session
-                .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
-            )
+                // Session policy: only create a session when
+                // something is actually put in the SecurityContext
+                // (i.e. after a successful login). Unauthenticated
+                // requests don't get a session row.
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
 
-            // Browser security headers. Spring already adds nosniff,
-            // X-Frame-Options: DENY and, over HTTPS, HSTS.
-            .headers(headers -> headers
-                .contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY))
-                .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
-                .addHeaderWriter(new StaticHeadersWriter("Permissions-Policy", PERMISSIONS_POLICY)))
+                // Browser security headers. Spring already adds nosniff,
+                // X-Frame-Options: DENY and, over HTTPS, HSTS.
+                .headers(headers -> headers.contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY))
+                        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
+                        .addHeaderWriter(new StaticHeadersWriter("Permissions-Policy", PERMISSIONS_POLICY)))
 
-            // After the session's user is loaded, so limits can be per user.
-            .addFilterAfter(new RateLimitFilter(clientAddress, loginPerSecond,
-                apiPerAddressPerMinute, apiPerUserPerMinute), SecurityContextHolderFilter.class)
+                // After the session's user is loaded, so limits can be per user.
+                .addFilterAfter(
+                        new RateLimitFilter(clientAddress, loginPerSecond, apiPerAddressPerMinute, apiPerUserPerMinute),
+                        SecurityContextHolderFilter.class)
 
-            // CSRF defence (see CsrfHeaderFilter). Both run in the order added here.
-            .addFilterBefore(new CsrfHeaderFilter(), AuthorizationFilter.class)
-            .addFilterBefore(new PasswordChangeRequiredFilter(userRepository), AuthorizationFilter.class)
+                // CSRF defence (see CsrfHeaderFilter). Both run in the order added here.
+                .addFilterBefore(new CsrfHeaderFilter(), AuthorizationFilter.class)
+                .addFilterBefore(new PasswordChangeRequiredFilter(userRepository), AuthorizationFilter.class)
 
-            // Absolute 90-day cap on any login, including sliding
-            // "remember me" sessions. Runs before the context is loaded,
-            // so an over-age session is treated as unauthenticated.
-            .addFilterBefore(new AbsoluteSessionLifetimeFilter(), SecurityContextHolderFilter.class);
+                // Absolute 90-day cap on any login, including sliding
+                // "remember me" sessions. Runs before the context is loaded,
+                // so an over-age session is treated as unauthenticated.
+                .addFilterBefore(new AbsoluteSessionLifetimeFilter(), SecurityContextHolderFilter.class);
 
         return http.build();
     }

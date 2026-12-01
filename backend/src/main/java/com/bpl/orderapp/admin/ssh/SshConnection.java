@@ -1,8 +1,9 @@
 package com.bpl.orderapp.admin.ssh;
+
 import com.jcraft.jsch.*;
-import org.springframework.stereotype.Component;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.stereotype.Component;
 
 @Component
 public class SshConnection {
@@ -38,7 +39,7 @@ public class SshConnection {
         // Without a pinned host key, whoever answers on this address would get the saved password.
         if (fingerprint == null || fingerprint.isBlank()) {
             throw new SecurityException("SSH_AUTH_FAILED: no host key fingerprint saved for this server; "
-                + "run Test Connection on the application and save it");
+                    + "run Test Connection on the application and save it");
         }
         String key = cacheKey(host, user, fingerprint, purpose);
         Session session = sessionCache.get(key);
@@ -116,8 +117,14 @@ public class SshConnection {
         private final JSch jsch;
         private final String expected; // null: accept nothing, only record
         private volatile String presented;
-        FingerprintRepository(JSch jsch, String expected) { this.jsch = jsch; this.expected = expected; }
-        @Override public int check(String host, byte[] key) {
+
+        FingerprintRepository(JSch jsch, String expected) {
+            this.jsch = jsch;
+            this.expected = expected;
+        }
+
+        @Override
+        public int check(String host, byte[] key) {
             try {
                 HostKey hk = new HostKey(host, key);
                 presented = hk.getFingerPrint(jsch);
@@ -126,12 +133,30 @@ public class SshConnection {
                 return NOT_INCLUDED;
             }
         }
-        @Override public void add(HostKey hostkey, UserInfo ui) { }
-        @Override public void remove(String host, String type) { }
-        @Override public void remove(String host, String type, byte[] key) { }
-        @Override public String getKnownHostsRepositoryID() { return "fingerprint-pin"; }
-        @Override public HostKey[] getHostKey() { return new HostKey[0]; }
-        @Override public HostKey[] getHostKey(String host, String type) { return new HostKey[0]; }
+
+        @Override
+        public void add(HostKey hostkey, UserInfo ui) {}
+
+        @Override
+        public void remove(String host, String type) {}
+
+        @Override
+        public void remove(String host, String type, byte[] key) {}
+
+        @Override
+        public String getKnownHostsRepositoryID() {
+            return "fingerprint-pin";
+        }
+
+        @Override
+        public HostKey[] getHostKey() {
+            return new HostKey[0];
+        }
+
+        @Override
+        public HostKey[] getHostKey(String host, String type) {
+            return new HostKey[0];
+        }
     }
 
     // Only disconnect/remove from cache on genuine connection-level failure
@@ -218,6 +243,7 @@ public class SshConnection {
     public static class SshResult {
         public final String stdout;
         public final int exitCode;
+
         public SshResult(String stdout, int exitCode) {
             this.stdout = stdout;
             this.exitCode = exitCode;

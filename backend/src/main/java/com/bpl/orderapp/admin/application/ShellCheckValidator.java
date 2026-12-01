@@ -1,9 +1,10 @@
 package com.bpl.orderapp.admin.application;
-import org.springframework.stereotype.Component;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import org.springframework.stereotype.Component;
 
 @Component
 public class ShellCheckValidator {
@@ -11,21 +12,27 @@ public class ShellCheckValidator {
     /** Thrown when ShellCheck ran and reported error-severity findings. Mapped to 400 SHELLCHECK_FAILED. */
     public static class ShellCheckFailedException extends RuntimeException {
         private final transient List<Map<String, String>> findings;
+
         public ShellCheckFailedException(List<Map<String, String>> findings) {
             super("SHELLCHECK_FAILED: " + findings);
             this.findings = findings;
         }
-        public List<Map<String, String>> getFindings() { return findings; }
+
+        public List<Map<String, String>> getFindings() {
+            return findings;
+        }
     }
 
     /** Thrown only when ShellCheck itself could not run (not installed, timed out). Callers fail open and audit. */
     public static class ShellCheckUnavailableException extends Exception {
-        public ShellCheckUnavailableException(String msg, Throwable cause) { super(msg, cause); }
+        public ShellCheckUnavailableException(String msg, Throwable cause) {
+            super(msg, cause);
+        }
     }
 
-    public List<Map<String,String>> validate(String script) throws ShellCheckUnavailableException {
+    public List<Map<String, String>> validate(String script) throws ShellCheckUnavailableException {
         if (script == null || script.isBlank()) return List.of();
-        List<Map<String,String>> errors = new ArrayList<>();
+        List<Map<String, String>> errors = new ArrayList<>();
         Process p = null;
         java.nio.file.Path input = null;
         java.nio.file.Path output = null;
@@ -36,9 +43,10 @@ public class ShellCheckValidator {
             output = java.nio.file.Files.createTempFile("shellcheck-", ".json");
             java.nio.file.Files.writeString(input, script, StandardCharsets.UTF_8);
             p = new ProcessBuilder("shellcheck", "--shell=bash", "--format=json", "-")
-                .redirectInput(input.toFile())
-                .redirectOutput(output.toFile())
-                .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+                    .redirectInput(input.toFile())
+                    .redirectOutput(output.toFile())
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start();
             if (!p.waitFor(15, TimeUnit.SECONDS)) {
                 p.destroyForcibly();
                 throw new ShellCheckUnavailableException("shellcheck timed out", null);
@@ -47,7 +55,7 @@ public class ShellCheckValidator {
             com.fasterxml.jackson.databind.JsonNode arr = new ObjectMapper().readTree(out);
             for (com.fasterxml.jackson.databind.JsonNode o : arr) {
                 if ("error".equals(o.path("level").asText())) {
-                    Map<String,String> d = new HashMap<>();
+                    Map<String, String> d = new HashMap<>();
                     d.put("line", String.valueOf(o.path("line").asInt(0)));
                     d.put("message", o.path("message").asText(""));
                     errors.add(d);

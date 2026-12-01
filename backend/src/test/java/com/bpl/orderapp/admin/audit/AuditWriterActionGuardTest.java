@@ -19,22 +19,38 @@ import org.junit.jupiter.params.provider.ValueSource;
 class AuditWriterActionGuardTest {
 
     private final AuditLogRepository repo = mock(AuditLogRepository.class);
-    private final AuditWriter writer = new AuditWriter(repo, mock(ApplicationRepository.class),
-        new com.bpl.orderapp.admin.ratelimit.ClientAddress(false));
+    private final AuditWriter writer = new AuditWriter(
+            repo, mock(ApplicationRepository.class), new com.bpl.orderapp.admin.ratelimit.ClientAddress(false));
 
     @Test
     void unknownActionIsRejectedAndNothingIsSaved() {
-        assertThrows(IllegalArgumentException.class, () ->
-                writer.write("NOT_A_REAL_ACTION", "alice", "ADMIN", null, null, null, Map.of(), "SUCCESS"));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> writer.write("NOT_A_REAL_ACTION", "alice", "ADMIN", null, null, null, Map.of(), "SUCCESS"));
         verify(repo, never()).save(any());
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {
-        "START_APPLICATION", "STOP_APPLICATION", "CREATE_APPLICATION", "UPDATE_APPLICATION",
-        "DELETE_APPLICATION", "ASSIGN_APPLICATION", "CREATE_USER", "CREATE_ADMIN", "UPDATE_USER",
-        "DELETE_USER", "RESET_PASSWORD", "CHANGE_PASSWORD", "LOGIN", "LOGOUT",
-        "SHELLCHECK_UNAVAILABLE", "APPLICATION_ONLINE", "APPLICATION_OFFLINE"})
+    @ValueSource(
+            strings = {
+                "START_APPLICATION",
+                "STOP_APPLICATION",
+                "CREATE_APPLICATION",
+                "UPDATE_APPLICATION",
+                "DELETE_APPLICATION",
+                "ASSIGN_APPLICATION",
+                "CREATE_USER",
+                "CREATE_ADMIN",
+                "UPDATE_USER",
+                "DELETE_USER",
+                "RESET_PASSWORD",
+                "CHANGE_PASSWORD",
+                "LOGIN",
+                "LOGOUT",
+                "SHELLCHECK_UNAVAILABLE",
+                "APPLICATION_ONLINE",
+                "APPLICATION_OFFLINE"
+            })
     void everyKnownActionIsSaved(String action) {
         writer.write(action, "alice", "ADMIN", null, null, null, Map.of(), "SUCCESS");
         verify(repo).save(any(AuditLog.class));

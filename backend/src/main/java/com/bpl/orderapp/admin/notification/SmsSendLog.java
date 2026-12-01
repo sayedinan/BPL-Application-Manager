@@ -6,7 +6,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-
 import java.time.Instant;
 
 @Entity
@@ -39,11 +38,15 @@ public class SmsSendLog {
     @Column(name = "sent_at", nullable = false)
     private Instant sentAt;
 
-    protected SmsSendLog() {
-    }
+    protected SmsSendLog() {}
 
-    public SmsSendLog(Long applicationId, String recipientPhoneNumber, String eventType,
-                      boolean error, String insertedSmsId, String responseMessage) {
+    public SmsSendLog(
+            Long applicationId,
+            String recipientPhoneNumber,
+            String eventType,
+            boolean error,
+            String insertedSmsId,
+            String responseMessage) {
         this.applicationId = applicationId;
         this.recipientPhoneNumber = recipientPhoneNumber;
         this.eventType = eventType;
@@ -53,12 +56,35 @@ public class SmsSendLog {
         this.sentAt = Instant.now();
     }
 
-    public Long getId() { return id; }
-    public Long getApplicationId() { return applicationId; }
-    public String getRecipientPhoneNumber() { return recipientPhoneNumber; }
-    public String getEventType() { return eventType; }
-    public boolean isError() { return error; }
-    public String getInsertedSmsId() { return insertedSmsId; }
-    public String getResponseMessage() { return responseMessage; }
-    public Instant getSentAt() { return sentAt; }
+    public Long getId() {
+        return id;
+    }
+
+    public Long getApplicationId() {
+        return applicationId;
+    }
+
+    public String getRecipientPhoneNumber() {
+        return recipientPhoneNumber;
+    }
+
+    public String getEventType() {
+        return eventType;
+    }
+
+    public boolean isError() {
+        return error;
+    }
+
+    public String getInsertedSmsId() {
+        return insertedSmsId;
+    }
+
+    public String getResponseMessage() {
+        return responseMessage;
+    }
+
+    public Instant getSentAt() {
+        return sentAt;
+    }
 }

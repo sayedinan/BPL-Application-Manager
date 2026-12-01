@@ -24,6 +24,11 @@ public interface Notifier {
      * @param flapNote optional extra sentence appended to the body (used when a
      *                 flapping application has just stabilized); null for the normal case
      */
-    void notifyLifecycleEvent(Long applicationId, String appName, LifecycleEventType eventType,
-            String actorUsername, String actorRole, String flapNote);
+    void notifyLifecycleEvent(
+            Long applicationId,
+            String appName,
+            LifecycleEventType eventType,
+            String actorUsername,
+            String actorRole,
+            String flapNote);
 }

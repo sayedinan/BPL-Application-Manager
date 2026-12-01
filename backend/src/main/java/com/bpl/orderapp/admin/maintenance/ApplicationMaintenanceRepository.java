@@ -1,31 +1,28 @@
 package com.bpl.orderapp.admin.maintenance;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-
-public interface ApplicationMaintenanceRepository
-        extends JpaRepository<ApplicationMaintenance, Long> {
+public interface ApplicationMaintenanceRepository extends JpaRepository<ApplicationMaintenance, Long> {
 
     /** The window to show in the UI: open now or scheduled for later (not yet ended). */
     Optional<ApplicationMaintenance> findByApplicationIdAndEndsAtAfter(Long applicationId, Instant now);
 
     /** True while the window is open: started and not yet ended. */
     @Query("select case when count(m) > 0 then true else false end from ApplicationMaintenance m "
-         + "where m.applicationId = :applicationId and m.startsAt <= :now and m.endsAt > :now")
+            + "where m.applicationId = :applicationId and m.startsAt <= :now and m.endsAt > :now")
     boolean isOpen(@Param("applicationId") Long applicationId, @Param("now") Instant now);
 
     @Query("select m.applicationId from ApplicationMaintenance m where m.endsAt <= :now")
     List<Long> findExpiredApplicationIds(@Param("now") Instant now);
 
-    @Query("select m.applicationId from ApplicationMaintenance m "
-         + "where m.startsAt <= :now and m.startsAt > :since")
+    @Query("select m.applicationId from ApplicationMaintenance m " + "where m.startsAt <= :now and m.startsAt > :since")
     List<Long> findApplicationIdsStartedBetween(@Param("since") Instant since, @Param("now") Instant now);
 
     // The two deletes return how many rows they removed. Callers act only on
@@ -38,7 +35,6 @@ public interface ApplicationMaintenanceRepository
 
     @Modifying
     @Transactional
-    @Query("delete from ApplicationMaintenance m "
-         + "where m.applicationId = :applicationId and m.endsAt <= :now")
+    @Query("delete from ApplicationMaintenance m " + "where m.applicationId = :applicationId and m.endsAt <= :now")
     int deleteWindowIfEnded(@Param("applicationId") Long applicationId, @Param("now") Instant now);
 }

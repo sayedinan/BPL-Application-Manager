@@ -19,16 +19,20 @@ import org.springframework.test.context.ActiveProfiles;
 @ActiveProfiles("test")
 class ApplicationNameUniquenessTest {
 
-    @Autowired JdbcTemplate jdbc;
+    @Autowired
+    JdbcTemplate jdbc;
 
     private long insert(String name) {
-        jdbc.update("INSERT INTO applications (name, server_ip, ssh_username, ssh_password_enc, "
-                + "ssh_host_key_fingerprint, start_script, stop_script, log_script, created_at, updated_at) "
-                + "VALUES (?,'10.0.0.1','u','e','f','s','x','l',1,1)", name);
+        jdbc.update(
+                "INSERT INTO applications (name, server_ip, ssh_username, ssh_password_enc, "
+                        + "ssh_host_key_fingerprint, start_script, stop_script, log_script, created_at, updated_at) "
+                        + "VALUES (?,'10.0.0.1','u','e','f','s','x','l',1,1)",
+                name);
         return jdbc.queryForObject("select id from applications where name = ?", Long.class, name);
     }
 
-    @Autowired ApplicationRepository applications;
+    @Autowired
+    ApplicationRepository applications;
 
     private Application newApp(String name) throws Exception {
         Application a = new Application();

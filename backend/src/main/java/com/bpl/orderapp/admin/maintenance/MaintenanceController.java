@@ -1,11 +1,15 @@
 package com.bpl.orderapp.admin.maintenance;
 
-import com.bpl.orderapp.admin.audit.AuditWriter;
 import com.bpl.orderapp.admin.application.ApplicationRepository;
+import com.bpl.orderapp.admin.audit.AuditWriter;
 import com.bpl.orderapp.admin.common.NotFoundException;
 import com.bpl.orderapp.admin.security.AccessGuard;
 import com.bpl.orderapp.admin.security.Action;
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -17,11 +21,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
-
-import java.time.Duration;
-import java.time.Instant;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/applications/{id}/maintenance")
@@ -36,8 +35,11 @@ public class MaintenanceController {
     private final MaintenanceService maintenanceService;
     private final ApplicationRepository applicationRepository;
 
-    public MaintenanceController(AccessGuard accessGuard, AuditWriter auditWriter,
-            MaintenanceService maintenanceService, ApplicationRepository applicationRepository) {
+    public MaintenanceController(
+            AccessGuard accessGuard,
+            AuditWriter auditWriter,
+            MaintenanceService maintenanceService,
+            ApplicationRepository applicationRepository) {
         this.accessGuard = accessGuard;
         this.auditWriter = auditWriter;
         this.maintenanceService = maintenanceService;
@@ -47,8 +49,8 @@ public class MaintenanceController {
     public record StartRequest(Instant startsAt, Instant endsAt, String note) {}
 
     @PutMapping
-    public ResponseEntity<Map<String, Object>> start(@PathVariable Long id, @RequestBody StartRequest req,
-            HttpServletRequest httpRequest) {
+    public ResponseEntity<Map<String, Object>> start(
+            @PathVariable Long id, @RequestBody StartRequest req, HttpServletRequest httpRequest) {
         AccessGuard.Caller caller = accessGuard.requireApplication(Action.CONTROL_APPLICATION, id);
         String appName = applicationName(id);
 
@@ -69,10 +71,11 @@ public class MaintenanceController {
             throw badRequest("startsAt must be within " + MaintenanceService.MAX_DAYS_AHEAD + " days");
         }
         long minutes = Duration.between(startsAt, endsAt).toMinutes();
-        if (!endsAt.isAfter(startsAt) || minutes < MaintenanceService.MIN_MINUTES
+        if (!endsAt.isAfter(startsAt)
+                || minutes < MaintenanceService.MIN_MINUTES
                 || minutes > MaintenanceService.MAX_MINUTES) {
-            throw badRequest("The window must last between " + MaintenanceService.MIN_MINUTES
-                + " minutes and " + (MaintenanceService.MAX_MINUTES / 60) + " hours, and end after it starts");
+            throw badRequest("The window must last between " + MaintenanceService.MIN_MINUTES + " minutes and "
+                    + (MaintenanceService.MAX_MINUTES / 60) + " hours, and end after it starts");
         }
         String note = cleanNote(req.note());
 
@@ -111,8 +114,7 @@ public class MaintenanceController {
     }
 
     private String applicationName(Long applicationId) {
-        return applicationRepository.findNameById(applicationId)
-            .orElseThrow(NotFoundException::new);
+        return applicationRepository.findNameById(applicationId).orElseThrow(NotFoundException::new);
     }
 
     private static String cleanNote(String raw) {
@@ -121,23 +123,35 @@ public class MaintenanceController {
         }
         String note = raw.trim();
         if (note.length() > MAX_NOTE_LENGTH) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                "note must be at most " + MAX_NOTE_LENGTH + " characters");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "note must be at most " + MAX_NOTE_LENGTH + " characters");
         }
         for (int i = 0; i < note.length(); i++) {
             if (Character.isISOControl(note.charAt(i))) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "note must not contain control characters or line breaks");
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "note must not contain control characters or line breaks");
             }
         }
         return note;
     }
 
-    private void audit(AccessGuard.Caller caller, Long applicationId, String appName,
-            Map<String, Object> detail, HttpServletRequest httpRequest) {
+    private void audit(
+            AccessGuard.Caller caller,
+            Long applicationId,
+            String appName,
+            Map<String, Object> detail,
+            HttpServletRequest httpRequest) {
         try {
-            auditWriter.write("UPDATE_APPLICATION", caller.username(), caller.role().name(),
-                applicationId, appName, null, detail, "SUCCESS", httpRequest);
+            auditWriter.write(
+                    "UPDATE_APPLICATION",
+                    caller.username(),
+                    caller.role().name(),
+                    applicationId,
+                    appName,
+                    null,
+                    detail,
+                    "SUCCESS",
+                    httpRequest);
         } catch (Exception e) {
             log.warn("Audit write failed for maintenance change (application id={})", applicationId, e);
         }

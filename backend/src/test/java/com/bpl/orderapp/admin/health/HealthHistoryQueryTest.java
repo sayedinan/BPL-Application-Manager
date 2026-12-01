@@ -27,16 +27,22 @@ class HealthHistoryQueryTest {
     // Divisible by 600_000 so bucket starts line up with 10-minute buckets.
     private static final long BASE = 1_700_000_400_000L;
 
-    @Autowired JdbcTemplate jdbc;
-    @Autowired ApplicationHealthHistoryRepository repo;
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    ApplicationHealthHistoryRepository repo;
 
     private long appId;
 
     @BeforeEach
     void seed() {
-        jdbc.update("INSERT INTO applications (name, server_ip, ssh_username, ssh_password_enc, "
-                + "ssh_host_key_fingerprint, start_script, stop_script, log_script, created_at, updated_at) "
-                + "VALUES ('hq-app','10.0.0.1','u','e','f','s','x','l',?,?)", BASE, BASE);
+        jdbc.update(
+                "INSERT INTO applications (name, server_ip, ssh_username, ssh_password_enc, "
+                        + "ssh_host_key_fingerprint, start_script, stop_script, log_script, created_at, updated_at) "
+                        + "VALUES ('hq-app','10.0.0.1','u','e','f','s','x','l',?,?)",
+                BASE,
+                BASE);
         appId = jdbc.queryForObject("SELECT id FROM applications WHERE name='hq-app'", Long.class);
 
         // before the window: must be excluded
@@ -53,11 +59,18 @@ class HealthHistoryQueryTest {
         row(1_200_000, 1, "DEGRADED", 5, 5, 5, 5);
     }
 
-    private void row(long offsetMs, int reachable, String status, Integer rt, Integer cpu,
-                     Integer mem, Integer disk) {
-        jdbc.update("INSERT INTO application_health_history (application_id, checked_at, reachable, "
-                + "response_ms, status, cpu_percent, memory_percent, disk_percent) VALUES (?,?,?,?,?,?,?,?)",
-                appId, BASE + offsetMs, reachable, rt, status, cpu, mem, disk);
+    private void row(long offsetMs, int reachable, String status, Integer rt, Integer cpu, Integer mem, Integer disk) {
+        jdbc.update(
+                "INSERT INTO application_health_history (application_id, checked_at, reachable, "
+                        + "response_ms, status, cpu_percent, memory_percent, disk_percent) VALUES (?,?,?,?,?,?,?,?)",
+                appId,
+                BASE + offsetMs,
+                reachable,
+                rt,
+                status,
+                cpu,
+                mem,
+                disk);
     }
 
     @Test
@@ -80,7 +93,7 @@ class HealthHistoryQueryTest {
         assertEquals(baseSec, ((Number) b0[0]).longValue());
         assertEquals(4, ((Number) b0[1]).longValue());
         assertEquals(1, ((Number) b0[2]).longValue());
-        assertEquals(20.0, ((Number) b0[3]).doubleValue(), 1e-9);   // AVG ignores NULL: (10+20+30)/3
+        assertEquals(20.0, ((Number) b0[3]).doubleValue(), 1e-9); // AVG ignores NULL: (10+20+30)/3
         assertEquals(20.0, ((Number) b0[4]).doubleValue(), 1e-9);
         assertEquals(20.0, ((Number) b0[5]).doubleValue(), 1e-9);
         assertEquals(30.0, ((Number) b0[6]).doubleValue(), 1e-9);
@@ -102,8 +115,7 @@ class HealthHistoryQueryTest {
     @Test
     void findUptimeSlicesCountsPerFiveMinuteSlice() {
         List<Object[]> rows = repo.findUptimeSlices(
-                appId, Instant.ofEpochMilli(BASE), Instant.ofEpochMilli(BASE + 3_600_000L),
-                BASE / 1000, 300);
+                appId, Instant.ofEpochMilli(BASE), Instant.ofEpochMilli(BASE + 3_600_000L), BASE / 1000, 300);
 
         assertEquals(3, rows.size());
         assertSlice(rows.get(0), 0, 4, 1);

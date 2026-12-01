@@ -42,8 +42,10 @@ public class RateLimiter {
     }
 
     private synchronized Bucket bucket(String key) {
-        return buckets.computeIfAbsent(key, k -> Bucket.builder()
-            .addLimit(limit -> limit.capacity(capacity).refillGreedy(capacity, period))
-            .build());
+        return buckets.computeIfAbsent(
+                key,
+                k -> Bucket.builder()
+                        .addLimit(limit -> limit.capacity(capacity).refillGreedy(capacity, period))
+                        .build());
     }
 }

@@ -17,8 +17,8 @@ class AuditSourceIpTest {
     private final AuditLogRepository repo = mock(AuditLogRepository.class);
 
     private String recordedIp(boolean trustForwardedFor) {
-        AuditWriter writer = new AuditWriter(repo, mock(ApplicationRepository.class),
-            new ClientAddress(trustForwardedFor));
+        AuditWriter writer =
+                new AuditWriter(repo, mock(ApplicationRepository.class), new ClientAddress(trustForwardedFor));
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setRemoteAddr("198.51.100.7");
         request.addHeader("X-Forwarded-For", "10.9.9.9, 203.0.113.5");

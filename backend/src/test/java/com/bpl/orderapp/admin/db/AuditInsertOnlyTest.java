@@ -17,7 +17,8 @@ import org.springframework.test.context.ActiveProfiles;
 @ActiveProfiles("test")
 class AuditInsertOnlyTest {
 
-    @Autowired JdbcTemplate jdbc;
+    @Autowired
+    JdbcTemplate jdbc;
 
     private long insertRow() {
         jdbc.update("insert into audit_logs (timestamp, actor_username, actor_role, action_type, result) "
@@ -28,8 +29,8 @@ class AuditInsertOnlyTest {
     @Test
     void updateIsRejected() {
         long id = insertRow();
-        Exception e = assertThrows(Exception.class,
-                () -> jdbc.update("update audit_logs set actor_username = 'x' where id = ?", id));
+        Exception e = assertThrows(
+                Exception.class, () -> jdbc.update("update audit_logs set actor_username = 'x' where id = ?", id));
         assertTrue(String.valueOf(e.getMessage()).contains("insert-only"), e.getMessage());
         assertEquals("a", jdbc.queryForObject("select actor_username from audit_logs where id = ?", String.class, id));
     }

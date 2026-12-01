@@ -6,7 +6,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-
 import java.time.Instant;
 
 @Entity
@@ -42,12 +41,17 @@ public class ApplicationHealthHistory {
     @Column(name = "disk_percent")
     private Float diskPercent;
 
-    protected ApplicationHealthHistory() {
-    }
+    protected ApplicationHealthHistory() {}
 
-    public ApplicationHealthHistory(Long applicationId, Instant checkedAt, boolean reachable,
-                                    Integer responseMs, String status,
-                                    Double cpuPercent, Double memoryPercent, Double diskPercent) {
+    public ApplicationHealthHistory(
+            Long applicationId,
+            Instant checkedAt,
+            boolean reachable,
+            Integer responseMs,
+            String status,
+            Double cpuPercent,
+            Double memoryPercent,
+            Double diskPercent) {
         this.applicationId = applicationId;
         this.checkedAt = checkedAt;
         this.reachable = reachable;
@@ -58,13 +62,39 @@ public class ApplicationHealthHistory {
         this.diskPercent = diskPercent == null ? null : diskPercent.floatValue();
     }
 
-    public Long getId() { return id; }
-    public Long getApplicationId() { return applicationId; }
-    public Instant getCheckedAt() { return checkedAt; }
-    public boolean isReachable() { return reachable; }
-    public Integer getResponseMs() { return responseMs; }
-    public String getStatus() { return status; }
-    public Float getCpuPercent() { return cpuPercent; }
-    public Float getMemoryPercent() { return memoryPercent; }
-    public Float getDiskPercent() { return diskPercent; }
+    public Long getId() {
+        return id;
+    }
+
+    public Long getApplicationId() {
+        return applicationId;
+    }
+
+    public Instant getCheckedAt() {
+        return checkedAt;
+    }
+
+    public boolean isReachable() {
+        return reachable;
+    }
+
+    public Integer getResponseMs() {
+        return responseMs;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public Float getCpuPercent() {
+        return cpuPercent;
+    }
+
+    public Float getMemoryPercent() {
+        return memoryPercent;
+    }
+
+    public Float getDiskPercent() {
+        return diskPercent;
+    }
 }

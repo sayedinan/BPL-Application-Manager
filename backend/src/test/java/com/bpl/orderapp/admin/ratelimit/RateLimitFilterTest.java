@@ -21,8 +21,8 @@ class RateLimitFilterTest {
     }
 
     private int status(String user, String address) throws Exception {
-        SecurityContextHolder.getContext().setAuthentication(
-            new UsernamePasswordAuthenticationToken(user, null, List.of()));
+        SecurityContextHolder.getContext()
+                .setAuthentication(new UsernamePasswordAuthenticationToken(user, null, List.of()));
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/applications");
         request.setRemoteAddr(address);
         MockHttpServletResponse response = new MockHttpServletResponse();

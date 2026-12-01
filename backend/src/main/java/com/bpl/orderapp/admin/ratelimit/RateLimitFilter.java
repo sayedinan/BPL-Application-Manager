@@ -32,8 +32,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final RateLimiter apiByAddress;
     private final RateLimiter apiByUser;
 
-    public RateLimitFilter(ClientAddress clientAddress, int loginPerSecond,
-                           int apiPerAddressPerMinute, int apiPerUserPerMinute) {
+    public RateLimitFilter(
+            ClientAddress clientAddress, int loginPerSecond, int apiPerAddressPerMinute, int apiPerUserPerMinute) {
         this.clientAddress = clientAddress;
         this.loginByAddress = new RateLimiter(loginPerSecond, Duration.ofSeconds(1));
         this.apiByAddress = new RateLimiter(apiPerAddressPerMinute, Duration.ofMinutes(1));

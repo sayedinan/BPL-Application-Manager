@@ -5,8 +5,7 @@ import java.util.List;
 /** SPEC §7.2: which lines of a fresh snapshot have not been stored yet. */
 public final class LogDedup {
 
-    private LogDedup() {
-    }
+    private LogDedup() {}
 
     /**
      * @param snapshot what the log script just returned, oldest first
@@ -21,8 +20,7 @@ public final class LogDedup {
         // lines and not just the last one, which may well repeat. The latest such place wins.
         for (int end = snapshot.size(); end > 0; end--) {
             int length = Math.min(end, stored.size());
-            if (snapshot.subList(end - length, end)
-                    .equals(stored.subList(stored.size() - length, stored.size()))) {
+            if (snapshot.subList(end - length, end).equals(stored.subList(stored.size() - length, stored.size()))) {
                 return snapshot.subList(end, snapshot.size());
             }
         }

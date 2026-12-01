@@ -13,18 +13,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
-import java.net.InetAddress;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
-
-import jakarta.servlet.http.HttpServletRequest;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.http.ResponseEntity;
-
 import com.bpl.orderapp.admin.audit.AuditLogReader;
 import com.bpl.orderapp.admin.audit.AuditWriter;
 import com.bpl.orderapp.admin.common.IdempotencyService;
@@ -39,6 +27,15 @@ import com.bpl.orderapp.admin.status.ApplicationStatusStreakRepository;
 import com.bpl.orderapp.admin.status.ApplicationStatusTransitionRepository;
 import com.bpl.orderapp.admin.status.StatusPollingOrchestrator;
 import com.bpl.orderapp.admin.user.UserRepository;
+import jakarta.servlet.http.HttpServletRequest;
+import java.net.InetAddress;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.ResponseEntity;
 
 /** A start or stop whose script fails must still leave a FAILURE audit row. */
 class StartStopFailureAuditTest {
@@ -58,8 +55,7 @@ class StartStopFailureAuditTest {
     void setUp() throws Exception {
         SshCredentialCipher cipher = mock(SshCredentialCipher.class);
         when(cipher.decrypt(any())).thenReturn("plain");
-        when(accessGuard.currentCaller())
-            .thenReturn(new AccessGuard.Caller(UUID.randomUUID(), "alice", Role.USER));
+        when(accessGuard.currentCaller()).thenReturn(new AccessGuard.Caller(UUID.randomUUID(), "alice", Role.USER));
         when(healthConfigs.existsByApplicationIdAndEnabledTrue(APP_ID)).thenReturn(true);
 
         Application app = new Application();
@@ -71,22 +67,41 @@ class StartStopFailureAuditTest {
         app.setStopScript("stop");
         when(applications.findById(APP_ID)).thenReturn(Optional.of(app));
 
-        controller = new ApplicationController(cipher, mock(IdempotencyService.class), ssh,
-            auditWriter, mock(LogPollingOrchestrator.class), mock(StatusPollingOrchestrator.class),
-            List.of(), accessGuard, mock(UserRepository.class), applications,
-            mock(ApplicationStatusStreakRepository.class),
-            mock(ApplicationStatusTransitionRepository.class), healthConfigs,
-            mock(ApplicationLogLineRepository.class), mock(AuditLogReader.class));
+        controller = new ApplicationController(
+                cipher,
+                mock(IdempotencyService.class),
+                ssh,
+                auditWriter,
+                mock(LogPollingOrchestrator.class),
+                mock(StatusPollingOrchestrator.class),
+                List.of(),
+                accessGuard,
+                mock(UserRepository.class),
+                applications,
+                mock(ApplicationStatusStreakRepository.class),
+                mock(ApplicationStatusTransitionRepository.class),
+                healthConfigs,
+                mock(ApplicationLogLineRepository.class),
+                mock(AuditLogReader.class));
     }
 
     private void scriptExitsWith(int exitCode) throws Exception {
         when(ssh.runScriptWithTimeout(any(), anyString(), anyInt()))
-            .thenReturn(new SshConnection.SshResult("", exitCode));
+                .thenReturn(new SshConnection.SshResult("", exitCode));
     }
 
     private void verifyOnlyFailureRow(String action, Map<String, Object> detail) {
-        verify(auditWriter).write(eq(action), eq("alice"), eq("USER"), eq(APP_ID),
-            isNull(), isNull(), eq(detail), eq("FAILURE"), eq(request));
+        verify(auditWriter)
+                .write(
+                        eq(action),
+                        eq("alice"),
+                        eq("USER"),
+                        eq(APP_ID),
+                        isNull(),
+                        isNull(),
+                        eq(detail),
+                        eq("FAILURE"),
+                        eq(request));
         verifyNoMoreInteractions(auditWriter);
     }
 
@@ -113,7 +128,7 @@ class StartStopFailureAuditTest {
     @Test
     void sshErrorOnStartWritesFailureRow() throws Exception {
         when(ssh.connect(anyString(), anyString(), anyString(), anyString()))
-            .thenThrow(new RuntimeException("connection refused"));
+                .thenThrow(new RuntimeException("connection refused"));
 
         controller.startApplication(APP_ID, null, request);
 
@@ -123,8 +138,18 @@ class StartStopFailureAuditTest {
     @Test
     void brokenAuditWriteStillReturnsTheScriptFailure() throws Exception {
         scriptExitsWith(1);
-        doThrow(new RuntimeException("database is locked")).when(auditWriter).write(
-            anyString(), anyString(), anyString(), anyLong(), any(), any(), any(), anyString(), any(HttpServletRequest.class));
+        doThrow(new RuntimeException("database is locked"))
+                .when(auditWriter)
+                .write(
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        anyLong(),
+                        any(),
+                        any(),
+                        any(),
+                        anyString(),
+                        any(HttpServletRequest.class));
 
         ResponseEntity<Map<String, Object>> response = controller.startApplication(APP_ID, null, request);
 
