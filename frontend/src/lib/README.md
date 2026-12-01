@@ -1,10 +1,11 @@
 # `lib/`
 
-Pure utilities with no React or API dependencies:
-
-- `time.ts` — UTC ↔ local conversions (SPEC §15 acceptance: "All
-  timestamps UTC in DB, local in UI")
-- `validation.ts` — shared Zod helpers
-- `roles.ts` — the `Role` type and the SPEC §2 permission matrix
-  (so feature code can `if (canManageUsers(role))` instead of
-  re-deriving role rules)
+| File | What it does |
+|---|---|
+| `liveStream.ts` | The shared live connection for status and health updates |
+| `appState.ts` | Works out which state and badge to show for an application |
+| `appRoute.ts` | Addresses of application pages |
+| `userPermissions.ts` | Mirrors server rules to hide actions that would be refused |
+| `duration.ts` | Time since a given moment |
+| `scroll.ts` | Detects whether a list is scrolled to the bottom |
+| `theme.tsx` | Light and dark theme (uses React) |

@@ -1,5 +1,7 @@
 # SQLITE-MIGRATION-PLAN.md — PostgreSQL → SQLite for Watchtower
 
+> **Document status (checked 2026-12-01):** **historical plan and record.** The code now uses SQLite. Sections 8 and 9 record results and decisions as of 2026-11-23. Whether the staging copy and cutover were run later is not verified.
+
 > Status: implemented on `feature/sqlite`; cutover (Phase 12) and live data copy (Phase 8) still to run on staging. Written from a static audit of `BPL-Application-Manager-db_change.zip`
 > (nothing was built or run). Every "VERIFY" marker is something I could not prove from
 > reading code; each one has a gate in the phase where it matters.
