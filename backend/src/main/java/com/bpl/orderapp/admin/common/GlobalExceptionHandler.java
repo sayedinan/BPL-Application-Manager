@@ -39,8 +39,9 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
  * add a handler here, and add its line to {@code ErrorResponseContractTest}.
  *
  * <p>A few filters run before this class can: they write the same shape themselves (rate limit, CSRF
- * header and forced password change). Two answers differ: a request without a session gets a 401 with
- * an empty body (set in {@code SecurityConfig}), and some SSH failures in {@code ApplicationController}
+ * header and forced password change). Some answers differ: a request without a session gets a 401 with
+ * an empty body (set in {@code SecurityConfig}); {@code ApplicationController} answers an edit of an
+ * online application with an empty 403 and a delete with an empty 409; and some SSH failures there
  * answer with their own body.
  */
 @RestControllerAdvice

@@ -16,8 +16,9 @@ import org.slf4j.LoggerFactory;
  *
  * <p>The third change within 2 minutes starts the silence. Alerts resume with the first change that
  * comes at least 60 seconds after the one before it and is not itself the third within 2 minutes; that
- * alert carries a note. Only alerts are affected: the audit log still records every change. Used only
- * for changes made outside the dashboard.
+ * alert carries a note. Only alerts are affected: the audit log still records every change. Used for
+ * the alerts about changes made outside the dashboard, including the one sent when a maintenance
+ * window closes.
  *
  * <p>Memory only, so it starts empty after a restart.
  */

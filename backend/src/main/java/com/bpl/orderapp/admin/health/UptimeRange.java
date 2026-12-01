@@ -7,7 +7,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 /** The periods the availability bars can show. */
 enum UptimeRange {
-    /** 24 hourly bars for today, each cut into 12 slices. */
+    /** 24 hourly bars for today, each cut into 12 slices. (Not exact on a day when the clocks change.) */
     DAY(24, 12),
     /** 7 daily bars, today and the 6 days before, each cut into 24 slices. */
     WEEK(7, 24),

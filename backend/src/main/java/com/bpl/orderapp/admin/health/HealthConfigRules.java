@@ -7,7 +7,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * The checks on a health configuration that a Sys.Admin sends. Each one returns the cleaned value, or
- * throws a 400 whose text the browser shows.
+ * throws a 400 whose text the browser shows. (The check that the saved key may stay with a new address
+ * returns nothing: it only throws.)
  */
 final class HealthConfigRules {
 

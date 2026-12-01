@@ -43,7 +43,7 @@ import org.springframework.web.server.ResponseStatusException;
  * <p>Rules that must stay true:
  * <ul>
  *   <li>An unknown username and a wrong password get the same 401, and both do one bcrypt comparison, so
- *       neither the answer nor the time taken shows which usernames exist.
+ *       the answer is the same and the time taken should be similar. (The time was not measured.)
  *   <li>A password is never logged or audited. For an unknown username the typed name is not recorded
  *       either, because people sometimes type their password into the username box.
  *   <li>Password guessing is limited by {@link LoginAttemptLimiter}, at sign-in and when changing a
@@ -220,7 +220,7 @@ public class AuthController {
 
     /**
      * Who is signed in. The web app calls this on every page load. The session only holds the username
-     * and role from sign-in; everything here is read from the database again.
+     * and role from sign-in; the account is found by that username and read from the database again.
      *
      * <p>401 without a session, or if the account no longer exists.
      */

@@ -190,8 +190,8 @@ final class StartStopFlow {
                 action.auditAction, caller.username(), caller.role().name(), id, null, null, detail, result, request);
     }
 
-    // Nothing here may change the outcome: the action succeeded and is already audited. A mail
-    // failure has its own message, so that it does not read as a failed audit write.
+    // Nothing here may change the outcome: the action succeeded and its audit write was already
+    // attempted. A mail failure has its own message, so that it does not read as a failed audit write.
     private void sendAlerts(StartStopAction action, Long id) {
         if (notifiers.isEmpty()) {
             return;

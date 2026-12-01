@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * The database work of {@code PUT /api/v1/users/{id}}, in its own transaction.
+ * The database work of creating, changing and deleting an account, each in its own transaction.
  *
  * <p>Split out of UserController so the transaction commits and its connection
  * is released BEFORE the controller writes the audit row. AuditWriter is
@@ -121,20 +121,20 @@ public class UserUpdateService {
         return target;
     }
 
-    /** Every check on the requested changes. Nothing is changed here. */
+    /**
+     * The checks on the requested changes that need the account's stored values. Nothing is changed
+     * here. Whether anything was asked for, and whether the applications exist, is checked before.
+     */
     private void requireValidChanges(UUID id, UpdateUserRequest req, UserSnapshot before, boolean callerIsSysAdmin) {
         String oldRole = before.role();
         String oldUsername = before.username();
 
-        // Row-level guard: only Sys.Admin may edit a Sys.Admin row at
-        // all (any field). Mirrors deleteUser's existing check and
-        // the frontend's canManageRow visibility rule — previously
-        // this was only enforced by hiding the Edit button, not by
-        // the backend itself.
+        // Only a Sys.Admin may edit an Admin or a Sys.Admin account (any field). Deleting has the same
+        // rule, and the frontend hides the buttons with canManageUser (lib/userPermissions.ts).
         requireMayManage(oldRole, callerIsSysAdmin);
 
         // Username, if present, must be non-blank and not already
-        // taken by another active user (mirrors the duplicate
+        // taken by another account (mirrors the duplicate
         // check when a user is created).
         if (req.username() != null) {
             if (req.username().isBlank()) {
@@ -149,11 +149,9 @@ public class UserUpdateService {
             }
         }
 
-        // Every user must have an email (notification-module requirement).
-        // Unlike the SSH password field, a present-but-blank value is
-        // rejected outright rather than treated as "clear it" — @Email
-        // on the DTO validates format when non-null but does not by
-        // itself forbid an empty string, so that check lives here.
+        // Every account must have an email (alerts need it). Unlike the SSH password field, a
+        // present-but-blank value is rejected rather than treated as "clear it". Over HTTP the pattern on
+        // UpdateUserRequest already refuses an empty text; this check is the second line.
         if (req.email() != null && req.email().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "email cannot be blank");
         }

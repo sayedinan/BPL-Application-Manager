@@ -34,7 +34,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * means and when the health endpoint is really due.
  *
  * <p>On a change, in this order: save the history row and current state together; tell browsers; audit
- * (not for the very first reading); alert if it happened outside the dashboard; start or stop log
+ * (not for the very first reading); alert if it happened outside the dashboard (held back while a
+ * maintenance window is open, and silenced while the application is flapping); start or stop log
  * polling.
  *
  * <p>During a start or stop the controller calls, in order, {@link #expectAction}, {@link #pauseFor},
