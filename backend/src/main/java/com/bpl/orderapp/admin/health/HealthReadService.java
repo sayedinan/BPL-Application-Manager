@@ -1,7 +1,7 @@
 package com.bpl.orderapp.admin.health;
 
-import com.bpl.orderapp.admin.log.WebSocketBroadcast;
 import com.bpl.orderapp.admin.maintenance.ApplicationMaintenanceRepository;
+import com.bpl.orderapp.admin.websocket.WebSocketBroadcast;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;

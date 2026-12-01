@@ -55,6 +55,11 @@ class WebSocketAccessInterceptorBrowserClosedTest {
         when(users.findByUsername("alice")).thenReturn(Optional.of(u));
     }
 
+    private BrowserClosedLogout logout() {
+        return (BrowserClosedLogout)
+                org.springframework.test.util.ReflectionTestUtils.getField(interceptor, "browserClosedLogout");
+    }
+
     private static Session session(boolean expired, boolean rememberMe) {
         Session s = mock(Session.class);
         when(s.isExpired()).thenReturn(expired);
@@ -77,7 +82,7 @@ class WebSocketAccessInterceptorBrowserClosedTest {
                             .thenAnswer(c -> cancelled.add(task));
                     return future;
                 });
-        org.springframework.test.util.ReflectionTestUtils.setField(interceptor, "closeScheduler", scheduler);
+        org.springframework.test.util.ReflectionTestUtils.setField(logout(), "closeScheduler", scheduler);
         when(connections.deleteAllBySession(anyString())).thenReturn(1);
         Session normal = session(false, false);
         when(sessions.findByPrincipalName("alice")).thenReturn(Map.of("normal", normal));
@@ -111,7 +116,7 @@ class WebSocketAccessInterceptorBrowserClosedTest {
         when(sessions.findByPrincipalName("alice")).thenReturn(Map.of("normal", normal));
         connect("ws1");
 
-        interceptor.recordBrowserClosed("alice", Instant.now());
+        logout().recordBrowserClosed("alice", Instant.now());
 
         verify(audit, never()).writeAt(any(), anyString(), anyString(), anyString(), any(), anyString());
         verify(sessions, never()).deleteById(anyString());
@@ -125,7 +130,7 @@ class WebSocketAccessInterceptorBrowserClosedTest {
         Session expired = session(true, false);
         when(sessions.findByPrincipalName("alice")).thenReturn(Map.of("used", stillUsed, "expired", expired));
 
-        interceptor.recordBrowserClosed("alice", droppedAt);
+        logout().recordBrowserClosed("alice", droppedAt);
 
         verify(audit, never()).writeAt(any(), anyString(), anyString(), anyString(), any(), anyString());
         verify(sessions, never()).deleteById(anyString());
@@ -136,7 +141,7 @@ class WebSocketAccessInterceptorBrowserClosedTest {
         Session remembered = session(false, true);
         when(sessions.findByPrincipalName("alice")).thenReturn(Map.of("remembered", remembered));
 
-        interceptor.recordBrowserClosed("alice", Instant.now());
+        logout().recordBrowserClosed("alice", Instant.now());
 
         verify(audit, never()).writeAt(any(), anyString(), anyString(), anyString(), any(), anyString());
         verify(sessions, never()).deleteById(anyString());
@@ -147,7 +152,7 @@ class WebSocketAccessInterceptorBrowserClosedTest {
         Session normal = session(false, false);
         when(sessions.findByPrincipalName("alice")).thenReturn(Map.of("normal", normal));
 
-        interceptor.recordBrowserClosed("alice", Instant.now());
+        logout().recordBrowserClosed("alice", Instant.now());
 
         verify(audit).writeAt(any(), eq("LOGOUT"), eq("alice"), eq("ADMIN"), any(), eq("SUCCESS"));
         verify(sessions).deleteById("normal");
@@ -162,7 +167,7 @@ class WebSocketAccessInterceptorBrowserClosedTest {
                         "remembered", remembered,
                         "normal", normal));
 
-        interceptor.recordBrowserClosed("alice", Instant.now());
+        logout().recordBrowserClosed("alice", Instant.now());
 
         verify(sessions).deleteById("normal");
         verify(sessions, never()).deleteById("remembered");

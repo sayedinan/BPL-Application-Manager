@@ -1,8 +1,12 @@
-package com.bpl.orderapp.admin.log;
+package com.bpl.orderapp.admin.websocket;
 
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
 
+/**
+ * Sends live updates to browsers. Each topic belongs to one application, so a browser can be allowed to
+ * follow only applications its user may see ({@code TopicAccess} decides that at subscribe time).
+ */
 @Component
 public class WebSocketBroadcast {
     private final SimpMessagingTemplate template;
