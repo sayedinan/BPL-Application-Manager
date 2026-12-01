@@ -42,7 +42,7 @@ held only in the backend's memory.
 | `security` | Spring Security setup, request filters, roles and permissions |
 | `ratelimit` | Limits on login attempts and request rates |
 | `websocket` | Live connections: who may subscribe to what, limits, disconnecting |
-| `common` | Shared errors and their HTTP responses (`GlobalExceptionHandler`), password encryption, repeat-request protection |
+| `common` | Shared errors and their HTTP responses (`GlobalExceptionHandler`), encryption of stored SSH passwords and health API keys (`SshCredentialCipher`), repeat-request protection |
 | `config` | SQLite dialect, password encoder, nightly backup |
 
 Database structure is in `backend/src/main/resources/db/migration/`. Flyway runs
