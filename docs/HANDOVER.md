@@ -14,7 +14,7 @@ Cleaning the code in stages without intended behaviour changes:
 
 | Stage | State |
 |---|---|
-| 1. Safety net and handover basics | Documents and baseline done. Formatting and its CI check are not done |
+| 1. Safety net and handover basics | Done, waiting for the owner to review |
 | 2. Backend, one package at a time | Not started |
 | 3. Frontend, one page at a time | Not started |
 | 4. Final check, including a real beginner following the guides | Not started |
@@ -28,6 +28,8 @@ No application logic has been changed.
 - README, [architecture](ARCHITECTURE.md), [decisions](DECISIONS.md), learning
   guide, this note, corrected folder READMEs, status lines on older documents.
 - Coverage tools: JaCoCo and `npm run test:coverage`.
+- Formatting applied and checked in `.gitlab-ci.yml` ([commands](../README.md#formatting)).
+  Branches made before the formatting commits will have conflicts.
 
 ## Known problems
 
@@ -69,7 +71,5 @@ Changing Git history needs the owner's decision.
 
 ## Next
 
-1. The owner chooses formatter settings
-   (`docs/refactor/formatting-proposal.md`).
-2. Format, add the CI check, review stage 1.
-3. Write the stage 2 plan.
+1. The owner reviews stage 1.
+2. Write the stage 2 plan.

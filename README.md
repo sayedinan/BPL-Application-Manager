@@ -142,8 +142,29 @@ Frontend, in `frontend/`:
 | `npm run build` | production build |
 | `npm run test:coverage` | tests with a coverage report in `frontend/coverage/` |
 
-`.gitlab-ci.yml` runs tests and checks on GitLab, plus dependency and secret
-scans. It does not run on GitHub.
+`.gitlab-ci.yml` runs tests, format and other checks on GitLab, plus dependency
+and secret scans. It does not run on GitHub.
+
+### Formatting
+
+Tools decide code layout. Run these before you commit; the pipeline fails if
+the check fails.
+
+| Part | Fix the layout | Check it |
+|---|---|---|
+| Backend, in `backend/` (Windows: `.\gradlew.bat`) | `./gradlew spotlessApply` | `./gradlew spotlessCheck` |
+| Frontend, in `frontend/` | `npm run format` | `npm run format:check` |
+
+The backend uses Palantir Java Format, the frontend Prettier with
+120-character lines. Database migration files are never formatted.
+
+The first formatting of the whole code base is listed in
+`.git-blame-ignore-revs`, so that `git blame` can show who really wrote a
+line. Turn this on once in each clone:
+
+```
+git config blame.ignoreRevsFile .git-blame-ignore-revs
+```
 
 After changing a backend dependency, run `./gradlew dependencies --write-locks`
 and commit `backend/gradle.lockfile`.

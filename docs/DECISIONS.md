@@ -20,3 +20,4 @@ Dates are when the source recorded the decision, where known.
 | 10 | 2026-11-30 | Data volumes are external and keep their old names | A renamed Compose project would otherwise create empty volumes and start with a blank database | Letting Compose create volumes | Comment in `docker-compose.yml` |
 | 11 | not dated | Caddy compresses both API and static files | One place for compression | Compressing in two places | Comment in `Caddyfile` |
 | 12 | 2026-12-01 | Clean the code in stages without intended behaviour changes | Each step can be checked and undone | A rewrite from scratch; cleaning only the worst files | `docs/superpowers/specs/2026-12-01-clean-code-refactor-design.md` |
+| 13 | 2026-12-01 | Format with Prettier (120 characters) and Palantir Java Format | Smaller change than the other options; Palantir keeps four-space indentation | 100-character Prettier; Google Java Format; light cleanup only | `docs/refactor/formatting-proposal.md` |

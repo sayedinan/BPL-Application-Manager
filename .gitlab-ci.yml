@@ -7,7 +7,7 @@ test-backend:
     SSH_CIPHER_KEY: "ci-only-test-key-0123456789-abcdefghij"
   script:
     - cd backend
-    - ./gradlew test --no-daemon
+    - ./gradlew spotlessCheck test --no-daemon
 
 test-frontend:
   stage: test
@@ -15,6 +15,7 @@ test-frontend:
   script:
     - cd frontend
     - npm ci
+    - npm run format:check
     - npm run lint
     - npm run typecheck
     - npm test
