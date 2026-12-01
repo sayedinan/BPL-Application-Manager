@@ -88,6 +88,16 @@ of branches (before: 56.8% and 47.0%).
 "Before" is the first baseline. The `websocket` package also gained a class from
 `log`.
 
+## After stage 2B-2 (2026-12-01)
+
+429 backend tests passed. Total: 82.9% of lines and 76.0% of branches.
+
+| Package | Lines before | Lines after | Branches before | Branches after |
+|---|---|---|---|---|
+| `user` | 83.3% | 94.3% | 66.5% | 91.3% |
+| `user/dto` | 80.0% | 100.0% | 75.0% | 91.7% |
+| `health` | 53.1% | 86.5% | 47.4% | 77.4% |
+
 ## What this means for stages 2 and 3
 
 `notification`, `maintenance`, `ssh`, `status`, `application` and most of the

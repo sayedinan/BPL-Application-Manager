@@ -177,6 +177,7 @@ class UserEndpointsTest {
                 app.send("POST", USERS + "/create-admin", sysAdmin, newUser("not-admin", "USER", "null"));
 
         assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(response.body()).contains("role must be ADMIN or SYS_ADMIN");
         assertThat(listed("not-admin")).isNull();
     }
 
@@ -211,6 +212,7 @@ class UserEndpointsTest {
         HttpResponse<String> response = app.send("POST", USERS, sysAdmin, newUser("ghost", "USER", "[999999]"));
 
         assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(response.body()).contains("assignedApplicationIds contains an unknown application");
         assertThat(listed("ghost")).isNull();
     }
 
@@ -256,11 +258,23 @@ class UserEndpointsTest {
     void anEmptyUpdateAndBlankValuesAreRefused() throws Exception {
         UUID id = app.createUser("strict", "USER", false);
 
-        for (String body : List.of(
-                "{}", "{\"username\":\" \"}", "{\"fullName\":\" \"}", "{\"email\":\"\"}", "{\"role\":\"BOSS\"}")) {
-            assertThat(app.send("PUT", USERS + "/" + id, sysAdmin, body).statusCode())
-                    .as(body)
-                    .isEqualTo(400);
+        List<List<String>> cases = List.of(
+                List.of("{}", "nothing to update"),
+                List.of("{\"username\":\" \"}", "username cannot be blank"),
+                List.of("{\"fullName\":\" \"}", "fullName cannot be blank"),
+                // Refused by the request's own rules, before the service sees it.
+                List.of("{\"email\":\"\"}", "email must look like name@example.com"),
+                List.of("{\"role\":\"BOSS\"}", "role must be USER, ADMIN or SYS_ADMIN"),
+                // With two mistakes, the username is reported first.
+                List.of("{\"username\":\" \",\"role\":\"BOSS\"}", "username cannot be blank"),
+                // An unknown application is reported before anything else.
+                List.of(
+                        "{\"username\":\" \",\"assignedApplicationIds\":[999999]}",
+                        "assignedApplicationIds contains an unknown application"));
+        for (List<String> bad : cases) {
+            HttpResponse<String> response = app.send("PUT", USERS + "/" + id, sysAdmin, bad.get(0));
+            assertThat(response.statusCode()).as(bad.get(0)).isEqualTo(400);
+            assertThat(response.body()).as(bad.get(0)).contains(bad.get(1));
         }
     }
 

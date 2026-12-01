@@ -16,7 +16,7 @@ Cleaning the code in stages without intended behaviour changes:
 | Stage | State |
 |---|---|
 | 1. Safety net and handover basics | Done, accepted by the owner |
-| 2. Backend, one package at a time | Batch 2A done and independently reviewed ([plan](superpowers/plans/2026-12-01-clean-code-stage-2a.md)). Batch 2B-1 done and independently reviewed ([plan](superpowers/plans/2026-12-01-clean-code-stage-2b1.md), [coverage](refactor/baseline.md#after-stage-2b-1-2026-12-01)) |
+| 2. Backend, one package at a time | Batch 2A done and independently reviewed ([plan](superpowers/plans/2026-12-01-clean-code-stage-2a.md)). Batches 2B-1 and 2B-2 done and independently reviewed ([2B-2 plan](superpowers/plans/2026-12-01-clean-code-stage-2b2.md)). 2B-1 ([plan](superpowers/plans/2026-12-01-clean-code-stage-2b1.md), [coverage](refactor/baseline.md#after-stage-2b-1-2026-12-01)) |
 | 3. Frontend, one page at a time | Not started |
 | 4. Final check, including a real beginner following the guides | Not started |
 
@@ -98,9 +98,8 @@ On 2026-12-01 the owner asked for the remaining stages to be done in order,
 without a review after each, stopping only when a decision is needed.
 
 1. The owner signs in on staging and checks the dashboard and logs.
-2. Batch 2B-2 ([plan](superpowers/plans/2026-12-01-clean-code-stage-2b2.md)):
-   tasks 1 and 2 (`user`) are done. Continue at task 3, tests for the `health`
-   endpoints. Nothing after `df0b921` is on staging.
+2. Batch 2B-3 (`application`, `auth`), the riskiest: record the start and stop
+   flow and sign-in with tests first. Nothing after `df0b921` is on staging.
 
 ## Small review items still open
 
@@ -120,11 +119,18 @@ Left for the final check. None needs a change in how the app behaves.
   and the backup time zone; step 9 of start and stop in the architecture note;
   outdated `run.sh` and `run.bat`; a wrong screenshot number in the walkthrough.
 - From 2A: one live-feed test waits a fixed 400 ms.
+- From 2B-2, comments: in `UserUpdateService` (the class comment covers only
+  updates; "every check" leaves out two made earlier; old wording about
+  `canManageRow`, "active user" and blank email), `HealthConfigRules` (one check
+  returns nothing), `HealthController` (history and uptime wording) and
+  `UptimeRange` (daylight saving).
+- From 2B-2, tests: the uptime test can fail if run across midnight UTC and does
+  not check hourly bars or future bars; the test named "never the settings" does
+  not try to change them.
 
 ## How to continue
 
-Order: batch 2B-2 (`user`,
-`health`), 2B-3 (`application`, `auth`), the frontend, then the final check.
+Order: batch 2B-3 (`application`, `auth`), the frontend, then the final check.
 Each batch: tests of current behaviour first, refactor, all checks, one
 independent review (on Sonnet, as the owner asked), documents, push. Ask the owner before fixing a found bug,
 deploying again, merging, rewriting history or replacing the TLS key. See "Open
