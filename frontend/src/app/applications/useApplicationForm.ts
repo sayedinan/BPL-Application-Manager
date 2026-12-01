@@ -1,0 +1,178 @@
+// Everything behind the New and Edit form: what is typed, the connection test and saving.
+//
+// The page calls this, not the form itself, so that closing the form while a request is running does not
+// forget that it is running.
+import { useState, type FormEvent } from 'react';
+import { api, ApiError } from '@/api/client';
+import { API } from '@/api/endpoints';
+import { useToast } from '@/components/ui/Toast';
+import { EMPTY_FORM, type ApplicationSummary, type FormState, type SaveResult, type TestStatus } from './types';
+
+/**
+ * @param reloadList loads the list again after a save
+ * @param onLoadError shows why an application could not be opened for editing
+ */
+export function useApplicationForm(reloadList: () => Promise<void>, onLoadError: (message: string) => void) {
+  const toast = useToast();
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  /** The application being edited, or null for a new one. */
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [loadingEdit, setLoadingEdit] = useState(false);
+  const [testStatus, setTestStatus] = useState<TestStatus>('untested');
+  const [testMessage, setTestMessage] = useState<string | null>(null);
+
+  function showWarning(result: SaveResult) {
+    if (result?.warning) toast.push('error', result.warning);
+  }
+
+  function updateField<K extends keyof FormState>(key: K, value: FormState[K]) {
+    // A fingerprint belongs to one server: a new address has to show its own.
+    setForm((f) => ({ ...f, [key]: value, ...(key === 'serverIp' ? { sshHostKeyFingerprint: '' } : {}) }));
+    if (key === 'serverIp' || key === 'sshUsername' || key === 'sshPassword') {
+      setTestStatus('untested');
+    }
+  }
+
+  async function handleCreate(e: FormEvent) {
+    e.preventDefault();
+    setFormError(null);
+    if (!form.name.trim()) {
+      setFormError('Name is required.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const saved = await api.post<SaveResult>(API.APPLICATIONS.CREATE, { ...form });
+      showWarning(saved);
+      setForm(EMPTY_FORM);
+      setShowForm(false);
+      setTestStatus('untested');
+      await reloadList();
+    } catch (err) {
+      setFormError(err instanceof ApiError ? err.message : 'Failed to create application.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleTestConnection() {
+    setTestStatus('testing');
+    setTestMessage(null);
+    try {
+      const result = await api.post<{ status: string; fingerprint?: string }>(API.APPLICATIONS.TEST_CONNECTION, {
+        serverIp: form.serverIp,
+        sshUsername: form.sshUsername,
+        sshPassword: form.sshPassword,
+        sshHostKeyFingerprint: form.sshHostKeyFingerprint || undefined,
+      });
+      if (result.fingerprint) updateField('sshHostKeyFingerprint', result.fingerprint);
+      setTestStatus(result.status === 'CONFIRM_HOST_KEY' ? 'confirm' : 'verified');
+    } catch (err) {
+      setTestStatus('failed');
+      setTestMessage(err instanceof ApiError ? err.message : 'Connection failed.');
+    }
+  }
+
+  async function handleEditClick(app: ApplicationSummary) {
+    if (app.online) return;
+    setFormError(null);
+    setShowForm(false);
+    setTestStatus('untested');
+    setLoadingEdit(true);
+    setEditingId(app.id);
+    try {
+      const detail = await api.get<Record<string, unknown>>(API.APPLICATIONS.DETAIL(app.id));
+      setForm({
+        name: String(detail.name ?? ''),
+        serverIp: String(detail.serverIp ?? ''),
+        sshUsername: String(detail.sshUsername ?? ''),
+        sshPassword: '',
+        sshHostKeyFingerprint: '',
+        startScript: String(detail.startScript ?? ''),
+        emailStartMessage: String(detail.emailStartMessage ?? ''),
+        emailStopMessage: String(detail.emailStopMessage ?? ''),
+        emailExternalOnlineMessage: String(detail.emailExternalOnlineMessage ?? ''),
+        emailExternalOfflineMessage: String(detail.emailExternalOfflineMessage ?? ''),
+        smsStartMessage: String(detail.smsStartMessage ?? ''),
+        smsStopMessage: String(detail.smsStopMessage ?? ''),
+        smsExternalOnlineMessage: String(detail.smsExternalOnlineMessage ?? ''),
+        smsExternalOfflineMessage: String(detail.smsExternalOfflineMessage ?? ''),
+        stopScript: String(detail.stopScript ?? ''),
+        logScript: String(detail.logScript ?? ''),
+      });
+    } catch (err) {
+      onLoadError(err instanceof ApiError ? err.message : `Failed to load ${app.name} for editing.`);
+      setEditingId(null);
+    } finally {
+      setLoadingEdit(false);
+    }
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setForm(EMPTY_FORM);
+    setFormError(null);
+    setTestStatus('untested');
+  }
+
+  async function handleUpdate(e: FormEvent) {
+    e.preventDefault();
+    if (editingId === null) return;
+    setFormError(null);
+    if (!form.name.trim()) {
+      setFormError('Name is required.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const saved = await api.put<SaveResult>(API.APPLICATIONS.UPDATE(editingId), {
+        ...form,
+        // Left out when blank: the server then keeps what it has.
+        sshPassword: form.sshPassword || undefined,
+        sshHostKeyFingerprint: form.sshHostKeyFingerprint || undefined,
+      });
+      showWarning(saved);
+      cancelEdit();
+      await reloadList();
+    } catch (err) {
+      setFormError(
+        err instanceof ApiError ? err.message : 'Failed to update application. It may no longer be offline.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function openNew() {
+    if (editingId !== null) cancelEdit();
+    setShowForm(true);
+  }
+
+  /** Closing discards what was typed, so the SSH password does not stay in memory. */
+  function close() {
+    cancelEdit();
+    setShowForm(false);
+  }
+
+  return {
+    isOpen: showForm || (editingId !== null && !loadingEdit),
+    isEditing: editingId !== null,
+    values: form,
+    error: formError,
+    submitting,
+    testStatus,
+    testMessage,
+    updateField,
+    testConnection: handleTestConnection,
+    submit: editingId !== null ? handleUpdate : handleCreate,
+    openNew,
+    openEdit: handleEditClick,
+    cancelEdit,
+    close,
+  };
+}
+
+export type ApplicationFormController = ReturnType<typeof useApplicationForm>;
