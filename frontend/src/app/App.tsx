@@ -7,7 +7,7 @@ import { AuthProvider } from '@/auth/AuthContext';
 import { ThemeProvider } from '@/lib/theme';
 import { LoginPage } from '@/auth/LoginPage';
 import { RealChangePasswordPage } from '@/auth/ChangePasswordPage';
-import { DashboardPlaceholder } from '@/app/Dashboard';
+import { Dashboard } from '@/app/Dashboard';
 import { ApplicationsPage } from '@/app/ApplicationsPage';
 import { ApplicationDetailsPage } from '@/app/ApplicationDetailsPage';
 import { UsersPage } from '@/app/UsersPage';
@@ -66,7 +66,7 @@ function AppRoutes() {
         path="/"
         element={
           <RequireAuth>
-            <DashboardPlaceholder />
+            <Dashboard />
           </RequireAuth>
         }
       />

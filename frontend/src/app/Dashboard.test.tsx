@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DashboardPlaceholder as Dashboard } from '@/app/Dashboard';
+import { Dashboard } from '@/app/Dashboard';
 import { ApiError, api } from '@/api/client';
 import type { HealthLatest } from '@/health/types';
 import type { StatusEvent } from '@/lib/liveStream';
