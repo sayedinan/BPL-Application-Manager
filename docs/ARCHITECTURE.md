@@ -41,7 +41,7 @@ held only in the backend's memory.
 | `accountDeletion` | Rule that stops users deleting themselves |
 | `security` | Spring Security setup, request filters, roles and permissions |
 | `ratelimit` | Limits on login attempts and request rates |
-| `websocket` | Live connections: who may subscribe to what, limits, disconnecting |
+| `websocket` | Live connections: who may subscribe to what (`TopicAccess`), limits, sending updates (`WebSocketBroadcast`), disconnecting, and logout after the browser closes (`BrowserClosedLogout`) |
 | `common` | Shared errors and their HTTP responses (`GlobalExceptionHandler`), encryption of stored SSH passwords and health API keys (`SshCredentialCipher`), repeat-request protection |
 | `config` | SQLite dialect, password encoder, nightly backup |
 
@@ -184,8 +184,8 @@ One STOMP-over-WebSocket endpoint, `/ws`.
 | `/topic/application-logs/{id}` | new log line |
 | `/topic/audit-log` | new audit entry, sent after it is saved; admins only |
 
-`websocket/WebSocketAccessInterceptor` checks access when a browser subscribes
-and limits connections. Because the check happens only at subscribe time,
+`websocket/WebSocketAccessInterceptor` checks each subscription (with the rules
+in `TopicAccess`) and limits connections. Because the check happens only at subscribe time,
 `LiveSocketRegistry` closes sockets when access ends (for example logout or a
 role change). In the browser, `lib/liveStream.ts` keeps one connection for
 status and health and reconnects it.
