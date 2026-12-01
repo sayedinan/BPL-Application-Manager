@@ -3,8 +3,13 @@ package com.bpl.orderapp.admin.support;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.bpl.orderapp.admin.WatchtowerApplication;
+import com.bpl.orderapp.admin.application.Application;
+import com.bpl.orderapp.admin.application.ApplicationRepository;
 import com.bpl.orderapp.admin.user.User;
+import com.bpl.orderapp.admin.user.UserApplicationAssignment;
+import com.bpl.orderapp.admin.user.UserApplicationAssignmentRepository;
 import com.bpl.orderapp.admin.user.UserRepository;
+import java.net.InetAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -64,6 +69,25 @@ public final class TestApp implements AutoCloseable {
     }
 
     /** Returns the session cookie. */
+    /** An application that points at a documentation-only address, so nothing real is ever contacted. */
+    public long createApplication(String name) throws Exception {
+        Application app = new Application();
+        app.setName(name);
+        app.setServerIp(InetAddress.getByName("192.0.2.1"));
+        app.setSshUsername("ops");
+        app.setSshPasswordEnc("not-a-real-secret");
+        app.setSshHostKeyFingerprint("SHA256:test");
+        app.setStartScript("true");
+        app.setStopScript("true");
+        app.setLogScript("true");
+        return ctx.getBean(ApplicationRepository.class).save(app).getId();
+    }
+
+    public void assignApplication(UUID userId, long applicationId) {
+        ctx.getBean(UserApplicationAssignmentRepository.class)
+                .save(new UserApplicationAssignment(userId, applicationId));
+    }
+
     public String login(String username) throws Exception {
         HttpResponse<String> res = send(
                 "POST",
