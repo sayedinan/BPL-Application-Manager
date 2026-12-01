@@ -1,2 +1,5 @@
 # Bulk formatting commits, skipped by git blame. To use this file once per clone:
 #   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# style: format the frontend with Prettier
+0d94288f86aae2d6b42591f17872867e2ed0d444
