@@ -79,8 +79,9 @@ Also checked this time:
 - **Console and network:** the only failed request was `401 GET /api/v1/auth/me`
   before sign-in. Deliberately rejected input gave the expected 400, 401 and 409.
 
-A first attempt used port 5174, which the backend's CORS setting refuses, so the live
-connection failed with 403 there. That was the test setup, not the app.
+A first attempt used port 5174, whose origin the backend's live-connection check (dev setting
+`allowed-origins: http://localhost:5173`) refuses, so the live connection failed with
+403 there. That was the test setup, not the app.
 
 Still **not verified**, as before: anything that needs a target server (creating,
 editing and deleting an application, Test Connection, start and stop, application

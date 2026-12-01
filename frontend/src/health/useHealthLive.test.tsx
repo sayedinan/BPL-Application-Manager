@@ -1,5 +1,5 @@
 // Live health of one application: first load, live readings, the safety-net poll, and the graph samples.
-import { act, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useHealthLive } from './useHealthLive';
@@ -56,6 +56,8 @@ beforeEach(() => {
   vi.mocked(api.get).mockResolvedValue(reading(5) as never);
 });
 afterEach(() => {
+  // This project has no automatic cleanup, so hooks from earlier tests would stay mounted.
+  cleanup();
   vi.useRealTimers();
   vi.resetAllMocks();
 });
