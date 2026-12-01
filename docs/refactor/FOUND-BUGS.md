@@ -29,3 +29,5 @@ Problems are recorded here and fixed separately, with the owner's agreement.
 | 23 | Applications page, saving | A save that finishes late closes whichever form is open by then (like #17) | Same |
 | 24 | Application page | A late list answer can briefly show the previous application under the new address | Same |
 | 25 | Applications page, editing | The password must be typed again to save any change, because saving needs a connection test, although the server would keep the stored one | Reading the code while testing |
+| 26 | Health panel | The day figures ("Availability (1 day)") are loaded without a way to cancel. If the panel were reused for another application, a late answer could show the old application's figures | Review of batch 3C, code reading. Not reproduced |
+| 27 | Health panel | The "Polling" tooltip always says "every 10 seconds", whatever interval is set | Same |

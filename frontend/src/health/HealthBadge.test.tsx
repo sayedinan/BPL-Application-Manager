@@ -85,7 +85,7 @@ describe('describeHealth', () => {
     [reading({ checkedAt: null }), 'pending', 'Checking…'],
     [reading({ checkedAt: ago(61) }), 'offline', 'No recent data'],
     [reading({ maintenanceUntil: ago(-60), reachable: false }), 'pending', 'Maintenance'],
-  ])('describes %# as %s, %s', (health, tone, label) => {
+  ])('describes reading %# with tone %s and label %s', (health, tone, label) => {
     expect(describeHealth(health)).toEqual({ tone, label });
   });
 

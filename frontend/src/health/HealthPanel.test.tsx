@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { Badge } from '@/components/ui/Badge';
 import { HealthPanel } from './HealthPanel';
 import type { HealthHistory, HealthLatest, HealthSnapshot } from './types';
 import type { HealthLiveData, HealthSample } from './useHealthLive';
@@ -225,28 +226,18 @@ describe('Health panel: cards', () => {
 
   it.each([
     [40, '40 days', 'online'],
+    [31, '31 days', 'online'],
     [30, '30 days', 'pending'],
     [15, '15 days', 'pending'],
     [14, '14 days', 'error'],
     [-1, 'Expired', 'error'],
-  ])('shows a certificate with %i days left as %s', async (days, label) => {
+  ] as const)('shows a certificate with %i days left as "%s", in the %s colour', async (days, label, tone) => {
     await show(live(reading({ sslDaysRemaining: days })));
 
-    expect(section('Security certificate').getByText(label)).toBeTruthy();
-  });
-
-  it('colours the certificate by days left', async () => {
-    const colourOf = async (days: number) => {
-      await show(live(reading({ sslDaysRemaining: days })));
-      const label = days < 0 ? 'Expired' : `${days} days`;
-      const className = section('Security certificate').getByText(label).className;
-      cleanup();
-      return className;
-    };
-
-    const [fine, soon, urgent] = [await colourOf(40), await colourOf(30), await colourOf(14)];
-
-    expect(new Set([fine, soon, urgent]).size).toBe(3);
+    const shown = section('Security certificate').getByText(label);
+    cleanup();
+    render(<Badge tone={tone}>{label}</Badge>);
+    expect(shown.className).toBe(screen.getByText(label).className);
   });
 
   it('shows only web links, opened safely', async () => {

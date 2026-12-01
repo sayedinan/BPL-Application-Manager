@@ -1,4 +1,4 @@
-// The cards of the health panel. Each one is drawn only when the application reported what it shows.
+// The cards of the health panel. The panel draws each one only when the application reported what it shows.
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { Gauge } from './Gauge';
 import { Row, Section } from './HealthSection';

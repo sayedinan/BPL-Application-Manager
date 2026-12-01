@@ -56,7 +56,7 @@ export function HealthPanel({ applicationId, data }: { applicationId: number; da
   const { latest, samples, live, loading, error } = data;
 
   // The long-range chart is not pushed: its points cover minutes to hours,
-  // so a refresh every 30 s is plenty.
+  // so a refresh every minute is plenty.
   const loadHistory = useCallback(async () => {
     try {
       setHistory(await api.get<HealthHistory>(API.APPLICATIONS.HEALTH_HISTORY(applicationId, hours)));

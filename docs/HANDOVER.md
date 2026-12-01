@@ -120,10 +120,12 @@ without a review after each, stopping only when a decision is needed.
 
 1. The owner looks over staging; Claude has viewed the main pages.
 2. Stage 3 ([plan](superpowers/plans/2026-12-02-clean-code-stage-3.md)), the
-   frontend. Batches 3A (Users) and 3B (Applications) are done and reviewed.
-   Continue at batch 3C, `health/`. Staging runs `92b9cd7`, without the frontend
-   changes. **Ask the owner about found bug #21**: it can overwrite one
-   application with another one's settings.
+   frontend. Batches 3A (Users), 3B (Applications) and 3C (`health/`) are done
+   and reviewed. Continue at batch 3D: `app/Dashboard.tsx`, `ApplicationRow.tsx`,
+   `LogsBox.tsx`. Then 3E: the rest, the last 3 lint warnings, and a browser
+   walkthrough. Staging runs `92b9cd7`, without the frontend changes. **Ask the
+   owner about found bug #21**: it can overwrite one application with another
+   one's settings.
 
 ## Small review items still open
 
@@ -143,6 +145,11 @@ Left for the final check. None needs a change in how the app behaves.
   and the backup time zone; step 9 of start and stop in the architecture note;
   outdated `run.sh` and `run.bat`; a wrong screenshot number in the walkthrough.
 - From 2A: one live-feed test waits a fixed 400 ms.
+- From 3C: the history refresh for ranges up to one hour (30 s) is never used;
+  `MetricHistory`'s own 1-day refresh is not tested; `OpenMetrics` could live in
+  `MetricHistory.tsx`; `HealthCards.tsx` uses `?.` on values that cannot be
+  missing; `HealthPresentation` is exported but unused; the clipboard stub in
+  the settings tests is never removed.
 - From 3B, tests: the "no second create" test relies on its text check; some
   Applications tests cover less than their names; live health and the immediate
   history reload on going online or offline are not asserted.
