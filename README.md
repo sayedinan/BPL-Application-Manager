@@ -38,10 +38,10 @@ You need two terminals, both starting in the project folder.
 
 ### 1. Backend
 
-The backend needs `SSH_CIPHER_KEY`, a secret of **at least 32 characters** that
-encrypts the SSH passwords stored in the database. For local work, make one up
-and **keep using the same one**: with a different key, SSH passwords already
-saved in your local database cannot be decrypted.
+The backend needs `SSH_CIPHER_KEY`, a secret of **at least 32 characters**.
+Despite its name, it encrypts **both the SSH passwords and the health API
+keys** stored in the database. For local work, make one up and **keep using the
+same one**: with a different key, neither can be decrypted.
 
 Windows PowerShell:
 
@@ -98,8 +98,8 @@ Set these as environment variables. Never commit real values.
 | `DB_PATH` | required in production | Local default is `./data/bpl.db` |
 | `CORS_ORIGIN` | production | The address users open in the browser. Local default is `http://localhost:5173` |
 | `SERVER_PORT` | no | Local default 8080; Compose sets 8080 |
-| `MAIL_USERNAME`, `MAIL_PASSWORD` | no | No email is sent. See the health check note below |
-| `SMS_USER_ID`, `SMS_PASSWORD`, `SMS_BASE_URL` | no | SMS is not configured |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | no | No email is sent, **and no SMS either** (next row). See the health check note below |
+| `SMS_USER_ID`, `SMS_PASSWORD`, `SMS_BASE_URL` | no | No SMS is sent. **SMS also needs `MAIL_USERNAME`:** with SMS settings alone, no SMS alert is sent. `docker-compose.yml` does not pass `SMS_BASE_URL` to the container |
 | `ADMIN_PASSWORD_FILE` | no, read by the production profile | `/data/initial-admin-password.txt` |
 | `BACKUP_DIR` | no, read by the production profile | `/backups` |
 
@@ -186,8 +186,14 @@ Docker steps have not been run.
 4. `docker compose up -d --build`
 
 **Never delete the data volumes**; they hold the database and backups. Keep the
-production `SSH_CIPHER_KEY` safe and unchanged, or saved SSH passwords cannot
-be decrypted.
+production `SSH_CIPHER_KEY` safe and unchanged.
+
+> **A wrong or changed production key looks like an outage.** Saved SSH
+> passwords and health API keys can no longer be decrypted. Start, stop and log
+> reading fail. Every health check that uses an API key fails with `API key
+> could not be decrypted`, so after 2 failures those applications are marked
+> offline, audited as outside changes, and, if alerts are configured, alerts go
+> out. **Put the previous key back** and restart.
 
 These deploy steps come from the repository's files. They were **not run** while
 writing this README; only building the three images was checked.
@@ -200,7 +206,8 @@ writing this README; only building the three images was checked.
 | You see | Do this |
 |---|---|
 | `SSH_CIPHER_KEY is not set` when testing | Set it as shown above |
-| `ssh.cipher.key must be at least 32 characters` | Use a longer key |
+| `ssh.cipher.key must be at least 32 characters` ending in `got length=0` | The variable is not set in this terminal. Set it again: a new terminal does not keep it |
+| The same message with another length | Use a key of at least 32 characters. The test command does not check the length |
 | Port 8080 already in use | Stop that program if it is yours. Otherwise set `SERVER_PORT` to a free port and change both proxy targets in `frontend/vite.config.ts` to match. Do not commit that change |
 | The page loads but requests fail | Check that the backend is running and the proxy port matches |
 | `path to './data/bpl.db': ... does not exist` | Create the `backend/data` folder |

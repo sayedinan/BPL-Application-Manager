@@ -65,7 +65,9 @@ Changing Git history needs the owner's decision.
 - Run `docker compose up` or `down` on a computer with real data unless you mean
   to deploy, and never remove the data volumes.
 - Edit a database migration that has run.
-- Change the production `SSH_CIPHER_KEY`; saved SSH passwords depend on it.
+- Change the production `SSH_CIPHER_KEY`. Saved SSH passwords **and health API
+  keys** depend on it; a wrong key can mark applications offline and send alerts
+  ([README, Deploy](../README.md#deploy)).
 - Call `AuditWriter` inside a write transaction.
 - Add a real server, email address or phone number to a local or test setup.
 
