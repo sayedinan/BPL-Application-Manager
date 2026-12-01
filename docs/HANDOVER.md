@@ -98,8 +98,9 @@ On 2026-12-01 the owner asked for the remaining stages to be done in order,
 without a review after each, stopping only when a decision is needed.
 
 1. The owner signs in on staging and checks the dashboard and logs.
-2. Batch 2B-3 (`application`, `auth`), the riskiest: record the start and stop
-   flow and sign-in with tests first. Nothing after `df0b921` is on staging.
+2. Batch 2B-3 ([plan](superpowers/plans/2026-12-01-clean-code-stage-2b3.md)):
+   tasks 1 to 3 (`application`) are done, not yet reviewed. Continue at task 4,
+   `auth`. Nothing after `df0b921` is on staging.
 
 ## Small review items still open
 
