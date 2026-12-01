@@ -12,18 +12,27 @@ import { inputClass, labelClass } from './formStyles';
 
 interface NewUserModalProps {
   canCreateAdmin: boolean;
+  /** True while an account is being created, even by a form that was closed since. */
+  creating: boolean;
+  onCreatingChange: (creating: boolean) => void;
   onClose: () => void;
-  onCreated: (created: CreatedUser) => void;
+  /** Resolves when the list has been loaded again. */
+  onCreated: (created: CreatedUser) => Promise<void>;
 }
 
 /** The form for a new account. It starts empty each time, because closing it removes it. */
-export function NewUserModal({ canCreateAdmin, onClose, onCreated }: NewUserModalProps): JSX.Element {
+export function NewUserModal({
+  canCreateAdmin,
+  creating,
+  onCreatingChange,
+  onClose,
+  onCreated,
+}: NewUserModalProps): JSX.Element {
   const [newUsername, setNewUsername] = useState('');
   const [newFullName, setNewFullName] = useState('');
   const [newRole, setNewRole] = useState<Role>('USER');
   const [newEmail, setNewEmail] = useState('');
   const [newPhoneDigits, setNewPhoneDigits] = useState('');
-  const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState<string | null>(null); // server-side / duplicate errors
   const [usernameError, setUsernameError] = useState<string | null>(null);
   const [fullNameError, setFullNameError] = useState<string | null>(null);
@@ -61,7 +70,7 @@ export function NewUserModal({ canCreateAdmin, onClose, onCreated }: NewUserModa
     }
     if (hasError) return;
 
-    setCreating(true);
+    onCreatingChange(true);
     try {
       const path = newRole === 'USER' ? API.USERS.CREATE : '/users/create-admin';
       const res = await api.post<{ id: string; username: string; role: string; temporaryPassword: string }>(path, {
@@ -72,7 +81,7 @@ export function NewUserModal({ canCreateAdmin, onClose, onCreated }: NewUserModa
         phoneNumber: `8801${trimmedDigits}`,
         assignedApplicationIds: [],
       });
-      onCreated({ username: res.username, temporaryPassword: res.temporaryPassword });
+      await onCreated({ username: res.username, temporaryPassword: res.temporaryPassword });
     } catch (err) {
       const fe = fieldErrorsFrom(err);
       if (fe) {
@@ -84,7 +93,7 @@ export function NewUserModal({ canCreateAdmin, onClose, onCreated }: NewUserModa
         setFormError(describeApiError(err, 'Failed to create user.'));
       }
     } finally {
-      setCreating(false);
+      onCreatingChange(false);
     }
   }
 

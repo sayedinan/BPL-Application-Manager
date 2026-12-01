@@ -30,6 +30,11 @@ export function UsersPage(): JSX.Element {
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [pendingDelete, setPendingDelete] = useState<User | null>(null);
 
+  // Held here, not in the dialogs: closing a dialog does not cancel its request, and until that has
+  // finished, a reopened dialog must not send another.
+  const [creating, setCreating] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [createdResult, setCreatedResult] = useState<CreatedUser | null>(null);
 
@@ -105,11 +110,13 @@ export function UsersPage(): JSX.Element {
       {showForm && (
         <NewUserModal
           canCreateAdmin={canCreateAdmin}
+          creating={creating}
+          onCreatingChange={setCreating}
           onClose={() => setShowForm(false)}
-          onCreated={(created) => {
+          onCreated={async (created) => {
             setCreatedResult(created);
             setShowForm(false);
-            void loadUsers();
+            await loadUsers();
           }}
         />
       )}
@@ -154,10 +161,12 @@ export function UsersPage(): JSX.Element {
           user={editingUser}
           applications={applications}
           canCreateAdmin={canCreateAdmin}
+          saving={savingEdit}
+          onSavingChange={setSavingEdit}
           onClose={() => setEditingUser(null)}
-          onSaved={() => {
+          onSaved={async () => {
             setEditingUser(null);
-            void loadUsers();
+            await loadUsers();
           }}
         />
       )}

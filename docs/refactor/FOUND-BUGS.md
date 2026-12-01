@@ -20,3 +20,7 @@ Problems are recorded here and fixed separately, with the owner's agreement.
 | 14 | Statistics, "last ran" (`AuditLogReader.lastStartedAt`) | A failed or unconfirmed start also counts, because the result of the audit entry is not checked | Review of batch 2B-3, code reading. Not reproduced |
 | 15 | Sign-out and session age filter | The full session ID is written to the log at INFO level. A session ID works like a password while the session lives | Same |
 | 16 | Password change | If ending the other sessions fails after the new password is saved, the request errors, no success is audited and other sessions may stay signed in. The code before the refactor did the same | Same |
+| 17 | Users page | A create or save that finishes late closes whichever new-user or edit dialog is open by then, and what was typed there is lost | Review of batch 3A, code reading. Not reproduced |
+| 18 | Users page | A reload of the list that succeeds clears any error, so "delete failed" disappears within 15 seconds | Same |
+| 19 | Users page, "Copy password" | When the clipboard is blocked, the fallback does not check its result, so it can say "Copied" when nothing was copied | Same |
+| 20 | Users page | There is room for one temporary password. Creating another account replaces one that was not dismissed, and no screen offers to reset a password, although the server can | Same |

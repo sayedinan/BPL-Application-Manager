@@ -372,6 +372,56 @@ describe('Users page: editing', () => {
   });
 });
 
+// Closing a dialog does not cancel its request, so nothing else may be sent until it has finished.
+describe('Users page: a dialog closed while sending', () => {
+  /** A request that stays unanswered until `answer` is called. */
+  function unanswered(request: typeof api.post | typeof api.put) {
+    let answer: () => void = () => {};
+    vi.mocked(request).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = () => resolve({ username: 'newbie', temporaryPassword: 'tmp-secret' } as never);
+        }),
+    );
+    return async () => {
+      answer();
+      await flush();
+    };
+  }
+  const button = (name: RegExp) => dialog().getByRole<HTMLButtonElement>('button', { name });
+
+  it('does not let a second account be created', async () => {
+    const answer = unanswered(api.post);
+    await show();
+    await click('+ Add User');
+    fillNewUser();
+    await click('Create User', dialog());
+    await click('Close', dialog());
+
+    await click('+ Add User');
+
+    expect(button(/Creat/).disabled).toBe(true);
+    await answer();
+    await click('+ Add User');
+    expect(button(/Create User/).disabled).toBe(false);
+  });
+
+  it('does not let a second account be saved', async () => {
+    const answer = unanswered(api.put);
+    await show();
+    await click('Edit alice');
+    await click('Save', dialog());
+    await click('Cancel', dialog());
+
+    await click('Edit dave');
+
+    expect(button(/Sav/).disabled).toBe(true);
+    await answer();
+    await click('Edit dave');
+    expect(button(/Save/).disabled).toBe(false);
+  });
+});
+
 describe('Users page: deleting', () => {
   it('asks first, then deletes and reloads', async () => {
     await show();
