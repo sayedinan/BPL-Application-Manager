@@ -1,0 +1,183 @@
+// The uptime bars: the text they write, and how they load and draw.
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { DayAxis, DayStrip } from './DayStrip';
+import { UptimeBar } from './UptimeBar';
+import type { UptimeBars } from './types';
+import { barTitle, downRanges, lastMinute } from './uptimeFormat';
+import { api } from '@/api/client';
+
+vi.mock('@/api/client', () => ({ ApiError: class extends Error {}, api: { get: vi.fn() } }));
+
+const HOUR = 3600_000;
+const START = new Date(2026, 2, 1, 10, 0).getTime(); // local, so the text matches any time zone
+type Bar = UptimeBars['bars'][number];
+const bar = (more: Partial<Bar> = {}): Bar => ({
+  start: new Date(START).toISOString(),
+  end: new Date(START + HOUR).toISOString(),
+  checks: 12,
+  failedChecks: 0,
+  future: false,
+  slices: Array.from({ length: 12 }, () => [1, 0] as [number, number]),
+  ...more,
+});
+const body = (range: UptimeBars['range'], bars: Bar[], pct: number | null = 99.5): UptimeBars => ({
+  range,
+  timeZone: 'UTC',
+  checks: bars.reduce((n, b) => n + b.checks, 0),
+  failedChecks: 0,
+  availabilityPercent: pct,
+  bars,
+});
+const clock = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+
+describe('uptime text', () => {
+  it('says the last minute of a bar, not the first of the next', () => {
+    expect(lastMinute(bar()).getTime()).toBe(START + HOUR - 60_000);
+  });
+
+  it('merges neighbouring failed slices into one time range', () => {
+    const slices = Array.from(
+      { length: 12 },
+      (_, i) => [1, i === 3 || i === 4 || i === 11 ? 1 : 0] as [number, number],
+    );
+
+    expect(downRanges(bar({ slices }))).toEqual([
+      `${clock(START + 15 * 60_000)} – ${clock(START + 24 * 60_000)}`,
+      `${clock(START + 55 * 60_000)} – ${clock(START + 59 * 60_000)}`,
+    ]);
+  });
+
+  it('titles a bar by what happened in it', () => {
+    expect(barTitle(bar({ future: true }), true)).toContain('· not yet');
+    expect(barTitle(bar({ checks: 0 }), true)).toContain('· no data');
+    expect(barTitle(bar({ checks: 10, failedChecks: 1 }), true)).toContain('· 90.0% available');
+    expect(barTitle(bar(), true)).not.toContain('down');
+    expect(barTitle(bar({ checks: 10, failedChecks: 2, slices: [[1, 1]] }), true)).toContain('· down ');
+  });
+
+  it('titles a daily bar by its weekday', () => {
+    expect(barTitle(bar(), false)).toMatch(/^\w{3},? /);
+  });
+});
+
+describe('uptime bars', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.resetAllMocks();
+  });
+  const pass = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  it('draws one tick per hour, tall and red for a failed hour', async () => {
+    const bars = [bar(), bar({ failedChecks: 2 }), bar({ checks: 0 }), bar({ future: true })];
+    vi.mocked(api.get).mockResolvedValue(body('day', bars, 91.234) as never);
+
+    render(<DayStrip applicationId={7} />);
+    await pass();
+
+    expect(api.get).toHaveBeenCalledWith(expect.stringMatching(/^\/applications\/7\/health\/uptime\?range=day&tz=/));
+    const ticks = [...screen.getByRole('img').children].map((t) => t.className);
+    expect(ticks[0]).toContain('h-3 bg-ok');
+    expect(ticks[1]).toContain('h-5 bg-danger');
+    expect(ticks[2]).toContain('h-1 bg-rule');
+    expect(ticks[3]).toContain('h-px');
+    expect(screen.getByText('91.2% up').className).toContain('text-warn');
+    expect(screen.getByRole('img').getAttribute('aria-label')).toContain(
+      'Today: 91.2% available. Checks failed in the hours starting',
+    );
+  });
+
+  it.each([
+    [99, 'text-ok'],
+    [98.9, 'text-warn'],
+    [90, 'text-warn'],
+    [89.9, 'text-danger'],
+  ])('colours %s percent as %s', async (pct, tone) => {
+    vi.mocked(api.get).mockResolvedValue(body('day', [bar()], pct) as never);
+
+    render(<DayStrip applicationId={7} />);
+    await pass();
+
+    expect(screen.getByText(`${pct.toFixed(1)}% up`).className).toContain(tone);
+  });
+
+  it('says so when nothing was recorded yet', async () => {
+    vi.mocked(api.get).mockResolvedValue(body('day', [bar({ checks: 0 })], null) as never);
+
+    render(<DayStrip applicationId={7} />);
+    await pass();
+
+    expect(screen.getByText('—')).toBeTruthy();
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('Today: no checks recorded yet');
+  });
+
+  it('says when the history cannot be loaded, and keeps good data when a refresh fails', async () => {
+    vi.mocked(api.get).mockRejectedValue(new Error('down'));
+    render(<DayStrip applicationId={7} />);
+    await pass();
+    expect(screen.getByText('History unavailable')).toBeTruthy();
+    cleanup();
+
+    vi.mocked(api.get)
+      .mockResolvedValueOnce(body('day', [bar()]) as never)
+      .mockRejectedValue(new Error('down'));
+    render(<DayStrip applicationId={7} />);
+    await pass(60_000);
+
+    expect(screen.queryByText('History unavailable')).toBeNull();
+    expect(screen.getByText('99.5% up')).toBeTruthy();
+  });
+
+  it('refreshes every minute and stops when closed', async () => {
+    vi.mocked(api.get).mockResolvedValue(body('day', [bar()]) as never);
+    const { unmount } = render(<DayStrip applicationId={7} />);
+    await pass();
+
+    await pass(60_000);
+    expect(vi.mocked(api.get)).toHaveBeenCalledTimes(2);
+    unmount();
+    await pass(120_000);
+
+    expect(vi.mocked(api.get)).toHaveBeenCalledTimes(2);
+  });
+
+  it('has an hour axis', () => {
+    render(<DayAxis />);
+
+    expect(['00', '06', '12', '18'].every((h) => screen.getByText(h))).toBe(true);
+  });
+
+  it('shows the range chosen, with the matching labels and a note when empty', async () => {
+    vi.mocked(api.get).mockImplementation((path: string) =>
+      Promise.resolve(
+        (path.includes('range=week')
+          ? { ...body('week', [bar(), bar()], null), checks: 0 }
+          : body('day', [bar(), bar()])) as never,
+      ),
+    );
+    render(<UptimeBar applicationId={7} />);
+    await pass();
+    expect(screen.getByText('Availability 99.5%').className).toContain('text-ok');
+
+    fireEvent.click(screen.getByRole('button', { name: '7 days' }));
+    await pass();
+
+    expect(vi.mocked(api.get).mock.calls.at(-1)![0]).toMatch(/range=week/);
+    expect(screen.getByText('Availability —')).toBeTruthy();
+    expect(screen.getByText('Today')).toBeTruthy();
+    expect(screen.getByText('No checks recorded in this period yet.')).toBeTruthy();
+  });
+
+  it('shows empty slots until the range has loaded', async () => {
+    vi.mocked(api.get).mockReturnValue(new Promise(() => {}));
+    render(<UptimeBar applicationId={7} />);
+    await pass();
+
+    expect(screen.getByRole('img', { name: 'Availability, 1 day' }).children).toHaveLength(24);
+    fireEvent.click(screen.getByRole('button', { name: '30 days' }));
+    expect(screen.getByRole('img', { name: 'Availability, 30 days' }).children).toHaveLength(30);
+  });
+});

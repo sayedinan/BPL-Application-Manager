@@ -77,6 +77,9 @@ export function ToastProvider({ children }: { children: ReactNode }): JSX.Elemen
   );
 }
 
+// A hook beside its provider is how React context is usually written, and the hook is what every caller
+// imports. Moving it to another file would change many imports for no gain, so the rule is switched off here.
+// eslint-disable-next-line react-refresh/only-export-components
 export function useToast(): ToastApi {
   const ctx = useContext(ToastContext);
   if (!ctx) throw new Error('useToast must be used inside <ToastProvider>');
