@@ -68,7 +68,6 @@ public final class TestApp implements AutoCloseable {
         return ctx.getBean(UserRepository.class).save(u).getId();
     }
 
-    /** Returns the session cookie. */
     /** An application that points at a documentation-only address, so nothing real is ever contacted. */
     public long createApplication(String name) throws Exception {
         Application app = new Application();
@@ -88,6 +87,7 @@ public final class TestApp implements AutoCloseable {
                 .save(new UserApplicationAssignment(userId, applicationId));
     }
 
+    /** Signs in and returns the session cookie. */
     public String login(String username) throws Exception {
         HttpResponse<String> res = send(
                 "POST",

@@ -6,6 +6,11 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.session.web.http.CookieSerializer;
 import org.springframework.session.web.http.DefaultCookieSerializer;
 
+/**
+ * The session cookie, named {@code SESSION}. Page scripts cannot read it (HttpOnly) and it is not sent
+ * with requests from other sites (SameSite). Without "remember me" it ends with the browser; with it, it
+ * lasts 30 days.
+ */
 @Configuration
 public class SessionConfig {
 
