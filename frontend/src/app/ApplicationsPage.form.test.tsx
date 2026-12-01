@@ -108,6 +108,12 @@ describe('Applications page: list', () => {
     expect(buttonFor('Group for Billing').title).toBe('No group');
   });
 
+  it('asks for the list once when opened', async () => {
+    await show();
+
+    expect(vi.mocked(api.get).mock.calls).toEqual([['/applications']]);
+  });
+
   it('blocks editing and deleting while online', async () => {
     await show();
 

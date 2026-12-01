@@ -5,7 +5,7 @@ import type { ApplicationSummary, AppStats } from './types';
 interface StatusSectionProps {
   app: ApplicationSummary;
   stats: AppStats | null;
-  /** How long it has been running, or null while offline. */
+  /** How long it has been running, or null if offline or the start time is unusable. */
   runningTime: string | null;
 }
 

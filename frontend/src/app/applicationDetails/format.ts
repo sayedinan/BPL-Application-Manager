@@ -1,4 +1,5 @@
-// How times are written on one application’s page. A missing time is shown as a dash.
+// How times are written on one application’s page. Where there is no date or length to show, most of these give a
+// dash; `formatRunningTime` gives null.
 
 export function formatRunningTime(startedAt: string | null): string | null {
   if (!startedAt) return null;

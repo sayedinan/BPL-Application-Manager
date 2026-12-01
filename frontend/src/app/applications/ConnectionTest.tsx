@@ -12,8 +12,9 @@ interface ConnectionTestProps {
 }
 
 /**
- * The Test Connection button and its result. The first press shows the server's key and sends no
- * password; the second signs in, trusting that key.
+ * The Test Connection button and its result. While there is no fingerprint yet, a press only reads the
+ * server's key: the browser sends the password to Watchtower, which does not pass it to the server. Once
+ * a fingerprint is shown, a press signs in to the server, trusting that key.
  */
 export function ConnectionTest({ status: testStatus, message: testMessage, canTest, onTest }: ConnectionTestProps) {
   return (
