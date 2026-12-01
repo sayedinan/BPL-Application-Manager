@@ -45,9 +45,7 @@ export function Sparkline({
     <div>
       <div className="mb-1 flex justify-between gap-2 text-xs">
         <span className="font-medium text-ink">{label}</span>
-        <span className="text-muted">
-          {current === null ? 'no reading' : `${current.toFixed(decimals)}${unit}`}
-        </span>
+        <span className="text-muted">{current === null ? 'no reading' : `${current.toFixed(decimals)}${unit}`}</span>
       </div>
       <svg
         viewBox={`0 0 ${width} ${height}`}

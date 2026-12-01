@@ -30,7 +30,9 @@ export function MaintenanceModal({
   onClose: () => void;
 }): JSX.Element {
   const [from, setFrom] = useState(() => toLocalInput(current?.startsAt ? new Date(current.startsAt) : new Date()));
-  const [to, setTo] = useState(() => toLocalInput(current ? new Date(current.endsAt) : new Date(Date.now() + 3600_000)));
+  const [to, setTo] = useState(() =>
+    toLocalInput(current ? new Date(current.endsAt) : new Date(Date.now() + 3600_000)),
+  );
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState<'start' | 'end' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -153,7 +155,11 @@ export function MaintenanceModal({
             <Button variant="ghost" disabled={busy !== null} onClick={onClose}>
               Cancel
             </Button>
-            <Button loading={busy === 'start'} disabled={busy !== null && busy !== 'start'} onClick={() => void run('start')}>
+            <Button
+              loading={busy === 'start'}
+              disabled={busy !== null && busy !== 'start'}
+              onClick={() => void run('start')}
+            >
               {current ? 'Update' : 'Save maintenance'}
             </Button>
           </div>

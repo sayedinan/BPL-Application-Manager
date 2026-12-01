@@ -7,10 +7,7 @@ export function LogsPage(): JSX.Element {
 
   return (
     <div className="page">
-      <PageHeader
-        title="Logs"
-        description="Who did what, and what each application is writing. Updates live."
-      />
+      <PageHeader title="Logs" description="Who did what, and what each application is writing. Updates live." />
 
       <Card className="overflow-hidden">
         <LogsBox role={user?.role} />

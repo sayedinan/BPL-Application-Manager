@@ -41,11 +41,7 @@ function RunningFor({ startedAt }: { startedAt: string }): JSX.Element | null {
  * One plain line about the latest health reading, e.g. "Unreachable · 120 ms · checked 8s ago".
  * The health label is dropped when the status badge already says the same thing.
  */
-function healthLine(
-  health: HealthLatest | undefined,
-  healthLoaded: boolean,
-  badgeLabel: string,
-): string | null {
+function healthLine(health: HealthLatest | undefined, healthLoaded: boolean, badgeLabel: string): string | null {
   if (!health) return healthLoaded ? 'Health data unavailable' : null;
   if (!health.monitored) return 'Health not monitored';
   if (maintenanceActive(health)) {
@@ -125,7 +121,13 @@ export function ApplicationRow({
           </Link>
         </div>
         <p className="mt-0.5 text-xs text-muted md:truncate">
-          {app.online && app.startedAt ? <RunningFor startedAt={app.startedAt} /> : app.online ? 'Online' : 'Not running'}
+          {app.online && app.startedAt ? (
+            <RunningFor startedAt={app.startedAt} />
+          ) : app.online ? (
+            'Online'
+          ) : (
+            'Not running'
+          )}
           {line && <span> · {line}</span>}
         </p>
       </div>

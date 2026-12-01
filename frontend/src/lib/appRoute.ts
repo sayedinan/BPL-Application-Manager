@@ -6,10 +6,7 @@
 
 export const appPath = (name: string): string => `/apps/${encodeURIComponent(name)}`;
 
-export const findAppByName = <T extends { name: string }>(
-  apps: T[],
-  nameParam: string | undefined,
-): T | undefined => {
+export const findAppByName = <T extends { name: string }>(apps: T[], nameParam: string | undefined): T | undefined => {
   if (!nameParam) return undefined;
   const wanted = nameParam.toLowerCase();
   return apps.find((a) => a.name.toLowerCase() === wanted);

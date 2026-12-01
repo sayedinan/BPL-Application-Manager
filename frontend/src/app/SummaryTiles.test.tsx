@@ -10,12 +10,7 @@ afterEach(cleanup);
 describe('SummaryTiles', () => {
   it('shows four toggle buttons with their counts, marking the active one', () => {
     render(<SummaryTiles counts={counts} active="attention" onSelect={() => {}} />);
-    expect(tiles().map((b) => b.textContent)).toEqual([
-      'Applications5',
-      'Healthy3',
-      'Need attention2',
-      'Maintenance0',
-    ]);
+    expect(tiles().map((b) => b.textContent)).toEqual(['Applications5', 'Healthy3', 'Need attention2', 'Maintenance0']);
     expect(tiles().map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true', 'false']);
   });
 

@@ -66,16 +66,14 @@ export function Field({ label, hint, error, children }: FieldProps): JSX.Element
   );
 }
 
-export const Input = forwardRef<
-  HTMLInputElement,
-  InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }
->(function Input({ invalid = false, className = '', ...rest }, ref) {
-  return <input ref={ref} className={controlClass(invalid, className)} {...rest} />;
-});
+export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }>(
+  function Input({ invalid = false, className = '', ...rest }, ref) {
+    return <input ref={ref} className={controlClass(invalid, className)} {...rest} />;
+  },
+);
 
-export const Select = forwardRef<
-  HTMLSelectElement,
-  SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }
->(function Select({ invalid = false, className = '', ...rest }, ref) {
-  return <select ref={ref} className={controlClass(invalid, className)} {...rest} />;
-});
+export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }>(
+  function Select({ invalid = false, className = '', ...rest }, ref) {
+    return <select ref={ref} className={controlClass(invalid, className)} {...rest} />;
+  },
+);

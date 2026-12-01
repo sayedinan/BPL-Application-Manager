@@ -23,7 +23,15 @@ function ForbiddenPage() {
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center text-center px-4">
       <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-danger-bg text-danger">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <svg
+          width="26"
+          height="26"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
+        >
           <circle cx="12" cy="12" r="10" />
           <line x1="4.9" y1="4.9" x2="19.1" y2="19.1" />
         </svg>
@@ -51,18 +59,72 @@ function AdminPlus({ children }: { children: React.ReactNode }) {
   return user?.role === 'SYS_ADMIN' || user?.role === 'ADMIN' ? <>{children}</> : <ForbiddenPage />;
 }
 
-
 function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<RequireAuth><DashboardPlaceholder /></RequireAuth>} />
-      <Route path="/apps/:name" element={<RequireAuth><ApplicationDetailsPage /></RequireAuth>} />
-      <Route path="/applications" element={<RequireAuth><SysAdminOnly><ApplicationsPage /></SysAdminOnly></RequireAuth>} />
-      <Route path="/users" element={<RequireAuth><AdminPlus><UsersPage /></AdminPlus></RequireAuth>} />
-      <Route path="/logs" element={<RequireAuth><AdminPlus><LogsPage /></AdminPlus></RequireAuth>} />
+      <Route
+        path="/"
+        element={
+          <RequireAuth>
+            <DashboardPlaceholder />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/apps/:name"
+        element={
+          <RequireAuth>
+            <ApplicationDetailsPage />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/applications"
+        element={
+          <RequireAuth>
+            <SysAdminOnly>
+              <ApplicationsPage />
+            </SysAdminOnly>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/users"
+        element={
+          <RequireAuth>
+            <AdminPlus>
+              <UsersPage />
+            </AdminPlus>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/logs"
+        element={
+          <RequireAuth>
+            <AdminPlus>
+              <LogsPage />
+            </AdminPlus>
+          </RequireAuth>
+        }
+      />
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/change-password" element={<RequireAuth><RealChangePasswordPage /></RequireAuth>} />
-      <Route path="/force-change-password" element={<RequireAuth><Navigate to="/change-password" /></RequireAuth>} />
+      <Route
+        path="/change-password"
+        element={
+          <RequireAuth>
+            <RealChangePasswordPage />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/force-change-password"
+        element={
+          <RequireAuth>
+            <Navigate to="/change-password" />
+          </RequireAuth>
+        }
+      />
       <Route path="*" element={<Navigate to="/" />} />
     </Routes>
   );

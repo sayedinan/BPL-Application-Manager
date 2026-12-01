@@ -30,9 +30,7 @@ describe('apiFetch — 401 handling', () => {
   });
 
   it('redirects to /login on a 401 from a protected endpoint', async () => {
-    const fetchMock = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response(null, { status: 401 }));
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 401 }));
     assignMock.mockImplementation(() => {
       // In a real browser this would change window.location. In
       // jsdom, just record the call (no-op).
@@ -127,14 +125,16 @@ describe('apiFetch — non-401 error handling', () => {
 
   it('uses `message` when the error body has no `detail` (SSH connection test)', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(
-        JSON.stringify({ status: 'SSH_CONNECTION_FAILED', message: 'SSH host key fingerprint mismatch' }),
-        { status: 502, headers: { 'Content-Type': 'application/json' } },
-      ),
+      new Response(JSON.stringify({ status: 'SSH_CONNECTION_FAILED', message: 'SSH host key fingerprint mismatch' }), {
+        status: 502,
+        headers: { 'Content-Type': 'application/json' },
+      }),
     );
 
-    await expect(apiFetch('/applications/test-connection', { method: 'POST', body: {} }))
-      .rejects.toMatchObject({ status: 502, message: 'SSH host key fingerprint mismatch' });
+    await expect(apiFetch('/applications/test-connection', { method: 'POST', body: {} })).rejects.toMatchObject({
+      status: 502,
+      message: 'SSH host key fingerprint mismatch',
+    });
   });
 
   it('returns the parsed body on a 200 response', async () => {

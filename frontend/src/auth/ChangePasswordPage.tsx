@@ -30,14 +30,31 @@ export function RealChangePasswordPage(): JSX.Element {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    if (newPassword.length < 8) { setError('New password must be at least 8 characters.'); return; }
-    if (!/[a-z]/.test(newPassword) || !/[A-Z]/.test(newPassword) || !/\d/.test(newPassword) || !/[^A-Za-z0-9]/.test(newPassword)) {
+    if (newPassword.length < 8) {
+      setError('New password must be at least 8 characters.');
+      return;
+    }
+    if (
+      !/[a-z]/.test(newPassword) ||
+      !/[A-Z]/.test(newPassword) ||
+      !/\d/.test(newPassword) ||
+      !/[^A-Za-z0-9]/.test(newPassword)
+    ) {
       setError('New password must include an uppercase letter, a lowercase letter, a number, and a symbol.');
       return;
     }
-    if (newPassword !== confirmPassword) { setError('New password and confirmation do not match.'); return; }
-    if (newPassword === oldPassword) { setError('New password must differ from the current password.'); return; }
-    if (!user) { setError('Your session could not be verified. Please sign in again.'); return; }
+    if (newPassword !== confirmPassword) {
+      setError('New password and confirmation do not match.');
+      return;
+    }
+    if (newPassword === oldPassword) {
+      setError('New password must differ from the current password.');
+      return;
+    }
+    if (!user) {
+      setError('Your session could not be verified. Please sign in again.');
+      return;
+    }
     setSubmitting(true);
     try {
       const result = await api.post<ChangePasswordResponse>(
@@ -69,61 +86,61 @@ export function RealChangePasswordPage(): JSX.Element {
         </p>
       </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          <div>
-            <label htmlFor="oldPassword" className="block text-sm font-medium text-ink">
-              Current password
-            </label>
-            <input
-              id="oldPassword"
-              type="password"
-              autoComplete="current-password"
-              value={oldPassword}
-              onChange={(e) => setOldPassword(e.target.value)}
-              className={inputClass}
-              required
-              autoFocus
-            />
-          </div>
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <div>
+          <label htmlFor="oldPassword" className="block text-sm font-medium text-ink">
+            Current password
+          </label>
+          <input
+            id="oldPassword"
+            type="password"
+            autoComplete="current-password"
+            value={oldPassword}
+            onChange={(e) => setOldPassword(e.target.value)}
+            className={inputClass}
+            required
+            autoFocus
+          />
+        </div>
 
-          <div>
-            <label htmlFor="newPassword" className="block text-sm font-medium text-ink">
-              New password
-            </label>
-            <input
-              id="newPassword"
-              type="password"
-              autoComplete="new-password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              className={inputClass}
-              minLength={8}
-              required
-            />
-          </div>
+        <div>
+          <label htmlFor="newPassword" className="block text-sm font-medium text-ink">
+            New password
+          </label>
+          <input
+            id="newPassword"
+            type="password"
+            autoComplete="new-password"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            className={inputClass}
+            minLength={8}
+            required
+          />
+        </div>
 
-          <div>
-            <label htmlFor="confirmPassword" className="block text-sm font-medium text-ink">
-              Confirm new password
-            </label>
-            <input
-              id="confirmPassword"
-              type="password"
-              autoComplete="new-password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              className={inputClass}
-              minLength={8}
-              required
-            />
-          </div>
+        <div>
+          <label htmlFor="confirmPassword" className="block text-sm font-medium text-ink">
+            Confirm new password
+          </label>
+          <input
+            id="confirmPassword"
+            type="password"
+            autoComplete="new-password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            className={inputClass}
+            minLength={8}
+            required
+          />
+        </div>
 
-          {error && <Alert>{error}</Alert>}
+        {error && <Alert>{error}</Alert>}
 
-          <Button type="submit" loading={submitting} className="w-full">
-            {submitting ? 'Saving…' : 'Save new password'}
-          </Button>
-        </form>
+        <Button type="submit" loading={submitting} className="w-full">
+          {submitting ? 'Saving…' : 'Save new password'}
+        </Button>
+      </form>
     </div>
   );
 

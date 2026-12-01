@@ -70,56 +70,56 @@ export function LoginPage(): JSX.Element {
       <h1 className="mb-1 text-2xl font-bold tracking-tight text-ink">Sign in to Watchtower</h1>
       <p className="mb-6 text-sm text-muted">Use your account username and password.</p>
 
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          <div>
-            <label htmlFor="username" className="block text-sm font-semibold text-ink">
-              Username
-            </label>
-            <input
-              id="username"
-              name="username"
-              type="text"
-              autoComplete="username"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              disabled={submitting}
-              className={`mt-1 ${CONTROL}`}
-            />
-          </div>
-
-          <div>
-            <label htmlFor="password" className="block text-sm font-semibold text-ink">
-              Password
-            </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={submitting}
-              className={`mt-1 ${CONTROL}`}
-            />
-          </div>
-
-          <label className="flex min-h-6 items-center gap-2 text-sm text-ink">
-            <input
-              type="checkbox"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
-              disabled={submitting}
-              className="h-4 w-4 rounded border-field accent-brand-600"
-            />
-            Remember me
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <div>
+          <label htmlFor="username" className="block text-sm font-semibold text-ink">
+            Username
           </label>
+          <input
+            id="username"
+            name="username"
+            type="text"
+            autoComplete="username"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            disabled={submitting}
+            className={`mt-1 ${CONTROL}`}
+          />
+        </div>
 
-          {error && <Alert>{error}</Alert>}
+        <div>
+          <label htmlFor="password" className="block text-sm font-semibold text-ink">
+            Password
+          </label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            disabled={submitting}
+            className={`mt-1 ${CONTROL}`}
+          />
+        </div>
 
-          <Button type="submit" loading={submitting} className="w-full">
-            {submitting ? 'Signing in…' : 'Sign in'}
-          </Button>
-        </form>
+        <label className="flex min-h-6 items-center gap-2 text-sm text-ink">
+          <input
+            type="checkbox"
+            checked={rememberMe}
+            onChange={(e) => setRememberMe(e.target.checked)}
+            disabled={submitting}
+            className="h-4 w-4 rounded border-field accent-brand-600"
+          />
+          Remember me
+        </label>
+
+        {error && <Alert>{error}</Alert>}
+
+        <Button type="submit" loading={submitting} className="w-full">
+          {submitting ? 'Signing in…' : 'Sign in'}
+        </Button>
+      </form>
     </AuthLayout>
   );
 }

@@ -19,7 +19,10 @@ const MAX_INTERVAL = 300;
 function randomApiKey(): string {
   const bytes = new Uint8Array(32);
   crypto.getRandomValues(bytes);
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
 }
 
 /**
@@ -223,7 +226,9 @@ export function HealthSettingsModal({
             </label>
 
             <div>
-              <label className={labelClass} htmlFor="health-url">Health URL</label>
+              <label className={labelClass} htmlFor="health-url">
+                Health URL
+              </label>
               <input
                 id="health-url"
                 className={inputClass}
@@ -233,7 +238,6 @@ export function HealthSettingsModal({
                 autoComplete="off"
               />
             </div>
-
 
             <div>
               <div className="mb-1 flex items-center justify-between gap-2">
@@ -292,7 +296,9 @@ export function HealthSettingsModal({
 
             {isHttps && (
               <div>
-                <label className={labelClass} htmlFor="health-pin">Certificate fingerprint (self-signed only)</label>
+                <label className={labelClass} htmlFor="health-pin">
+                  Certificate fingerprint (self-signed only)
+                </label>
                 <input
                   id="health-pin"
                   className={inputClass}
@@ -306,14 +312,17 @@ export function HealthSettingsModal({
                   <summary className="cursor-pointer">How to get the fingerprint</summary>
                   <p className="mt-1">Run this on a server that can reach the application, then paste the result:</p>
                   <code className="mt-1 block break-all rounded-md bg-sunken p-2">
-                    openssl s_client -connect HOST:PORT {'</dev/null'} 2{'>'}/dev/null | openssl x509 -noout -fingerprint -sha256
+                    openssl s_client -connect HOST:PORT {'</dev/null'} 2{'>'}/dev/null | openssl x509 -noout
+                    -fingerprint -sha256
                   </code>
                 </details>
               </div>
             )}
 
             <div>
-              <label className={labelClass} htmlFor="health-interval">Check interval (seconds)</label>
+              <label className={labelClass} htmlFor="health-interval">
+                Check interval (seconds)
+              </label>
               <input
                 id="health-interval"
                 type="number"
@@ -324,7 +333,8 @@ export function HealthSettingsModal({
                 onChange={(e) => setIntervalValue(e.target.value)}
               />
               <p className={hintClass}>
-                Between {MIN_INTERVAL} and {MAX_INTERVAL}. The application counts as offline after two failed checks in a row.
+                Between {MIN_INTERVAL} and {MAX_INTERVAL}. The application counts as offline after two failed checks in
+                a row.
               </p>
             </div>
 
@@ -333,8 +343,12 @@ export function HealthSettingsModal({
                 {testResult.ok ? (
                   <>
                     Connected. The application reports <strong>{testResult.status}</strong>
-                    {testResult.responseMs !== null ? ` (HTTP ${testResult.httpStatus}, ${testResult.responseMs} ms)` : ''}.
-                    {testResult.sslDaysRemaining !== null && ` Certificate valid for ${testResult.sslDaysRemaining} more days.`}
+                    {testResult.responseMs !== null
+                      ? ` (HTTP ${testResult.httpStatus}, ${testResult.responseMs} ms)`
+                      : ''}
+                    .
+                    {testResult.sslDaysRemaining !== null &&
+                      ` Certificate valid for ${testResult.sslDaysRemaining} more days.`}
                   </>
                 ) : (
                   <>
@@ -354,8 +368,8 @@ export function HealthSettingsModal({
                   onChange={(e) => setSaveAnyway(e.target.checked)}
                 />
                 <span>
-                  Save without a successful test. A wrong address makes the application look offline and sends
-                  alerts, so only use this if the application is stopped on purpose.
+                  Save without a successful test. A wrong address makes the application look offline and sends alerts,
+                  so only use this if the application is stopped on purpose.
                 </span>
               </label>
             )}
@@ -365,7 +379,13 @@ export function HealthSettingsModal({
                 {configured &&
                   (confirmRemove ? (
                     <>
-                      <Button variant="danger" size="sm" loading={removing} disabled={busy && !removing} onClick={() => void handleRemove()}>
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        loading={removing}
+                        disabled={busy && !removing}
+                        onClick={() => void handleRemove()}
+                      >
                         Confirm remove
                       </Button>
                       <Button variant="ghost" size="sm" disabled={removing} onClick={() => setConfirmRemove(false)}>
@@ -379,7 +399,12 @@ export function HealthSettingsModal({
                   ))}
               </div>
               <div className="flex items-center gap-2">
-                <Button variant="secondary" loading={testing} disabled={busy && !testing} onClick={() => void handleTest()}>
+                <Button
+                  variant="secondary"
+                  loading={testing}
+                  disabled={busy && !testing}
+                  onClick={() => void handleTest()}
+                >
                   Test connection
                 </Button>
                 <Button loading={saving} disabled={needsTest || (busy && !saving)} onClick={() => void handleSave()}>
@@ -389,7 +414,8 @@ export function HealthSettingsModal({
             </div>
             {configured && confirmRemove && (
               <p className={hintClass}>
-                After removing, this application has no status checks, so it can't be started or stopped until health monitoring is set up again. An online application has to be stopped first.
+                After removing, this application has no status checks, so it can't be started or stopped until health
+                monitoring is set up again. An online application has to be stopped first.
               </p>
             )}
           </>

@@ -7,9 +7,7 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
   const { status, user } = useAuth();
   const { pathname } = useLocation();
   if (status === 'unknown') {
-    return (
-      <LoadingBlock className="min-h-[70vh]" />
-    );
+    return <LoadingBlock className="min-h-[70vh]" />;
   }
   if (status !== 'authenticated') return <Navigate to="/login" replace />;
   // SPEC §8.1: the server refuses everything else until the password is changed.

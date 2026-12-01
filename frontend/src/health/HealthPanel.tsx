@@ -88,9 +88,7 @@ function LiveIndicator({ live }: { live: boolean }): JSX.Element {
     <span
       className="inline-flex items-center gap-1.5 text-xs font-medium text-muted"
       title={
-        live
-          ? 'Readings arrive the moment each check finishes'
-          : 'Live connection is down; refreshing every 10 seconds'
+        live ? 'Readings arrive the moment each check finishes' : 'Live connection is down; refreshing every 10 seconds'
       }
     >
       <span className={`h-2 w-2 rounded-full ${live ? 'animate-pulse bg-ok' : 'bg-idle/60'}`} />
@@ -243,22 +241,27 @@ const METRICS: Record<
     live: (s: HealthSample) => number | null;
   }
 > = {
-  response: { label: 'Response time', unit: ' ms', decimals: 0, pick: (p) => p.avgResponseMs, live: (s) => s.responseMs },
+  response: {
+    label: 'Response time',
+    unit: ' ms',
+    decimals: 0,
+    pick: (p) => p.avgResponseMs,
+    live: (s) => s.responseMs,
+  },
   cpu: { label: 'CPU', unit: '%', decimals: 1, fixedMax: 100, pick: (p) => p.avgCpuPercent, live: (s) => s.cpu },
-  memory: { label: 'Memory', unit: '%', decimals: 1, fixedMax: 100, pick: (p) => p.avgMemoryPercent, live: (s) => s.memory },
+  memory: {
+    label: 'Memory',
+    unit: '%',
+    decimals: 1,
+    fixedMax: 100,
+    pick: (p) => p.avgMemoryPercent,
+    live: (s) => s.memory,
+  },
   disk: { label: 'Disk', unit: '%', decimals: 1, fixedMax: 100, pick: (p) => p.avgDiskPercent, live: (s) => s.disk },
 };
 
 /** Small chevron that opens or closes a metric's history graph. */
-function HistoryToggle({
-  open,
-  onClick,
-  label,
-}: {
-  open: boolean;
-  onClick: () => void;
-  label: string;
-}): JSX.Element {
+function HistoryToggle({ open, onClick, label }: { open: boolean; onClick: () => void; label: string }): JSX.Element {
   return (
     <button
       type="button"
@@ -334,9 +337,7 @@ function MetricHistory({
               fixedMax={m.fixedMax}
               decimals={m.decimals}
             />
-            <p className="text-xs text-muted">
-              Last {samples.length} checks, since you opened this page
-            </p>
+            <p className="text-xs text-muted">Last {samples.length} checks, since you opened this page</p>
           </>
         ) : (
           <p className="text-xs text-muted">Collecting readings… graph appears after two checks.</p>
@@ -351,9 +352,7 @@ function MetricHistory({
             fixedMax={m.fixedMax}
             decimals={m.decimals}
           />
-          <p className="text-xs text-muted">
-            {formatWhen(history.points[0].t)} to now · red marks show failed checks
-          </p>
+          <p className="text-xs text-muted">{formatWhen(history.points[0].t)} to now · red marks show failed checks</p>
         </>
       ) : history && history.hours === hours ? (
         <p className="text-xs text-muted">Not enough data yet.</p>
@@ -369,13 +368,7 @@ function MetricHistory({
  * The live readings are handed in (the page owns them, because its header
  * needs them too); the long-range history chart is loaded here.
  */
-export function HealthPanel({
-  applicationId,
-  data,
-}: {
-  applicationId: number;
-  data: HealthLiveData;
-}): JSX.Element {
+export function HealthPanel({ applicationId, data }: { applicationId: number; data: HealthLiveData }): JSX.Element {
   // The Availability row always covers the last day.
   const hours = 24;
   const [open, setOpen] = useState<Record<MetricKey, boolean>>({
@@ -421,7 +414,8 @@ export function HealthPanel({
   const startedAtMs = snap?.startedAt ? new Date(snap.startedAt).getTime() : null;
   const uptimeSeconds = startedAtMs !== null ? Math.max(0, (Date.now() - startedAtMs) / 1000) : null;
   const days = latest?.sslDaysRemaining ?? null;
-  const certTone: BadgeTone = days === null ? 'neutral' : days < 0 || days <= 14 ? 'error' : days <= 30 ? 'pending' : 'online';
+  const certTone: BadgeTone =
+    days === null ? 'neutral' : days < 0 || days <= 14 ? 'error' : days <= 30 ? 'pending' : 'online';
 
   return (
     <div className="space-y-4">
@@ -442,8 +436,7 @@ export function HealthPanel({
       ) : !latest || !latest.monitored ? (
         <Section title="Health">
           <p className="py-4 text-center text-sm text-muted">
-            Health monitoring is not set up for this application. A Sys.Admin can set it up from the
-            Applications page.
+            Health monitoring is not set up for this application. A Sys.Admin can set it up from the Applications page.
           </p>
         </Section>
       ) : (
@@ -471,8 +464,8 @@ export function HealthPanel({
               {uptimeSeconds !== null && <Row label="Running for">{formatDuration(uptimeSeconds)}</Row>}
               {history?.availabilityPercent != null && (
                 <Row label="Availability (1 day)">
-                  {history.availabilityPercent.toFixed(1)}% of checks passed ({history.failedChecks} of{' '}
-                  {history.checks} failed)
+                  {history.availabilityPercent.toFixed(1)}% of checks passed ({history.failedChecks} of {history.checks}{' '}
+                  failed)
                 </Row>
               )}
             </dl>
@@ -537,7 +530,10 @@ export function HealthPanel({
             <Section title="Connected systems">
               <ul className="divide-y divide-rule">
                 {snap.checks.map((c) => (
-                  <li key={c.name} className="flex items-center justify-between gap-3 py-2 text-sm first:pt-0 last:pb-0">
+                  <li
+                    key={c.name}
+                    className="flex items-center justify-between gap-3 py-2 text-sm first:pt-0 last:pb-0"
+                  >
                     <div className="min-w-0">
                       <p className="truncate font-medium text-ink">{c.name}</p>
                       {c.message && <p className="text-xs text-muted">{c.message}</p>}
@@ -598,12 +594,7 @@ export function HealthPanel({
                   const href = safeHref(snap.app?.links?.[key]);
                   return href ? (
                     <Row key={key} label={key === 'app' ? 'Application' : key === 'docs' ? 'Documentation' : 'Runbook'}>
-                      <a
-                        href={href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-accent hover:underline"
-                      >
+                      <a href={href} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
                         Open
                       </a>
                     </Row>
@@ -614,9 +605,7 @@ export function HealthPanel({
           )}
 
           <details className="overflow-hidden rounded-xl border border-rule bg-panel text-sm shadow-card dark:shadow-card-dark">
-            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-ink">
-              Technical details
-            </summary>
+            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-ink">Technical details</summary>
             <dl className="border-t border-rule bg-panel p-4">
               <Row label="HTTP status">{latest.httpStatus ?? '—'}</Row>
               <Row label="Failed checks in a row">{latest.consecutiveFailures ?? 0}</Row>

@@ -23,9 +23,11 @@ describe('LoginPage', () => {
       }),
     );
     render(
-      <ThemeProvider><MemoryRouter>
-        <LoginPage />
-      </MemoryRouter></ThemeProvider>,
+      <ThemeProvider>
+        <MemoryRouter>
+          <LoginPage />
+        </MemoryRouter>
+      </ThemeProvider>,
     );
 
     fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'ops' } });

@@ -92,7 +92,15 @@ export function UserMenu({ username, role, onLogout, email, phoneNumber }: UserM
             className="flex items-center gap-3 px-4 py-3 transition-theme hover:bg-sunken"
           >
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-sunken text-accent">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
                 <rect x="4" y="11" width="16" height="10" rx="2" />
                 <path d="M8 11V7a4 4 0 0 1 8 0v4" />
               </svg>
@@ -110,7 +118,15 @@ export function UserMenu({ username, role, onLogout, email, phoneNumber }: UserM
               onClick={onLogout}
               className="flex items-center gap-2 text-sm font-medium text-danger hover:underline"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
               </svg>
               Sign out

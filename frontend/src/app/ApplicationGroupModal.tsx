@@ -54,8 +54,8 @@ export function ApplicationGroupModal({
         {error && <Alert>{error}</Alert>}
 
         <p className="text-sm text-ink">
-          Applications in the same group are shown together on the Dashboard, with a "healthy" count for the
-          group. Applications without a group are listed under "Ungrouped".
+          Applications in the same group are shown together on the Dashboard, with a "healthy" count for the group.
+          Applications without a group are listed under "Ungrouped".
         </p>
 
         <div>
@@ -91,7 +91,11 @@ export function ApplicationGroupModal({
             <Button variant="ghost" disabled={busy} onClick={onClose}>
               Cancel
             </Button>
-            <Button loading={busy} disabled={!group.trim() || group.trim() === (currentGroup ?? '')} onClick={() => void save(group)}>
+            <Button
+              loading={busy}
+              disabled={!group.trim() || group.trim() === (currentGroup ?? '')}
+              onClick={() => void save(group)}
+            >
               Save
             </Button>
           </div>

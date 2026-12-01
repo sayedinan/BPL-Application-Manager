@@ -69,10 +69,7 @@ function formatWhen(iso: string | null): string {
 
 function BackLink(): JSX.Element {
   return (
-    <Link
-      to="/"
-      className="mb-3 inline-block py-1 text-sm font-semibold text-accent hover:underline"
-    >
+    <Link to="/" className="mb-3 inline-block py-1 text-sm font-semibold text-accent hover:underline">
       ← Dashboard
     </Link>
   );
@@ -158,9 +155,7 @@ export function ApplicationDetailsPage(): JSX.Element {
         <BackLink />
         <Card className="p-8 text-center">
           <h1 className="text-lg font-semibold text-ink">Application not found</h1>
-          <p className="mt-1 text-sm text-muted">
-            It may have been deleted, or it isn't assigned to you.
-          </p>
+          <p className="mt-1 text-sm text-muted">It may have been deleted, or it isn't assigned to you.</p>
         </Card>
       </div>
     );
@@ -234,11 +229,7 @@ export function ApplicationDetailsPage(): JSX.Element {
       )}
 
       {settingsOpen && (
-        <HealthSettingsModal
-          applicationId={app.id}
-          applicationName={app.name}
-          onClose={() => setSettingsOpen(false)}
-        />
+        <HealthSettingsModal applicationId={app.id} applicationName={app.name} onClose={() => setSettingsOpen(false)} />
       )}
 
       {error && <Alert className="mb-4">{error}</Alert>}
@@ -270,9 +261,7 @@ export function ApplicationDetailsPage(): JSX.Element {
                 </dl>
                 {stats.recentTransitions.length > 0 && (
                   <div className="mt-4 border-t border-rule pt-3">
-                    <p className="mb-2 text-sm font-semibold text-ink">
-                      Recent changes
-                    </p>
+                    <p className="mb-2 text-sm font-semibold text-ink">Recent changes</p>
                     <ul className="space-y-1.5">
                       {stats.recentTransitions.map((t) => (
                         <li key={`${t.at}-${t.online}`} className="flex items-center justify-between gap-2 text-xs">
