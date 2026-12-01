@@ -20,7 +20,10 @@ class AuditWriterActionGuardTest {
 
     private final AuditLogRepository repo = mock(AuditLogRepository.class);
     private final AuditWriter writer = new AuditWriter(
-            repo, mock(ApplicationRepository.class), new com.bpl.orderapp.admin.ratelimit.ClientAddress(false));
+            repo,
+            mock(ApplicationRepository.class),
+            new com.bpl.orderapp.admin.ratelimit.ClientAddress(false),
+            event -> {});
 
     @Test
     void unknownActionIsRejectedAndNothingIsSaved() {

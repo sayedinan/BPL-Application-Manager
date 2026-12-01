@@ -9,7 +9,9 @@ import org.springframework.stereotype.Component;
  * when {@code rate-limit.trust-forwarded-for} is on, which is safe only if the
  * backend is reachable solely through the reverse proxy: otherwise any client
  * could send a new fake address with each request. The proxy appends the address
- * it saw, so only the last entry is trustworthy.
+ * it saw, so only the last entry is trustworthy: a client can write the earlier
+ * ones itself. If another trusted proxy is ever put in front of the current one,
+ * this rule must change. The audit log records the same address.
  */
 @Component
 public class ClientAddress {

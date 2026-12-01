@@ -1,9 +1,16 @@
 package com.bpl.orderapp.admin.audit;
 
 import com.bpl.orderapp.admin.application.ApplicationRepository;
+import com.bpl.orderapp.admin.ratelimit.ClientAddress;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
-import java.util.*;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,22 +26,26 @@ import org.springframework.transaction.annotation.Transactional;
  * and AuditTransactionHazardTest.
  */
 public class AuditWriter {
+
+    private static final Logger log = LoggerFactory.getLogger(AuditWriter.class);
+
     private final AuditLogRepository auditLogRepository;
     private final ApplicationRepository applicationRepository;
-    private final com.bpl.orderapp.admin.ratelimit.ClientAddress clientAddress;
+    private final ClientAddress clientAddress;
+    private final ApplicationEventPublisher events;
 
     public AuditWriter(
             AuditLogRepository auditLogRepository,
             ApplicationRepository applicationRepository,
-            com.bpl.orderapp.admin.ratelimit.ClientAddress clientAddress) {
-        this.clientAddress = clientAddress;
+            ClientAddress clientAddress,
+            ApplicationEventPublisher events) {
         this.auditLogRepository = auditLogRepository;
         this.applicationRepository = applicationRepository;
+        this.clientAddress = clientAddress;
+        this.events = events;
     }
 
-    @org.springframework.beans.factory.annotation.Autowired
-    private org.springframework.context.ApplicationEventPublisher events;
-
+    /** These keys are removed from {@code detail}, so a password or secret can never reach the audit log. */
     private static final Set<String> SECRET_KEYS =
             Set.of("ssh_password_enc", "temporaryPassword", "password_hash", "password");
 
@@ -63,9 +74,10 @@ public class AuditWriter {
             "APPLICATION_OFFLINE",
             "TEST_CONNECTION");
 
-    /** Back-compat overload for any call site that genuinely has no
-     *  request in scope. Writes source_ip = NULL. Prefer the
-     *  HttpServletRequest overload below wherever a request is available. */
+    /**
+     * For events with no web request, so no source address is stored. When there is a request, use the
+     * version that takes it.
+     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void write(
             String actionType,
@@ -73,7 +85,7 @@ public class AuditWriter {
             String actorRole,
             Long targetAppId,
             String targetAppName,
-            java.util.UUID targetUserId,
+            UUID targetUserId,
             Map<String, Object> detail,
             String result) {
         insert(
@@ -96,7 +108,7 @@ public class AuditWriter {
             String actorRole,
             Long targetAppId,
             String targetAppName,
-            java.util.UUID targetUserId,
+            UUID targetUserId,
             Map<String, Object> detail,
             String result,
             HttpServletRequest request) {
@@ -116,7 +128,7 @@ public class AuditWriter {
     /** Writes an audit row with an explicit event time (used when the event is detected after the fact, e.g. browser closed). source_ip = NULL. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void writeAt(
-            java.time.Instant when,
+            Instant when,
             String actionType,
             String actorUsername,
             String actorRole,
@@ -142,8 +154,9 @@ public class AuditWriter {
         if (targetAppName == null && targetAppId != null) {
             try {
                 targetAppName = applicationRepository.findNameById(targetAppId).orElse(null);
-            } catch (Exception ignored) {
-                /* application already gone */
+            } catch (Exception e) {
+                // The entry matters more than the name, so it is written without one.
+                log.warn("Could not look up the name of application id={} for an audit entry", targetAppId, e);
             }
         }
         Map<String, Object> safe = detail == null ? new HashMap<>() : new HashMap<>(detail);
@@ -160,27 +173,11 @@ public class AuditWriter {
                 result,
                 sourceIp);
         auditLogRepository.save(entry);
-        if (events != null) { // null only when built by hand, outside Spring
-            events.publishEvent(entry);
-        }
+        // AuditBroadcaster sends it to live viewers, but only once the transaction has committed.
+        events.publishEvent(entry);
     }
 
-    /**
-     * Caddy is the ONLY reverse-proxy hop in front of this backend
-     * (client -> Caddy -> backend, per the Caddyfile). Caddy does
-     * NOT overwrite an inbound X-Forwarded-For; it APPENDS its own
-     * observed peer address to whatever the client sent. That means
-     * the first entry in this header is attacker-controlled (a
-     * client can send any X-Forwarded-For it likes), while the LAST
-     * entry is the address Caddy itself saw on the socket - the one
-     * value in this header that's actually trustworthy here. Taking
-     * the first entry (a common mistake) would let any caller spoof
-     * their audited source_ip. If another trusted proxy is ever
-     * added in front of Caddy, this must change to strip exactly
-     * that many trusted hops from the end instead of always taking
-     * the last one.
-     */
-    /** Same rule as rate limiting: X-Forwarded-For counts only behind a trusted proxy. */
+    /** The caller's address, decided by {@link ClientAddress}, the same rule rate limiting uses. */
     private String extractSourceIp(HttpServletRequest request) {
         return request == null ? null : clientAddress.of(request);
     }

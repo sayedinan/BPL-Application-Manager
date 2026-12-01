@@ -24,7 +24,7 @@ public class AuditBroadcaster {
     @TransactionalEventListener(fallbackExecution = true)
     public void onEntryWritten(AuditLog entry) {
         try {
-            template.convertAndSend("/topic/audit-log", (Object) AuditRows.of(entry));
+            template.convertAndSend("/topic/audit-log", AuditEntryResponse.from(entry));
         } catch (RuntimeException e) {
             // The entry is saved; a viewer sees it on the next reload.
             log.warn("Could not send audit entry {} to live viewers", entry.getId(), e);
