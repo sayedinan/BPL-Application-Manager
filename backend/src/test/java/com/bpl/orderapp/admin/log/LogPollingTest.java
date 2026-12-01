@@ -47,7 +47,12 @@ class LogPollingTest {
         when(viewers.countByTopicKey("1")).thenReturn(1L);
         SshCredentialCipher cipher = mock(SshCredentialCipher.class);
         poller = new LogPollingOrchestrator(
-                cipher, ssh, broadcast, apps, mock(ApplicationStatusStreakRepository.class), lines, viewers);
+                cipher,
+                ssh,
+                apps,
+                mock(ApplicationStatusStreakRepository.class),
+                new LogLineStore(lines, broadcast),
+                viewers);
     }
 
     @AfterEach
