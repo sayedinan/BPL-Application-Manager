@@ -16,14 +16,20 @@ interface EditUserModalProps {
   user: User;
   applications: Application[];
   canCreateAdmin: boolean;
+  /** True while an account is being saved, even by a dialog that was closed since. */
+  saving: boolean;
+  onSavingChange: (saving: boolean) => void;
   onClose: () => void;
-  onSaved: () => void;
+  /** Resolves when the list has been loaded again. */
+  onSaved: () => Promise<void>;
 }
 
 export function EditUserModal({
   user,
   applications,
   canCreateAdmin,
+  saving,
+  onSavingChange,
   onClose,
   onSaved,
 }: EditUserModalProps): JSX.Element {
@@ -34,7 +40,6 @@ export function EditUserModal({
   const [editPhoneDigits, setEditPhoneDigits] = useState(user.phone_number ? user.phone_number.slice(4) : '');
   const [editRole, setEditRole] = useState<Role>(user.role);
   const [editAssignedIds, setEditAssignedIds] = useState<number[]>(user.assignedApplicationIds ?? []);
-  const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [editErrors, setEditErrors] = useState<Record<string, string>>({});
 
@@ -55,7 +60,7 @@ export function EditUserModal({
     setEditErrors(errs);
     if (Object.keys(errs).length > 0) return;
 
-    setSavingEdit(true);
+    onSavingChange(true);
     setEditError(null);
     setEditErrors({});
     try {
@@ -67,13 +72,13 @@ export function EditUserModal({
         role: editRole,
         assignedApplicationIds: editAssignedIds,
       });
-      onSaved();
+      await onSaved();
     } catch (err) {
       const fe = fieldErrorsFrom(err);
       if (fe) setEditErrors(fe);
       else setEditError(describeApiError(err, 'Failed to update user.'));
     } finally {
-      setSavingEdit(false);
+      onSavingChange(false);
     }
   }
 
@@ -152,8 +157,8 @@ export function EditUserModal({
         {editError && <Alert className="mb-4">{editError}</Alert>}
 
         <div className="flex gap-2">
-          <Button onClick={handleSaveEdit} loading={savingEdit}>
-            {savingEdit ? 'Saving…' : 'Save'}
+          <Button onClick={handleSaveEdit} loading={saving}>
+            {saving ? 'Saving…' : 'Save'}
           </Button>
           <Button variant="secondary" onClick={onClose}>
             Cancel
