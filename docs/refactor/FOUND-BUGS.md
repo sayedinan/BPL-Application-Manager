@@ -6,3 +6,7 @@ Problems are recorded here and fixed separately, with the owner's agreement.
 |---|---|---|---|
 | 1 | `frontend/Dockerfile` | Docker warns `NoEmptyContinuation` (line 56); a future Docker version may reject it | `docker build` output |
 | 2 | `backend/Dockerfile` | The header comment targets an image under 150 MB; the built image is 481 MB | `docker images` after the baseline build |
+| 3 | `/actuator/health` | Returns `DOWN` (HTTP 503) when mail settings are unset, although compose treats mail as optional. The Caddy route exists so a monitor can watch this endpoint | Local run, dev profile: 503, with repeated `Mail health check failed` and `AuthenticationFailedException` in the log. Production profile not run |
+| 4 | `SysAdminSeeder.java` | The class comment says the first password is printed to stdout; the code writes it to a file and never logs it | Reading the code; confirmed by the local run |
+| 5 | `SysAdminSeeder.java` | Comment text is mis-encoded (shows `Â§` and similar) | Text search |
+| 6 | Dashboard, Admin role | With no applications, an Admin is told to "Ask an admin to assign you the applications", although Admins see all applications | Walkthrough, screenshot 11 |
