@@ -31,8 +31,7 @@ public class BplSQLiteDialect extends SQLiteDialect {
         return (SQLException e, String message, String sql) -> {
             int primary = e.getErrorCode() & 0xFF; // extended codes keep the primary code in the low byte
             if (primary == SQLITE_CONSTRAINT) {
-                String constraintName = null;
-                return new ConstraintViolationException(message, e, sql, constraintName);
+                return new ConstraintViolationException(message, e, sql, (String) null); // no constraint name
             }
             if (primary == SQLITE_BUSY || primary == SQLITE_LOCKED) {
                 return new LockAcquisitionException(message, e, sql);
