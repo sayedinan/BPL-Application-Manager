@@ -50,12 +50,31 @@ still in use or already replaced is **not known**. If it is real and in use,
 replace it first. Deleting the file does not remove it from past commits.
 Changing Git history needs the owner's decision.
 
+## Staging deployment, 2026-12-01
+
+Commit `df0b921` of this branch replaced `db_change` at `762ae40` on staging.
+
+- **Checked:** images built; health `UP`; front page and `/login` answered 200;
+  requests without sign-in were refused; a change request without the CSRF
+  header was refused; no backend errors, status changes or failed notifications
+  in the first minutes; database check ok with unchanged row counts in the four
+  tables counted; the login page loaded in a browser.
+- **Not checked:** anything after sign-in, real start and stop, email and SMS.
+- **Seen during the restart:** a few 502 responses for about 11 seconds.
+- **Before the switch:** the running images were tagged `rollback-762ae40`, and a
+  database backup `predeploy-762ae40.db` passed its integrity check. It is in the
+  backup volume, with a second copy on the server outside Docker.
+- **To roll back:** switch the server checkout to `db_change`, tag the
+  `rollback-762ae40` images as `latest`, run `docker compose up -d --no-build`,
+  and check health. The branch has no schema change, so do not restore the
+  database for a rollback; restoring would lose newer data.
+
 ## Not verified
 
 - Anything that needs a target server: connection test, start, stop, logs,
   health panels, maintenance, groups, assignments, live status.
 - Email and SMS delivery.
-- Running the containers together, and the deploy, backup and restore steps.
+- Restoring a backup, and rolling back a deployment.
 - The GitLab pipeline with these changes. `origin` is on GitHub and has no
   workflow there, so pushes to GitHub run no checks.
 - Coverage is still low in `ssh`, `status`, `application` and most of the
@@ -78,8 +97,8 @@ Changing Git history needs the owner's decision.
 On 2026-12-01 the owner asked for the remaining stages to be done in order,
 without a review after each, stopping only when a decision is needed.
 
-1. Write the plan for batch 2B: `ssh`, `status`, `websocket`, `security`, `user`,
-   `health`, `application`, `auth`.
+1. The owner signs in on staging and checks the dashboard and logs.
+2. Batch 2B-1.
 
 ## How to continue
 
