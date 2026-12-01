@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, PageHeader } from '@/components/ui/Card';
 import { LoadingBlock } from '@/components/ui/Spinner';
-import { maintenanceActive, maintenanceScheduled } from '@/health/HealthBadge';
+import { maintenanceActive, maintenanceScheduled } from '@/health/healthState';
 import { HealthPanel } from '@/health/HealthPanel';
 import { HealthSettingsModal } from '@/health/HealthSettingsModal';
 import { MaintenanceModal } from '@/health/MaintenanceModal';

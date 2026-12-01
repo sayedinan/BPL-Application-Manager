@@ -1,5 +1,5 @@
 import { Alert } from '@/components/ui/Alert';
-import { maintenanceActive, maintenanceScheduled } from '@/health/HealthBadge';
+import { maintenanceActive, maintenanceScheduled } from '@/health/healthState';
 import type { HealthLatest } from '@/health/types';
 
 /** The warning shown while a maintenance window is open, or is planned. */

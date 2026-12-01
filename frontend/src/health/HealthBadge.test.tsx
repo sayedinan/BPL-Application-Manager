@@ -2,14 +2,8 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  describeHealth,
-  HealthBadge,
-  healthIsStale,
-  maintenanceActive,
-  maintenanceScheduled,
-  timeAgo,
-} from './HealthBadge';
+import { describeHealth, healthIsStale, maintenanceActive, maintenanceScheduled, timeAgo } from './healthState';
+import { HealthBadge } from './HealthBadge';
 import type { HealthLatest } from './types';
 
 const NOW = new Date('2026-03-01T12:00:00Z');

@@ -6,6 +6,9 @@ import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { LoadingBlock } from '@/components/ui/Spinner';
+import { ApiKeyField } from './ApiKeyField';
+import { TestResultAlert } from './TestResultAlert';
+import { randomApiKey } from './randomApiKey';
 import type { HealthConfig, HealthTestResult } from './types';
 
 const inputClass = CONTROL;
@@ -14,16 +17,6 @@ const hintClass = 'mt-1 text-xs text-muted';
 
 const MIN_INTERVAL = 3;
 const MAX_INTERVAL = 300;
-
-/** A new random API key: 32 random bytes from the browser's secure generator, 43 URL-safe characters. */
-function randomApiKey(): string {
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  return btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-}
 
 /**
  * Sys.Admin form for an application's health endpoint. Everything here
@@ -239,60 +232,24 @@ export function HealthSettingsModal({
               />
             </div>
 
-            <div>
-              <div className="mb-1 flex items-center justify-between gap-2">
-                <label className="text-sm font-medium text-ink" htmlFor="health-key">
-                  API key
-                </label>
-                <button
-                  type="button"
-                  onClick={handleGenerate}
-                  className="text-xs font-medium text-accent hover:underline"
-                >
-                  Generate a random key
-                </button>
-              </div>
-              <input
-                id="health-key"
-                type="password"
-                className={inputClass}
-                value={apiKey}
-                onChange={(e) => {
-                  setApiKey(e.target.value);
-                  setRemoveKey(false);
-                  setGeneratedKey(null);
-                }}
-                placeholder={hasApiKey ? 'A key is saved — leave blank to keep it' : 'Optional'}
-                autoComplete="new-password"
-              />
-              {hasApiKey && (
-                <label className="mt-2 flex items-center gap-2 text-xs text-ink">
-                  <input
-                    type="checkbox"
-                    checked={removeKey}
-                    onChange={(e) => {
-                      setRemoveKey(e.target.checked);
-                      if (e.target.checked) setApiKey('');
-                    }}
-                  />
-                  Remove the saved key
-                </label>
-              )}
-              {generatedKey && apiKey === generatedKey && (
-                <div className="mt-2 rounded-lg border border-rule bg-sunken p-3">
-                  <code className="block break-all text-xs text-ink">{generatedKey}</code>
-                  <div className="mt-2 flex items-center justify-between gap-2">
-                    <p className="text-xs text-muted">
-                      Copy it now and give it to the application's team: after you save, it can't be shown again.
-                    </p>
-                    <Button size="sm" variant="secondary" onClick={() => void handleCopy()}>
-                      {copied ? 'Copied' : 'Copy'}
-                    </Button>
-                  </div>
-                </div>
-              )}
-              <p className={hintClass}>Sent as the X-API-Key header. It is stored encrypted and never shown again.</p>
-            </div>
+            <ApiKeyField
+              value={apiKey}
+              hasApiKey={hasApiKey}
+              removeKey={removeKey}
+              generatedKey={generatedKey}
+              copied={copied}
+              onChange={(value) => {
+                setApiKey(value);
+                setRemoveKey(false);
+                setGeneratedKey(null);
+              }}
+              onRemoveChange={(remove) => {
+                setRemoveKey(remove);
+                if (remove) setApiKey('');
+              }}
+              onGenerate={handleGenerate}
+              onCopy={() => void handleCopy()}
+            />
 
             {isHttps && (
               <div>
@@ -338,26 +295,7 @@ export function HealthSettingsModal({
               </p>
             </div>
 
-            {testResult && (
-              <Alert tone={testResult.ok ? (testResult.status === 'UP' ? 'success' : 'warning') : 'error'}>
-                {testResult.ok ? (
-                  <>
-                    Connected. The application reports <strong>{testResult.status}</strong>
-                    {testResult.responseMs !== null
-                      ? ` (HTTP ${testResult.httpStatus}, ${testResult.responseMs} ms)`
-                      : ''}
-                    .
-                    {testResult.sslDaysRemaining !== null &&
-                      ` Certificate valid for ${testResult.sslDaysRemaining} more days.`}
-                  </>
-                ) : (
-                  <>
-                    Test failed: {testResult.error ?? 'unknown problem'}
-                    {testResult.httpStatus !== null ? ` (HTTP ${testResult.httpStatus})` : ''}
-                  </>
-                )}
-              </Alert>
-            )}
+            {testResult && <TestResultAlert testResult={testResult} />}
 
             {enabled && !testPassed && (
               <label className="flex items-start gap-2 text-xs text-ink">
