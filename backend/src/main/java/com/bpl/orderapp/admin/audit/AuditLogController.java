@@ -8,6 +8,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+/**
+ * Reads the audit log, newest first, one page at a time. For Admins and Sys.Admins only. There is no way
+ * to change or delete entries: the database blocks it.
+ */
 @RestController
 @RequestMapping("/api/v1/audit-logs")
 @org.springframework.security.access.prepost.PreAuthorize("hasRole('SYS_ADMIN') or hasRole('ADMIN')")
@@ -24,7 +28,7 @@ public class AuditLogController {
     }
 
     @GetMapping
-    public ResponseEntity<Map<String, Object>> getAuditLogs(
+    public ResponseEntity<AuditPageResponse> getAuditLogs(
             @RequestParam(required = false) String from,
             @RequestParam(required = false) String to,
             @RequestParam(required = false) Long applicationId,
@@ -42,21 +46,8 @@ public class AuditLogController {
         Instant fromTs = parseOrNull(from, "from");
         Instant toTs = parseOrNull(to, "to");
 
-        AuditLogReader.Page result = auditLogReader.find(fromTs, toTs, applicationId, page, size);
-
-        List<Map<String, Object>> rows = new ArrayList<>();
-        for (AuditLog entry : result.items()) {
-            rows.add(AuditRows.of(entry));
-        }
-
-        long total = result.total();
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("items", rows);
-        body.put("page", page);
-        body.put("size", size);
-        body.put("total", total);
-        body.put("totalPages", (int) Math.ceil(total / (double) size));
-        return ResponseEntity.ok(body);
+        AuditLogReader.Page found = auditLogReader.find(fromTs, toTs, applicationId, page, size);
+        return ResponseEntity.ok(AuditPageResponse.of(found, page, size));
     }
 
     private Instant parseOrNull(String iso, String paramName) {
