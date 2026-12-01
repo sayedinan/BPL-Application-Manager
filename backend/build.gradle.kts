@@ -86,6 +86,11 @@ tasks.withType<JavaCompile> {
 tasks.withType<Test> {
     useJUnitPlatform()
 
+    // Notification times are formatted with the computer's language, and the expected
+    // email pages in the tests are English. Pinned so tests pass on any computer.
+    systemProperty("user.language", "en")
+    systemProperty("user.country", "US")
+
     // SSH_CIPHER_KEY is required by SshCredentialCipher at construction
     // time. There is intentionally NO default in this build script —
     // committing a key value, even a test-only one, would defeat the

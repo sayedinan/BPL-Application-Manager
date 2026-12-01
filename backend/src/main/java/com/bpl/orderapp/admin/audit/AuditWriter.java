@@ -45,7 +45,11 @@ public class AuditWriter {
         this.events = events;
     }
 
-    /** These keys are removed from {@code detail}, so a password or secret can never reach the audit log. */
+    /**
+     * A safety net, not a guarantee. Only these exact keys, and only at the top level of {@code detail},
+     * are removed. A secret under any other name, or inside a nested map or list, IS stored, and audit
+     * entries cannot be deleted. Never put a secret into {@code detail}.
+     */
     private static final Set<String> SECRET_KEYS =
             Set.of("ssh_password_enc", "temporaryPassword", "password_hash", "password");
 

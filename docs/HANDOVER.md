@@ -15,7 +15,7 @@ Cleaning the code in stages without intended behaviour changes:
 | Stage | State |
 |---|---|
 | 1. Safety net and handover basics | Done, accepted by the owner |
-| 2. Backend, one package at a time | Batch 2A done, waiting for the owner to review ([plan](superpowers/plans/2026-12-01-clean-code-stage-2a.md)). Batch 2B not planned yet |
+| 2. Backend, one package at a time | Batch 2A done and independently reviewed ([plan](superpowers/plans/2026-12-01-clean-code-stage-2a.md)). Batch 2B next |
 | 3. Frontend, one page at a time | Not started |
 | 4. Final check, including a real beginner following the guides | Not started |
 
@@ -74,6 +74,8 @@ Changing Git history needs the owner's decision.
 
 ## Next
 
-1. The owner reviews batch 2A.
-2. Write the plan for batch 2B: `ssh`, `status`, `websocket`, `security`, `user`,
+On 2026-12-01 the owner asked for the remaining stages to be done in order,
+without a review after each, stopping only when a decision is needed.
+
+1. Write the plan for batch 2B: `ssh`, `status`, `websocket`, `security`, `user`,
    `health`, `application`, `auth`.
