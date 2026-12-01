@@ -95,8 +95,8 @@ It does **not** check what the server really sends.
 ### React: components and state
 
 A **component** is a function that returns what to show. **State** is data that,
-when changed, makes React draw again. In `Dashboard.tsx`, `setApps(list)` saves
-the list of applications and the screen updates.
+when changed, makes React draw again. In `dashboard/useApplicationList.ts`, `setApps(list)`
+saves the list of applications and the screen updates.
 [React: quick start](https://react.dev/learn)
 
 ### React: effects
@@ -117,7 +117,7 @@ which finds things on screen the way a user would, by label or button name.
 
 ### 4a. Listing applications (start here)
 
-1. **Screen.** `loadApplications` in `frontend/src/app/Dashboard.tsx`:
+1. **Screen.** `loadApplications` in `frontend/src/app/dashboard/useApplicationList.ts`:
    ```ts
    const list = await api.get<ApplicationSummary[]>(API.APPLICATIONS.LIST);
    setApps(list);
@@ -146,7 +146,7 @@ Read the numbered steps in the
 [architecture guide](ARCHITECTURE.md#flow-start-or-stop-an-application) beside
 `run` in `StartStopFlow.java`. The permission check and the one-at-a-time lock
 are just before it, in `ApplicationController.java`. Start at the button:
-`handleStartStop` in `Dashboard.tsx`. Ask why each step is there:
+`handleStartStop` in `dashboard/useStartStop.ts`. Ask why each step is there:
 
 | Step | What could go wrong without it |
 |---|---|

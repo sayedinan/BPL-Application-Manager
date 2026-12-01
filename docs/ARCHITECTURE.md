@@ -61,7 +61,7 @@ new one.
 | `components/ui` | Reusable buttons, dialogs, form fields and similar |
 | `styles` | Global styles |
 
-`LogsBox.tsx` also subscribes to the log and audit topics.
+`LogsBox.tsx` (through `app/logs/useLogFeed.ts`) also subscribes to the log and audit topics.
 
 ## Flow: sign-in and every later request
 
@@ -99,7 +99,7 @@ The **server decides**. The frontend only hides what a user cannot use.
 
 ## Flow: list applications
 
-1. `app/Dashboard.tsx` calls `GET /api/v1/applications`.
+1. `app/Dashboard.tsx` (through `app/dashboard/useApplicationList.ts`) calls `GET /api/v1/applications`.
 2. `ApplicationController.list` asks `ApplicationRepository` for all
    applications (Admin, Sys.Admin) or only assigned ones (User), with status.
 3. It returns id, name, group, `online` and, if online, `startedAt`. No SSH or
@@ -131,7 +131,7 @@ apply results out of order.
 
 Start and stop share one flow. Code: `StartStopFlow.run`, called by
 `ApplicationController` after steps 2 and 3 below; what differs between the two is
-in `StartStopAction`. The browser side is `handleStartStop` in `app/Dashboard.tsx`.
+in `StartStopAction`. The browser side is `handleStartStop` in `app/dashboard/useStartStop.ts`.
 
 1. The browser sends `POST /api/v1/applications/{id}/start` (or `stop`) with a
    new `Idempotency-Key`.

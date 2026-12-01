@@ -159,7 +159,7 @@ export function LogsBox({ role }: { role?: string }) {
           aria-label={source === 'audit' ? 'Audit log entries' : 'Application log output'}
           className={`h-[60vh] min-h-[20rem] overflow-y-auto ${source === 'audit' ? 'bg-panel' : 'bg-brand-950'}`}
         >
-          {/* Measured by the ResizeObserver above to keep following as content grows. */}
+          {/* Measured by the ResizeObserver in `useFollowBottom` to keep following as content grows. */}
           <div ref={contentRef}>
             {source === 'audit' ? (
               <>

@@ -31,3 +31,5 @@ Problems are recorded here and fixed separately, with the owner's agreement.
 | 25 | Applications page, editing | The password must be typed again to save any change, because saving needs a connection test, although the server would keep the stored one | Reading the code while testing |
 | 26 | Health panel | The day figures ("Availability (1 day)") are loaded without a way to cancel. If the panel were reused for another application, a late answer could show the old application's figures | Review of batch 3C, code reading. Not reproduced |
 | 27 | Health panel | The "Polling" tooltip always says "every 10 seconds", whatever interval is set | Same |
+| 28 | Log viewer | The live connection starts at the same time as the stored history is loaded. When the history arrives it replaces everything, so a line or entry that arrived live a moment earlier is lost | Review of batch 3D, code reading. Not reproduced |
+| 29 | Log viewer, "Reconnect now" | It only restarts the live connection and does not load the history again, so lines missed during the outage are not filled in | Same |
