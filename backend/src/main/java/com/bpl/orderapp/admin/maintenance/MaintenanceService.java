@@ -9,14 +9,18 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+/**
+ * Stores maintenance windows and does the follow-up when one closes.
+ *
+ * <p>While a window is open, {@code StatusPollingOrchestrator} still records every change but sends no
+ * alert. If the application is still offline when the window closes, the alert is sent then, because
+ * no later change would trigger it. A window closes either when someone ends it or when its time is
+ * up. Both can happen at once, so whoever actually deletes the row does the follow-up, exactly once.
+ */
 @Component
 public class MaintenanceService {
 
     private static final Logger log = LoggerFactory.getLogger(MaintenanceService.class);
-
-    public static final int MIN_MINUTES = 5;
-    public static final int MAX_MINUTES = 1440;
-    public static final int MAX_DAYS_AHEAD = 30;
 
     private final ApplicationMaintenanceRepository maintenanceRepository;
     private final StatusPollingOrchestrator statusPolling;

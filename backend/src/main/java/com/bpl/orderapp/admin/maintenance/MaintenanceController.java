@@ -6,13 +6,11 @@ import com.bpl.orderapp.admin.common.NotFoundException;
 import com.bpl.orderapp.admin.security.AccessGuard;
 import com.bpl.orderapp.admin.security.Action;
 import jakarta.servlet.http.HttpServletRequest;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,15 +18,17 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
+/**
+ * Maintenance windows for one application. While a window is open, alerts about changes made outside
+ * the dashboard are held back (see {@link MaintenanceService}). Anyone who may start and stop the
+ * application may set its window.
+ */
 @RestController
 @RequestMapping("/api/v1/applications/{id}/maintenance")
 public class MaintenanceController {
 
     private static final Logger log = LoggerFactory.getLogger(MaintenanceController.class);
-
-    private static final int MAX_NOTE_LENGTH = 200;
 
     private final AccessGuard accessGuard;
     private final AuditWriter auditWriter;
@@ -46,65 +46,28 @@ public class MaintenanceController {
         this.applicationRepository = applicationRepository;
     }
 
+    /** The request body of PUT. The rules for these values are in {@link MaintenanceWindowRules}. */
     public record StartRequest(Instant startsAt, Instant endsAt, String note) {}
 
+    /** Schedules a window, or replaces the application's existing one. */
     @PutMapping
-    public ResponseEntity<Map<String, Object>> start(
-            @PathVariable Long id, @RequestBody StartRequest req, HttpServletRequest httpRequest) {
+    public ResponseEntity<MaintenanceWindowResponse> start(
+            @PathVariable Long id, @RequestBody StartRequest request, HttpServletRequest httpRequest) {
         AccessGuard.Caller caller = accessGuard.requireApplication(Action.CONTROL_APPLICATION, id);
+        // Looked up before the window is checked: a missing application answers 404, not 400.
         String appName = applicationName(id);
-
-        Instant now = Instant.now();
-        Instant endsAt = req.endsAt();
-        if (endsAt == null) {
-            throw badRequest("endsAt is required");
-        }
-        // No startsAt means "from now". A start a little in the past (slow clock) counts as now.
-        Instant startsAt = req.startsAt() == null ? now : req.startsAt();
-        if (startsAt.isBefore(now.minus(Duration.ofMinutes(5)))) {
-            throw badRequest("startsAt must not be in the past");
-        }
-        if (startsAt.isBefore(now)) {
-            startsAt = now;
-        }
-        if (startsAt.isAfter(now.plus(Duration.ofDays(MaintenanceService.MAX_DAYS_AHEAD)))) {
-            throw badRequest("startsAt must be within " + MaintenanceService.MAX_DAYS_AHEAD + " days");
-        }
-        long minutes = Duration.between(startsAt, endsAt).toMinutes();
-        if (!endsAt.isAfter(startsAt)
-                || minutes < MaintenanceService.MIN_MINUTES
-                || minutes > MaintenanceService.MAX_MINUTES) {
-            throw badRequest("The window must last between " + MaintenanceService.MIN_MINUTES + " minutes and "
-                    + (MaintenanceService.MAX_MINUTES / 60) + " hours, and end after it starts");
-        }
-        String note = cleanNote(req.note());
-
-        maintenanceService.start(id, startsAt, endsAt, note, caller.username());
-
-        Map<String, Object> detail = new LinkedHashMap<>();
-        detail.put("change", "maintenance_started");
-        detail.put("startsAt", startsAt.toString());
-        detail.put("endsAt", endsAt.toString());
-        if (note != null) {
-            detail.put("note", note);
-        }
-        audit(caller, id, appName, detail, httpRequest);
-
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("startsAt", startsAt.toString());
-        body.put("endsAt", endsAt.toString());
-        return ResponseEntity.ok(body);
+        MaintenanceWindow window =
+                MaintenanceWindowRules.resolve(request.startsAt(), request.endsAt(), request.note(), Instant.now());
+        maintenanceService.start(id, window.startsAt(), window.endsAt(), window.note(), caller.username());
+        audit(caller, id, appName, startedDetail(window), httpRequest);
+        return ResponseEntity.ok(MaintenanceWindowResponse.from(window));
     }
 
-    private static ResponseStatusException badRequest(String message) {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
-    }
-
+    /** Ends or cancels the window. Answers 204 even if there was none, and audits only a real change. */
     @DeleteMapping
     public ResponseEntity<Void> end(@PathVariable Long id, HttpServletRequest httpRequest) {
         AccessGuard.Caller caller = accessGuard.requireApplication(Action.CONTROL_APPLICATION, id);
         String appName = applicationName(id);
-
         if (maintenanceService.end(id)) {
             Map<String, Object> detail = new LinkedHashMap<>();
             detail.put("change", "maintenance_ended");
@@ -113,28 +76,22 @@ public class MaintenanceController {
         return ResponseEntity.noContent().build();
     }
 
+    private static Map<String, Object> startedDetail(MaintenanceWindow window) {
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("change", "maintenance_started");
+        detail.put("startsAt", window.startsAt().toString());
+        detail.put("endsAt", window.endsAt().toString());
+        if (window.note() != null) {
+            detail.put("note", window.note());
+        }
+        return detail;
+    }
+
     private String applicationName(Long applicationId) {
         return applicationRepository.findNameById(applicationId).orElseThrow(NotFoundException::new);
     }
 
-    private static String cleanNote(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        String note = raw.trim();
-        if (note.length() > MAX_NOTE_LENGTH) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "note must be at most " + MAX_NOTE_LENGTH + " characters");
-        }
-        for (int i = 0; i < note.length(); i++) {
-            if (Character.isISOControl(note.charAt(i))) {
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST, "note must not contain control characters or line breaks");
-            }
-        }
-        return note;
-    }
-
+    // The change is already saved, so a failed audit write is logged and does not fail the request.
     private void audit(
             AccessGuard.Caller caller,
             Long applicationId,
