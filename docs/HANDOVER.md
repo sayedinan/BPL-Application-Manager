@@ -16,7 +16,7 @@ Cleaning the code in stages without intended behaviour changes:
 | Stage | State |
 |---|---|
 | 1. Safety net and handover basics | Done, accepted by the owner |
-| 2. Backend, one package at a time | Batch 2A done and independently reviewed ([plan](superpowers/plans/2026-12-01-clean-code-stage-2a.md)). Batch 2B-1 in progress ([plan](superpowers/plans/2026-12-01-clean-code-stage-2b1.md)): task 1 of 6 done |
+| 2. Backend, one package at a time | Batch 2A done and independently reviewed ([plan](superpowers/plans/2026-12-01-clean-code-stage-2a.md)). Batch 2B-1 in progress ([plan](superpowers/plans/2026-12-01-clean-code-stage-2b1.md)): tasks 1 to 3 of 6 done |
 | 3. Frontend, one page at a time | Not started |
 | 4. Final check, including a real beginner following the guides | Not started |
 
@@ -98,7 +98,8 @@ On 2026-12-01 the owner asked for the remaining stages to be done in order,
 without a review after each, stopping only when a decision is needed.
 
 1. The owner signs in on staging and checks the dashboard and logs.
-2. Batch 2B-1, continuing at task 2 (record how status changes behave). Task 1
+2. Batch 2B-1, continuing at task 4 (`websocket`). Tasks 2 and 3 recorded and
+   restructured `status`. Task 1
    added `SshConnectionTest` with a local test SSH server. It is not on staging,
    which runs `df0b921`.
 
