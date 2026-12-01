@@ -1,0 +1,75 @@
+# Handover
+
+Updated 2026-12-01. Branch `refactor/clean-code`, started from `db_change`.
+Nothing on this branch has been pushed or merged by the refactor work.
+
+New here? Read the [README](../README.md), then the
+[learning guide](LEARNING-GUIDE.md).
+
+## The work in progress
+
+Cleaning the code in stages without intended behaviour changes:
+[design](superpowers/specs/2026-12-01-clean-code-refactor-design.md),
+[stage 1 plan](superpowers/plans/2026-12-01-clean-code-stage-1.md).
+
+| Stage | State |
+|---|---|
+| 1. Safety net and handover basics | Documents and baseline done. Formatting and its CI check are not done |
+| 2. Backend, one package at a time | Not started |
+| 3. Frontend, one page at a time | Not started |
+| 4. Final check, including a real beginner following the guides | Not started |
+
+No application logic has been changed.
+
+## Done in stage 1
+
+- [Baseline](refactor/baseline.md): tests, builds, coverage, Docker image builds.
+- [Walkthrough](refactor/walkthrough.md) of the screens on an empty database.
+- README, [architecture](ARCHITECTURE.md), [decisions](DECISIONS.md), learning
+  guide, this note, corrected folder READMEs, status lines on older documents.
+- Coverage tools: JaCoCo and `npm run test:coverage`.
+
+## Known problems
+
+See [refactor/FOUND-BUGS.md](refactor/FOUND-BUGS.md). Look first at:
+
+- **#7:** a fresh clone does not start until `backend/data` is created.
+- **#3:** the health check reports `DOWN` when mail is not configured (seen with
+  the local dev profile; production not tried).
+
+## Open security item
+
+`caddy_certs/server.key` is **tracked in Git**, although the folder is in
+`.gitignore`. `.gitlab-ci.yml` has a note to rotate the key and deal with it in
+history, and lets the secret scan fail until then. Whether the key is real,
+still in use or already replaced is **not known**. If it is real and in use,
+replace it first. Deleting the file does not remove it from past commits.
+Changing Git history needs the owner's decision.
+
+## Not verified
+
+- Anything that needs a target server: connection test, start, stop, logs,
+  health panels, maintenance, groups, assignments, live status.
+- Email and SMS delivery.
+- Running the containers together, and the deploy, backup and restore steps.
+- The GitLab pipeline with these changes. `origin` is on GitHub and has no
+  workflow there, so pushes to GitHub run no checks.
+- Coverage is low in `notification`, `maintenance`, `ssh`, `status`,
+  `application` and most of the frontend. Add tests before changing them.
+- No beginner has tried the guides yet.
+
+## Do not
+
+- Run `docker compose up` or `down` on a computer with real data unless you mean
+  to deploy, and never remove the data volumes.
+- Edit a database migration that has run.
+- Change the production `SSH_CIPHER_KEY`; saved SSH passwords depend on it.
+- Call `AuditWriter` inside a write transaction.
+- Add a real server, email address or phone number to a local or test setup.
+
+## Next
+
+1. The owner chooses formatter settings
+   (`docs/refactor/formatting-proposal.md`).
+2. Format, add the CI check, review stage 1.
+3. Write the stage 2 plan.
