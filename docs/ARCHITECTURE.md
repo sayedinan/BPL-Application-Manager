@@ -29,7 +29,7 @@ held only in the backend's memory.
 | Folder | Job |
 |---|---|
 | `application` | Applications: list, create, edit, delete, start, stop, statistics, connection test, groups, script checking (`ShellCheckValidator`) |
-| `status` | Decides whether each application is online (`StatusPollingOrchestrator`) and records changes |
+| `status` | Decides whether each application is online (`StatusPollingOrchestrator`) and records changes. `DashboardActions` remembers who pressed Start or Stop; `FlapDetector` limits repeated alerts |
 | `health` | Calls health endpoints, reads the answer, stores latest results and history, health settings API |
 | `maintenance` | Maintenance windows, during which external alerts are held back. The limits on a window are in `MaintenanceWindowRules` |
 | `log` | Reads application logs over SSH while someone is watching, and sends new lines to browsers |
