@@ -265,9 +265,9 @@ describe('Dashboard: the list', () => {
 describe('Dashboard: groups', () => {
   beforeEach(() => {
     apps = [
-      app(1, 'Alpha', true, 'Shop'),
-      app(2, 'Beta', true, 'Back office'),
-      app(3, 'Gamma', false, 'Back office'),
+      app(1, 'Alpha', true, 'Back office'),
+      app(2, 'Beta', true, 'Shop'),
+      app(3, 'Gamma', false, 'Shop'),
       app(4, 'Delta', true),
     ];
     health = { 1: reading(), 2: reading(), 3: reading({ reachable: false, status: null }), 4: reading() };
@@ -277,7 +277,8 @@ describe('Dashboard: groups', () => {
     await show();
 
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(['Back office', 'Shop', 'Ungrouped']);
+    // The group with a problem comes first even though 'Back office' sorts before 'Shop'.
+    expect(headings).toEqual(['Shop', 'Back office', 'Ungrouped']);
   });
 
   it('counts the healthy ones of each group', async () => {
@@ -285,10 +286,10 @@ describe('Dashboard: groups', () => {
 
     const summary = (heading: string) =>
       screen.getByRole('heading', { name: heading }).parentElement!.querySelector<HTMLElement>('.tabular')!;
-    expect(summary('Back office').textContent).toBe('1 of 2 healthy');
-    expect(summary('Back office').className).toContain('text-danger');
-    expect(summary('Shop').textContent).toBe('1 of 1 healthy');
-    expect(summary('Shop').className).toContain('text-ok');
+    expect(summary('Shop').textContent).toBe('1 of 2 healthy');
+    expect(summary('Shop').className).toContain('text-danger');
+    expect(summary('Back office').textContent).toBe('1 of 1 healthy');
+    expect(summary('Back office').className).toContain('text-ok');
   });
 
   it('shows no headings when nothing has a group', async () => {
