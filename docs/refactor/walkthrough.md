@@ -1,0 +1,52 @@
+# How the main screens behave before the refactor
+
+Checked 2026-12-01 in Chromium with `playwright-cli`, on an empty temporary
+database, dev profile, mail and SMS unset. Stages 3 and 4 repeat this list.
+Screenshots are in `screenshots/`; all accounts and contacts in them are fake.
+
+Port 8080 was in use on the test machine, so the backend ran with
+`SERVER_PORT=18080` and a temporary, uncommitted copy of `vite.config.ts` whose
+proxy pointed there.
+
+| Screen | Steps | Seen |
+|---|---|---|
+| Login | open `/` | Redirects to `/login` (01) |
+| Login | wrong password | "Incorrect username or password." (02) |
+| Forced password change | first sign-in, then open `/users` | Stays on `/change-password` (03) |
+| Password rules | too short; mismatch; contains username | Each is rejected with a message (04) |
+| Dashboard, Sys.Admin | no applications | "No applications yet" with "Add application" (05); dark mode works (16) |
+| Logs | open `/logs` | Audit log with filters, marked "Live"; failed and successful logins and the password change are listed (06) |
+| Applications | open, then "+ Add Application" | Empty list (07). "Test Connection" and "Create Application" are disabled on an empty form (10) |
+| Users | list, "+ Add User", empty submit | Required-field messages (08, 09) |
+| Users | duplicate username | "This username is already taken." |
+| Users | create a User, create an Admin | Temporary password shown once. Admins are created through `POST /api/v1/users/create-admin`, others through `POST /api/v1/users` |
+| Users | details, edit, delete | Dialogs open (13, 14, 15). Delete asks for confirmation; it was not confirmed. Edit was not saved |
+| User menu | open, sign out | "Change password" and "Sign out" (17). After sign-out, `/users` redirects to `/login` |
+| Unknown application | `/apps/missing` | "Application not found" |
+| Unknown route | `/nope` (Admin, User) | Redirects to the dashboard |
+
+## What each role sees
+
+| Role | Navigation | `/logs` | `/applications` | `/users` |
+|---|---|---|---|---|
+| Sys.Admin | Dashboard, Logs, Applications, Users | allowed | allowed | allowed |
+| Admin | Dashboard, Logs, Users (11) | allowed | access denied page | allowed |
+| User | Dashboard (12) | access denied page | access denied page | access denied page |
+
+## Console and network
+
+The only failed request recorded by the page listeners was
+`401 GET /api/v1/auth/me` before sign-in, which also appears as a console error.
+The listeners covered the Admin, User and final Sys.Admin passes; the earlier
+steps were not all captured. Rejected input (wrong password, duplicate
+username) is expected to return error responses.
+
+## Not verified
+
+These need a real or fake target server: creating, editing and deleting an
+application; Test Connection; start and stop; application logs; health panels,
+health settings, maintenance windows; application groups with applications;
+assigning applications to users; live status updates; email and SMS delivery.
+
+Resetting a user's password, confirming a delete, saving a user edit, the
+voluntary password change and small screen sizes were also not checked.
