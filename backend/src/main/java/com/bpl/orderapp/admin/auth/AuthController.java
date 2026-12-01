@@ -290,8 +290,8 @@ public class AuthController {
     }
 
     /**
-     * Tells the browser to drop the cookie now. Ending the session alone sends no cookie, so the browser
-     * would keep the old one. Name, path and HttpOnly must match the cookie set at sign-in.
+     * Tells the browser to drop the session cookie. When a session is ended, Spring Session does this
+     * too; adding it here also covers a request that has no live session to end.
      */
     private static Cookie expiredSessionCookie() {
         Cookie cookie = new Cookie("SESSION", "");

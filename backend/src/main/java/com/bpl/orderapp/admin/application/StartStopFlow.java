@@ -82,8 +82,11 @@ final class StartStopFlow {
         idempotencyService.checkAndStore(
                 idempotencyKey, accessGuard.currentCaller().userId(), id);
 
+        // getHostAddress(), not toString(): toString() would give "/10.0.0.5" and SSH would fail.
+        String host = app.getServerIp().getHostAddress();
+
         rememberWhoAsked(action, id);
-        if (!runScript(action, app, id)) {
+        if (!runScript(action, app, host, id)) {
             statusPolling.clearExpectedAction(id);
             auditFailure(action, id, "SSH_COMMAND_FAILED", httpRequest);
             Map<String, Object> body = new HashMap<>();
@@ -124,9 +127,7 @@ final class StartStopFlow {
     }
 
     /** True if the script ran and exited with 0. The scheduled health check is paused while it runs. */
-    private boolean runScript(StartStopAction action, Application app, Long id) {
-        // getHostAddress(), not toString(): toString() would give "/10.0.0.5" and SSH would fail.
-        String host = app.getServerIp().getHostAddress();
+    private boolean runScript(StartStopAction action, Application app, String host, Long id) {
         String user = app.getSshUsername();
         String encryptedPassword = app.getSshPasswordEnc();
         String fingerprint = app.getSshHostKeyFingerprint();

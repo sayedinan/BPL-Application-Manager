@@ -129,8 +129,9 @@ apply results out of order.
 
 ## Flow: start or stop an application
 
-Start and stop are the same shape. Code: `ApplicationController.doStart` and
-`doStop`; the browser side is `handleStartStop` in `app/Dashboard.tsx`.
+Start and stop share one flow. Code: `StartStopFlow.run`, called by
+`ApplicationController` after steps 2 and 3 below; what differs between the two is
+in `StartStopAction`. The browser side is `handleStartStop` in `app/Dashboard.tsx`.
 
 1. The browser sends `POST /api/v1/applications/{id}/start` (or `stop`) with a
    new `Idempotency-Key`.

@@ -98,6 +98,16 @@ of branches (before: 56.8% and 47.0%).
 | `user/dto` | 80.0% | 100.0% | 75.0% | 91.7% |
 | `health` | 53.1% | 86.5% | 47.4% | 77.4% |
 
+## After stage 2B-3 (2026-12-02), end of the backend
+
+All backend tests passed. Total: 90.1% of lines and 81.7% of branches (first
+baseline: 56.8% and 47.0%).
+
+| Package | Lines before | Lines after | Branches before | Branches after |
+|---|---|---|---|---|
+| `application` | 45.2% | 84.0% | 33.3% | 71.4% |
+| `auth` | 91.2% | 96.6% | 81.2% | 85.0% |
+
 ## What this means for stages 2 and 3
 
 `notification`, `maintenance`, `ssh`, `status`, `application` and most of the
