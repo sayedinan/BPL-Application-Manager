@@ -106,6 +106,32 @@ class WebSocketAccessInterceptorBrowserClosedTest {
     }
 
     @Test
+    void nothingHappensWhileAnotherTabIsStillConnected() {
+        Session normal = session(false, false);
+        when(sessions.findByPrincipalName("alice")).thenReturn(Map.of("normal", normal));
+        connect("ws1");
+
+        interceptor.recordBrowserClosed("alice", Instant.now());
+
+        verify(audit, never()).writeAt(any(), anyString(), anyString(), anyString(), any(), anyString());
+        verify(sessions, never()).deleteById(anyString());
+    }
+
+    @Test
+    void aSessionUsedSinceTheDropOrAlreadyExpiredIsKept() {
+        Instant droppedAt = Instant.parse("2026-12-01T10:00:00Z");
+        Session stillUsed = session(false, false);
+        when(stillUsed.getLastAccessedTime()).thenReturn(droppedAt.plusSeconds(1));
+        Session expired = session(true, false);
+        when(sessions.findByPrincipalName("alice")).thenReturn(Map.of("used", stillUsed, "expired", expired));
+
+        interceptor.recordBrowserClosed("alice", droppedAt);
+
+        verify(audit, never()).writeAt(any(), anyString(), anyString(), anyString(), any(), anyString());
+        verify(sessions, never()).deleteById(anyString());
+    }
+
+    @Test
     void rememberMeSession_isNotAuditedOrDeleted() {
         Session remembered = session(false, true);
         when(sessions.findByPrincipalName("alice")).thenReturn(Map.of("remembered", remembered));
