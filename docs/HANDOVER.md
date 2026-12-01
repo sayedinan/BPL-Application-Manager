@@ -98,7 +98,9 @@ On 2026-12-01 the owner asked for the remaining stages to be done in order,
 without a review after each, stopping only when a decision is needed.
 
 1. The owner signs in on staging and checks the dashboard and logs.
-2. Batch 2B-2 (`user`, `health`). Nothing after `df0b921` is on staging.
+2. Batch 2B-2 ([plan](superpowers/plans/2026-12-01-clean-code-stage-2b2.md)):
+   tasks 1 and 2 (`user`) are done. Continue at task 3, tests for the `health`
+   endpoints. Nothing after `df0b921` is on staging.
 
 ## Small review items still open
 

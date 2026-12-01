@@ -28,9 +28,8 @@ import java.util.List;
  * omitting the field entirely leaves the current value alone, same
  * "omit means keep existing" semantics as the SSH password field.
  *
- * <p>The caller must have the Admin+ role (per SPEC §4.3) to
- * reach this endpoint; the controller does not enforce the role
- * gate itself (the security filter chain does, when it lands).
+ * <p>Only Admins and Sys.Admins may send it: {@code UserController} checks that with
+ * {@code @PreAuthorize}.
  */
 public record UpdateUserRequest(
         @Size(max = 64)
