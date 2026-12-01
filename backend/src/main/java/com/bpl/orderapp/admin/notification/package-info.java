@@ -12,8 +12,9 @@
  *       JavaMailSender} over Gmail SMTP. Active when {@code
  *       spring.mail.username} is set.</li>
  *   <li>{@link SmsNotificationService} — the company's internal
- *       Durbar SMS gateway, via {@link DurbarSmsClient}. Active when
- *       {@code durbar.sms.user-id} is set. Every send attempt is
+ *       Durbar SMS gateway, via {@link DurbarSmsClient}. Active only
+ *       when both {@code durbar.sms.user-id} and {@code
+ *       spring.mail.username} are set. Every send attempt is
  *       logged to {@code sms_send_log} (V16), and a send failure
  *       triggers an escalation email via {@link
  *       EmailNotificationService#sendAdminAlert} so SMS failures

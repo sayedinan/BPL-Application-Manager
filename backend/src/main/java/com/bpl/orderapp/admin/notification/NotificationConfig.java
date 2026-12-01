@@ -33,9 +33,9 @@ import org.springframework.web.client.RestClient;
  * uses a SpEL expression instead, which explicitly checks for a
  * non-empty string after the placeholder is resolved.
  *
- * <p>Follows the same manual {@code @Bean}-wiring pattern as {@code
- * PasswordEncoderConfig} (this codebase does not use
- * {@code @Component} on service classes).
+ * <p>The services are created here with {@code @Bean} methods and are not marked {@code @Component},
+ * so that these conditions decide whether they exist. SMS beans are inside this class, so SMS needs the
+ * mail setting too.
  */
 @Configuration
 @ConditionalOnExpression("'${spring.mail.username:}' != ''")
