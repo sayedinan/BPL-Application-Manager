@@ -332,6 +332,18 @@ describe('Log viewer: following the newest line', () => {
     expect(screen.queryByRole('button', { name: 'Jump to latest' })).toBeNull();
   });
 
+  it('follows again once another log is chosen', async () => {
+    await show('USER');
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    scrollTo(100);
+    expect(screen.getByRole('button', { name: 'Jump to latest' })).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Log source'), { target: { value: 'app-2' } });
+    await flush();
+
+    expect(screen.queryByRole('button', { name: 'Jump to latest' })).toBeNull();
+  });
+
   it('keeps following while the reader is at the bottom', async () => {
     await show('USER');
     await act(() => vi.advanceTimersByTimeAsync(300));

@@ -2,14 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Client, ReconnectionTimeMode } from '@stomp/stompjs';
 import { api, ApiError } from '@/api/client';
 import { API } from '@/api/endpoints';
-import {
-  AUDIT_PAGE_SIZE,
-  MAX_LOG_LINES,
-  type ApplicationSummary,
-  type AuditLogRow,
-  type LogLineRow,
-  type LogSource,
-} from './types';
+import { AUDIT_PAGE_SIZE, MAX_LOG_LINES, type AuditLogRow, type LogLineRow, type LogSource } from './types';
 
 const latestLines = (lines: string[]) => lines.slice(-MAX_LOG_LINES);
 
@@ -135,5 +128,3 @@ export function useLogFeed(
 
   return { lines, auditRows, auditTotal, historyError, historyLoading, reconnectAttempt };
 }
-
-export type { ApplicationSummary };

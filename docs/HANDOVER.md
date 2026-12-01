@@ -120,12 +120,12 @@ without a review after each, stopping only when a decision is needed.
 
 1. The owner looks over staging; Claude has viewed the main pages.
 2. Stage 3 ([plan](superpowers/plans/2026-12-02-clean-code-stage-3.md)), the
-   frontend. Batches 3A (Users), 3B (Applications) and 3C (`health/`) are done
-   and reviewed. Continue at batch 3D: `app/Dashboard.tsx`, `ApplicationRow.tsx`,
-   `LogsBox.tsx`. Then 3E: the rest, the last 3 lint warnings, and a browser
-   walkthrough. Staging runs `92b9cd7`, without the frontend changes. **Ask the
-   owner about found bug #21**: it can overwrite one application with another
-   one's settings.
+   frontend. Batches 3A (Users), 3B (Applications), 3C (`health/`) and 3D
+   (Dashboard, log viewer) are done and reviewed. Continue at batch 3E: the rest
+   (`auth/`, `lib/`, `components/ui/`, shell files), the last 3 lint warnings, and
+   a browser walkthrough of every screen with a local temporary database.
+   Staging runs `92b9cd7`, without the frontend changes. **Ask the owner about
+   found bug #21**: it can overwrite one application with another one's settings.
 
 ## Small review items still open
 
@@ -145,6 +145,11 @@ Left for the final check. None needs a change in how the app behaves.
   and the backup time zone; step 9 of start and stop in the architecture note;
   outdated `run.sh` and `run.bat`; a wrong screenshot number in the walkthrough.
 - From 2A: one live-feed test waits a fixed 400 ms.
+- From 3D: no test for a stale history answer when the source is switched
+  quickly; `arrangeApplications` has no unit test of its own; `rows` is returned
+  but unused; the "scroll the page caused itself" test depends on frozen time;
+  the Dashboard health test does not pin the lower bound of its 10-second poll;
+  three different types are all called `ApplicationSummary`.
 - From 3C: the history refresh for ranges up to one hour (30 s) is never used;
   `MetricHistory`'s own 1-day refresh is not tested; `OpenMetrics` could live in
   `MetricHistory.tsx`; `HealthCards.tsx` uses `?.` on values that cannot be
