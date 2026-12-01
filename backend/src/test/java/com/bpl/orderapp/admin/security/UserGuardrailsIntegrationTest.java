@@ -2,6 +2,7 @@ package com.bpl.orderapp.admin.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.bpl.orderapp.admin.support.TestApp;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.util.UUID;
