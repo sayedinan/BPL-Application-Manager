@@ -42,7 +42,7 @@ final class SignInSession {
             oldSession.invalidate();
         }
 
-        // Must be set BEFORE the session is created: the cookie is written at that moment.
+        // Set before the session is saved, so that it is there when the cookie is written.
         if (remember) {
             httpRequest.setAttribute(SessionConfig.REMEMBER_ME_ATTR, Boolean.TRUE);
         }

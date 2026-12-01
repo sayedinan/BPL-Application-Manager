@@ -16,7 +16,7 @@ Cleaning the code in stages without intended behaviour changes:
 | Stage | State |
 |---|---|
 | 1. Safety net and handover basics | Done, accepted by the owner |
-| 2. Backend, one package at a time | Batch 2A done and independently reviewed ([plan](superpowers/plans/2026-12-01-clean-code-stage-2a.md)). Batches 2B-1 and 2B-2 done and independently reviewed ([2B-2 plan](superpowers/plans/2026-12-01-clean-code-stage-2b2.md)). 2B-1 ([plan](superpowers/plans/2026-12-01-clean-code-stage-2b1.md), [coverage](refactor/baseline.md#after-stage-2b-1-2026-12-01)) |
+| 2. Backend, one package at a time | Done. Each batch was independently reviewed. Plans: [2A](superpowers/plans/2026-12-01-clean-code-stage-2a.md), [2B-1](superpowers/plans/2026-12-01-clean-code-stage-2b1.md), [2B-2](superpowers/plans/2026-12-01-clean-code-stage-2b2.md), [2B-3](superpowers/plans/2026-12-01-clean-code-stage-2b3.md). [Coverage](refactor/baseline.md#after-stage-2b-3-2026-12-02-end-of-the-backend) |
 | 3. Frontend, one page at a time | Not started |
 | 4. Final check, including a real beginner following the guides | Not started |
 
@@ -98,9 +98,8 @@ On 2026-12-01 the owner asked for the remaining stages to be done in order,
 without a review after each, stopping only when a decision is needed.
 
 1. The owner signs in on staging and checks the dashboard and logs.
-2. Batch 2B-3 ([plan](superpowers/plans/2026-12-01-clean-code-stage-2b3.md)):
-   tasks 1 to 3 (`application`) are done, not yet reviewed. Continue at task 4,
-   `auth`. Nothing after `df0b921` is on staging.
+2. Stage 3, the frontend: tests first, one page or feature at a time. Nothing
+   after `df0b921` is on staging.
 
 ## Small review items still open
 
@@ -120,6 +119,14 @@ Left for the final check. None needs a change in how the app behaves.
   and the backup time zone; step 9 of start and stop in the architecture note;
   outdated `run.sh` and `run.bat`; a wrong screenshot number in the walkthrough.
 - From 2A: one live-feed test waits a fixed 400 ms.
+- From 2B-3, comments: `AuthController` overstates that timing hides which
+  usernames exist (it was not measured) and, like `MeResponse`, that "who am I"
+  reads everything from the database (the username comes from the session).
+  `StartStopFlow` says a success "is already audited"; the write is only
+  attempted. Start, stop and alert messages now log under `StartStopFlow`.
+- From 2B-3, tests: input order is not tested for editing; one test name claims
+  trimming it does not test; some failure paths of start and stop are only
+  partly checked.
 - From 2B-2, comments: in `UserUpdateService` (the class comment covers only
   updates; "every check" leaves out two made earlier; old wording about
   `canManageRow`, "active user" and blank email), `HealthConfigRules` (one check
@@ -131,7 +138,7 @@ Left for the final check. None needs a change in how the app behaves.
 
 ## How to continue
 
-Order: batch 2B-3 (`application`, `auth`), the frontend, then the final check.
+Order: the frontend, then the final check.
 Each batch: tests of current behaviour first, refactor, all checks, one
 independent review (on Sonnet, as the owner asked), documents, push. Ask the owner before fixing a found bug,
 deploying again, merging, rewriting history or replacing the TLS key. See "Open

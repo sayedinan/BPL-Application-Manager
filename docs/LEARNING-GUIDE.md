@@ -144,7 +144,8 @@ join `UserApplicationAssignment`?
 
 Read the numbered steps in the
 [architecture guide](ARCHITECTURE.md#flow-start-or-stop-an-application) beside
-`doStart` in `ApplicationController.java`. Start at the button:
+`run` in `StartStopFlow.java`. The permission check and the one-at-a-time lock
+are just before it, in `ApplicationController.java`. Start at the button:
 `handleStartStop` in `Dashboard.tsx`. Ask why each step is there:
 
 | Step | What could go wrong without it |

@@ -84,6 +84,7 @@ class AuthSessionAndAuditTest {
         assertThat(audit("nobody-here")).isEmpty();
     }
 
+    /** Checks the result only: both Spring Session and the controller clear the cookie. */
     @Test
     void signingOutEndsTheSessionAndClearsTheCookie() throws Exception {
         app.createUser("leaver", "USER", false);
