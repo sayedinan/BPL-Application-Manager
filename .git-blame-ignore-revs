@@ -3,3 +3,6 @@
 
 # style: format the frontend with Prettier
 0d94288f86aae2d6b42591f17872867e2ed0d444
+
+# style: format the backend with Spotless
+591f220cccc5a6bcb88bcb909c29f7288da052fe
