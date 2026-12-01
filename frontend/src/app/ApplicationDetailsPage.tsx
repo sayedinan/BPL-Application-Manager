@@ -1,70 +1,31 @@
-import { useCallback, useEffect, useState } from 'react';
+// One application’s page. The parts and the loading are in `applicationDetails/`.
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api, ApiError } from '@/api/client';
-import { API } from '@/api/endpoints';
 import { useAuth } from '@/auth/AuthContext';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, PageHeader } from '@/components/ui/Card';
 import { LoadingBlock } from '@/components/ui/Spinner';
-import { HealthPanel, Row, Section } from '@/health/HealthPanel';
-import { UptimeBar } from '@/health/UptimeBar';
 import { maintenanceActive, maintenanceScheduled } from '@/health/HealthBadge';
+import { HealthPanel } from '@/health/HealthPanel';
 import { HealthSettingsModal } from '@/health/HealthSettingsModal';
 import { MaintenanceModal } from '@/health/MaintenanceModal';
 import { useHealthLive } from '@/health/useHealthLive';
-import { findAppByName } from '@/lib/appRoute';
+import { formatRunningTime } from './applicationDetails/format';
+import { MaintenanceNotices } from './applicationDetails/MaintenanceNotices';
+import { StatusSection } from './applicationDetails/StatusSection';
+import { UptimeHistorySection } from './applicationDetails/UptimeHistorySection';
+import { useApplicationByName } from './applicationDetails/useApplicationByName';
+import { useApplicationStats } from './applicationDetails/useApplicationStats';
 
-interface ApplicationSummary {
-  id: number;
-  name: string;
-  online: boolean;
-  startedAt: string | null;
-}
-
-interface AppStats {
-  createdAt: string;
-  totalUptimeSeconds: number;
-  totalDowntimeSeconds: number;
-  currentlyOnline: boolean;
-  currentStreakStartedAt: string | null;
-  lastRanAt: string | null;
-  lastWentOnlineAt: string | null;
-  lastWentOfflineAt: string | null;
-  recentTransitions: { online: boolean; at: string }[];
-}
-
-function formatRunningTime(startedAt: string | null): string | null {
-  if (!startedAt) return null;
-  const ms = Date.now() - new Date(startedAt).getTime();
-  if (ms < 0) return null;
-  const totalSeconds = Math.floor(ms / 1000);
-  const d = Math.floor(totalSeconds / 86400);
-  const h = Math.floor((totalSeconds % 86400) / 3600);
-  const m = Math.floor((totalSeconds % 3600) / 60);
-  const s = totalSeconds % 60;
-  return `${d}d ${h}h ${m}m ${s}s`;
-}
-
-function formatDuration(totalSeconds: number): string {
-  if (!Number.isFinite(totalSeconds)) return '—';
-  const t = Math.max(0, Math.floor(totalSeconds));
-  const d = Math.floor(t / 86400);
-  const h = Math.floor((t % 86400) / 3600);
-  const m = Math.floor((t % 3600) / 60);
-  const s = t % 60;
-  return `${d}d ${h}h ${m}m ${s}s`;
-}
-
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString();
-}
-
-function formatWhen(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleString() : '—';
+/** Draws the page again every second, so that the running time counts up. */
+function useRerenderEverySecond(): void {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const clock = setInterval(() => setTick((n) => n + 1), 1000);
+    return () => clearInterval(clock);
+  }, []);
 }
 
 function BackLink(): JSX.Element {
@@ -88,66 +49,17 @@ export function ApplicationDetailsPage(): JSX.Element {
   const { name } = useParams();
   const { user } = useAuth();
 
-  // undefined = still loading, null = not in the list (deleted or no access)
-  const [app, setApp] = useState<ApplicationSummary | null | undefined>(undefined);
+  const { app, error } = useApplicationByName(name);
   const appId = app?.id ?? 0;
-  const [stats, setStats] = useState<AppStats | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [maintenanceOpen, setMaintenanceOpen] = useState(false);
-  const [, setTick] = useState(0);
 
-  const loadApp = useCallback(async () => {
-    try {
-      const list = await api.get<ApplicationSummary[]>(API.APPLICATIONS.LIST);
-      setApp(findAppByName(list, name) ?? null);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to load the application.');
-    }
-  }, [name]);
-
-  useEffect(() => {
-    // Navigating from one application to another: drop the old one's data
-    // so it never flashes under the new name.
-    setApp(undefined);
-    setStats(null);
-    void loadApp();
-    const timer = setInterval(() => void loadApp(), 5000);
-    return () => clearInterval(timer);
-  }, [loadApp]);
-
-  // Uptime history. Only asked for while the application is in the list: the
-  // stats endpoint fails for an application that no longer exists.
-  // Live health, owned here because the header needs the maintenance state too.
+  // Live health is read here because the header needs the maintenance state too.
   const healthLive = useHealthLive(appId, !!app);
-  const online = app ? app.online : null;
   const inMaintenance = maintenanceActive(healthLive.latest);
   const maintenanceIsScheduled = maintenanceScheduled(healthLive.latest);
-  useEffect(() => {
-    if (online === null) return;
-    let cancelled = false;
-    const loadStats = () =>
-      api
-        .get<AppStats>(API.APPLICATIONS.STATS(appId))
-        .then((s) => {
-          if (!cancelled) setStats(s);
-        })
-        .catch(() => {
-          // keep whatever we had; the card below shows a fallback
-        });
-    void loadStats();
-    const timer = setInterval(() => void loadStats(), 10000);
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-    };
-  }, [online, appId]);
-
-  useEffect(() => {
-    const clock = setInterval(() => setTick((n) => n + 1), 1000);
-    return () => clearInterval(clock);
-  }, []);
+  const stats = useApplicationStats(name, appId, app ? app.online : null);
+  useRerenderEverySecond();
 
   if (app === null) {
     return (
@@ -212,21 +124,7 @@ export function ApplicationDetailsPage(): JSX.Element {
         />
       )}
 
-      {inMaintenance && healthLive.latest?.maintenanceUntil && (
-        <Alert tone="warning" className="mb-4">
-          In maintenance until {new Date(healthLive.latest.maintenanceUntil).toLocaleString()}
-          {healthLive.latest.maintenanceBy ? ` (started by ${healthLive.latest.maintenanceBy})` : ''}. Offline and
-          online alerts are held back.
-          {healthLive.latest.maintenanceNote ? ` Note: ${healthLive.latest.maintenanceNote}` : ''}
-        </Alert>
-      )}
-
-      {maintenanceIsScheduled && healthLive.latest?.maintenanceStartsAt && healthLive.latest.maintenanceUntil && (
-        <Alert tone="warning" className="mb-4">
-          Maintenance scheduled from {new Date(healthLive.latest.maintenanceStartsAt).toLocaleString()} to{' '}
-          {new Date(healthLive.latest.maintenanceUntil).toLocaleString()}. Alerts are held back only during that time.
-        </Alert>
-      )}
+      <MaintenanceNotices latest={healthLive.latest} />
 
       {settingsOpen && (
         <HealthSettingsModal applicationId={app.id} applicationName={app.name} onClose={() => setSettingsOpen(false)} />
@@ -236,47 +134,8 @@ export function ApplicationDetailsPage(): JSX.Element {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-1">
-          <Section title="Status">
-            <dl>
-              <Row label="State">{app.online ? 'Online' : 'Offline'}</Row>
-              <Row label="Started">{formatWhen(app.startedAt)}</Row>
-              {runningTime && <Row label="Running for">{runningTime}</Row>}
-              {stats && <Row label="Added">{formatDate(stats.createdAt)}</Row>}
-            </dl>
-          </Section>
-
-          <Section title="Uptime history">
-            {stats ? (
-              <>
-                <UptimeBar applicationId={app.id} />
-                <dl className="mt-4 border-t border-rule pt-3">
-                  <Row label="Total uptime">{formatDuration(stats.totalUptimeSeconds)}</Row>
-                  <Row label="Total downtime">{formatDuration(stats.totalDowntimeSeconds)}</Row>
-                  <Row label="Last ran">{stats.lastRanAt ? formatWhen(stats.lastRanAt) : 'Never'}</Row>
-                  <Row label={stats.currentlyOnline ? 'Online since' : 'Offline since'}>
-                    {formatWhen(stats.currentStreakStartedAt)}
-                  </Row>
-                  <Row label="Last went online">{formatWhen(stats.lastWentOnlineAt)}</Row>
-                  <Row label="Last went offline">{formatWhen(stats.lastWentOfflineAt)}</Row>
-                </dl>
-                {stats.recentTransitions.length > 0 && (
-                  <div className="mt-4 border-t border-rule pt-3">
-                    <p className="mb-2 text-sm font-semibold text-ink">Recent changes</p>
-                    <ul className="space-y-1.5">
-                      {stats.recentTransitions.map((t) => (
-                        <li key={`${t.at}-${t.online}`} className="flex items-center justify-between gap-2 text-xs">
-                          <Badge tone={t.online ? 'online' : 'offline'}>{t.online ? 'Online' : 'Offline'}</Badge>
-                          <span className="text-muted">{formatWhen(t.at)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </>
-            ) : (
-              <LoadingBlock label="Loading history…" className="justify-start py-1" />
-            )}
-          </Section>
+          <StatusSection app={app} stats={stats} runningTime={runningTime} />
+          <UptimeHistorySection applicationId={app.id} stats={stats} />
         </div>
 
         <div className="lg:col-span-2">
