@@ -3,13 +3,12 @@ package com.bpl.orderapp.admin.health;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.stereotype.Component;
-
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.stereotype.Component;
 
 /**
  * Turns the JSON body of a standard-contract health response
@@ -65,8 +64,7 @@ public class ContractParser {
 
         String rawStatus = text(root, "status");
         if (!HealthStatus.isValid(rawStatus)) {
-            throw new InvalidHealthResponseException(
-                "status is missing or not one of UP, DEGRADED, DOWN, UNKNOWN");
+            throw new InvalidHealthResponseException("status is missing or not one of UP, DEGRADED, DOWN, UNKNOWN");
         }
 
         Instant timestamp = instant(root, "timestamp");
@@ -82,24 +80,24 @@ public class ContractParser {
 
         // ---- optional parts ----
         HealthSnapshot.App app = new HealthSnapshot.App(
-            appName,
-            text(appNode, "description"),
-            text(appNode, "environment"),
-            text(appNode, "version"),
-            text(appNode, "owner"),
-            text(appNode, "contact"),
-            links(object(appNode, "links")));
+                appName,
+                text(appNode, "description"),
+                text(appNode, "environment"),
+                text(appNode, "version"),
+                text(appNode, "owner"),
+                text(appNode, "contact"),
+                links(object(appNode, "links")));
 
         return new HealthSnapshot(
-            schemaVersion,
-            HealthStatus.fromString(rawStatus),
-            timestamp,
-            instant(root, "startedAt"),
-            app,
-            build(object(root, "build")),
-            resources(object(root, "resources")),
-            checks(root),
-            traffic(object(root, "traffic")));
+                schemaVersion,
+                HealthStatus.fromString(rawStatus),
+                timestamp,
+                instant(root, "startedAt"),
+                app,
+                build(object(root, "build")),
+                resources(object(root, "resources")),
+                checks(root),
+                traffic(object(root, "traffic")));
     }
 
     // ------------------------------------------------------------------
@@ -128,15 +126,23 @@ public class ContractParser {
         JsonNode memory = object(n, "memory");
         JsonNode disk = object(n, "disk");
         return new HealthSnapshot.Resources(
-            cpu == null ? null : new HealthSnapshot.Cpu(
-                percent(cpu, "processPercent"), percent(cpu, "systemPercent")),
-            memory == null ? null : new HealthSnapshot.Memory(
-                nonNegative(memory, "usedMb"), nonNegative(memory, "limitMb"),
-                percent(memory, "usedPercent")),
-            disk == null ? null : new HealthSnapshot.Disk(
-                text(disk, "path"),
-                nonNegative(disk, "totalGb"), nonNegative(disk, "freeGb"),
-                percent(disk, "usedPercent"), nonNegative(disk, "minFreeGb")));
+                cpu == null
+                        ? null
+                        : new HealthSnapshot.Cpu(percent(cpu, "processPercent"), percent(cpu, "systemPercent")),
+                memory == null
+                        ? null
+                        : new HealthSnapshot.Memory(
+                                nonNegative(memory, "usedMb"),
+                                nonNegative(memory, "limitMb"),
+                                percent(memory, "usedPercent")),
+                disk == null
+                        ? null
+                        : new HealthSnapshot.Disk(
+                                text(disk, "path"),
+                                nonNegative(disk, "totalGb"),
+                                nonNegative(disk, "freeGb"),
+                                percent(disk, "usedPercent"),
+                                nonNegative(disk, "minFreeGb")));
     }
 
     private List<HealthSnapshot.Check> checks(JsonNode root) {
@@ -154,11 +160,11 @@ public class ContractParser {
                 continue; // a check without a name is unusable, skip just this one
             }
             out.add(new HealthSnapshot.Check(
-                name,
-                text(c, "type"),
-                HealthStatus.fromString(text(c, "status")),
-                nonNegative(c, "latencyMs"),
-                text(c, "message")));
+                    name,
+                    text(c, "type"),
+                    HealthStatus.fromString(text(c, "status")),
+                    nonNegative(c, "latencyMs"),
+                    text(c, "message")));
         }
         return out;
     }
@@ -168,10 +174,10 @@ public class ContractParser {
             return null;
         }
         return new HealthSnapshot.Traffic(
-            nonNegative(n, "windowMinutes"),
-            count(n, "requestCount"),
-            count(n, "errorCount"),
-            nonNegative(n, "avgLatencyMs"));
+                nonNegative(n, "windowMinutes"),
+                count(n, "requestCount"),
+                count(n, "errorCount"),
+                nonNegative(n, "avgLatencyMs"));
     }
 
     // ------------------------------------------------------------------

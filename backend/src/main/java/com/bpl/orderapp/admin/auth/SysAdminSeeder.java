@@ -1,11 +1,13 @@
 package com.bpl.orderapp.admin.auth;
 
+import com.bpl.orderapp.admin.user.User;
+import com.bpl.orderapp.admin.user.UserRepository;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
-import com.bpl.orderapp.admin.user.User;
-import com.bpl.orderapp.admin.user.UserRepository;
+import java.security.SecureRandom;
+import java.util.Base64;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -13,10 +15,6 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Component;
-
-import java.security.SecureRandom;
-import java.time.Instant;
-import java.util.Base64;
 
 /**
  * One-time seed of the first Sys.Admin account, per SPEC Â§12.1.
@@ -72,11 +70,10 @@ public class SysAdminSeeder implements ApplicationRunner {
     private final Path passwordFile;
 
     public SysAdminSeeder(
-        BCryptPasswordEncoder encoder,
-        @Value("${app.bootstrap.sysadmin.username:admin}") String username,
-        @Value("${app.bootstrap.sysadmin.password-file:./data/initial-admin-password.txt}") String passwordFile,
-        UserRepository userRepository
-    ) {
+            BCryptPasswordEncoder encoder,
+            @Value("${app.bootstrap.sysadmin.username:admin}") String username,
+            @Value("${app.bootstrap.sysadmin.password-file:./data/initial-admin-password.txt}") String passwordFile,
+            UserRepository userRepository) {
         this.encoder = encoder;
         this.username = username;
         this.passwordFile = Path.of(passwordFile).toAbsolutePath();
@@ -113,8 +110,11 @@ public class SysAdminSeeder implements ApplicationRunner {
         userRepository.save(admin);
 
         // The password itself is never logged: logs are copied and kept widely.
-        log.info("Sys.Admin '{}' created. The initial password is in {}. Sign in, change it, "
-            + "then delete that file.", name, passwordFile);
+        log.info(
+                "Sys.Admin '{}' created. The initial password is in {}. Sign in, change it, "
+                        + "then delete that file.",
+                name,
+                passwordFile);
     }
 
     private String freeUsername() {
@@ -133,8 +133,8 @@ public class SysAdminSeeder implements ApplicationRunner {
         Files.createDirectories(passwordFile.getParent());
         Files.deleteIfExists(passwordFile);
         if (passwordFile.getFileSystem().supportedFileAttributeViews().contains("posix")) {
-            Files.createFile(passwordFile, PosixFilePermissions.asFileAttribute(
-                PosixFilePermissions.fromString("rw-------")));
+            Files.createFile(
+                    passwordFile, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
         }
         Files.writeString(passwordFile, password + System.lineSeparator());
     }
@@ -147,14 +147,13 @@ public class SysAdminSeeder implements ApplicationRunner {
         try {
             String password = Files.readString(passwordFile).strip();
             boolean stillWorks = userRepository.findByRole("SYS_ADMIN").stream()
-                .anyMatch(u -> u.isMustChangePassword() && encoder.matches(password, u.getPasswordHash()));
+                    .anyMatch(u -> u.isMustChangePassword() && encoder.matches(password, u.getPasswordHash()));
             if (!stillWorks) {
                 Files.delete(passwordFile);
                 log.info("Deleted the used initial password file {}", passwordFile);
             }
         } catch (IOException e) {
-            log.warn("Could not check or delete {}; delete it by hand once the password is changed",
-                passwordFile, e);
+            log.warn("Could not check or delete {}; delete it by hand once the password is changed", passwordFile, e);
         }
     }
 }

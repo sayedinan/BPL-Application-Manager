@@ -8,15 +8,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
-import java.util.concurrent.atomic.AtomicInteger;
-
-import org.junit.jupiter.api.Test;
-import org.mockito.invocation.InvocationOnMock;
 
 import com.bpl.orderapp.admin.common.SshCredentialCipher;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.Test;
+import org.mockito.invocation.InvocationOnMock;
 
 class HealthCheckServiceTest {
 
@@ -31,14 +28,19 @@ class HealthCheckServiceTest {
     private final AtomicInteger storedFailures = new AtomicInteger(0);
 
     private final ApplicationHealthConfigRepository configRepository =
-        mock(ApplicationHealthConfigRepository.class, this::fakeConfigs);
+            mock(ApplicationHealthConfigRepository.class, this::fakeConfigs);
     private final ApplicationHealthLatestRepository latestRepository =
-        mock(ApplicationHealthLatestRepository.class, this::fakeLatest);
-    private final ApplicationHealthHistoryRepository historyRepository =
-        mock(ApplicationHealthHistoryRepository.class);
+            mock(ApplicationHealthLatestRepository.class, this::fakeLatest);
+    private final ApplicationHealthHistoryRepository historyRepository = mock(ApplicationHealthHistoryRepository.class);
     private final HealthCheckService service = new HealthCheckService(
-        cipher, httpClient, new ContractParser(mapper), mapper, readService,
-        configRepository, latestRepository, historyRepository);
+            cipher,
+            httpClient,
+            new ContractParser(mapper),
+            mapper,
+            readService,
+            configRepository,
+            latestRepository,
+            historyRepository);
 
     // Stands in for application_health_latest: remembers the failure counter
     // that save() receives and hands it back on the next check.
@@ -71,17 +73,17 @@ class HealthCheckServiceTest {
 
     private static String contractBody(String status) {
         return "{\"schemaVersion\":\"1.0\",\"status\":\"" + status
-            + "\",\"timestamp\":\"2026-10-01T08:12:20Z\",\"app\":{\"name\":\"Order Engine\"}}";
+                + "\",\"timestamp\":\"2026-10-01T08:12:20Z\",\"app\":{\"name\":\"Order Engine\"}}";
     }
 
     private void respond(int statusCode, String body) {
         doReturn(new HealthHttpClient.Response(statusCode, body, 12L, null))
-            .when(httpClient).fetch(any(), any(), any());
+                .when(httpClient)
+                .fetch(any(), any(), any());
     }
 
     private void cannotReach(String reason) {
-        doThrow(new HealthFetchException(reason))
-            .when(httpClient).fetch(any(), any(), any());
+        doThrow(new HealthFetchException(reason)).when(httpClient).fetch(any(), any(), any());
     }
 
     @Test
@@ -199,8 +201,7 @@ class HealthCheckServiceTest {
     @Test
     void aOneOffTest_changesNothing() {
         respond(200, contractBody("UP"));
-        HealthCheckService.TestResult result =
-            service.test("http://app.test/status", null, null, "Order Engine");
+        HealthCheckService.TestResult result = service.test("http://app.test/status", null, null, "Order Engine");
         assertThat(result.ok()).isTrue();
         assertThat(result.status()).isEqualTo(HealthStatus.UP);
         assertThat(storedFailures.get()).isZero();
@@ -210,8 +211,7 @@ class HealthCheckServiceTest {
     @Test
     void aOneOffTest_reportsWhyItFailed() {
         cannotReach("Connection refused or host unreachable");
-        HealthCheckService.TestResult result =
-            service.test("http://app.test/status", null, null, "Order Engine");
+        HealthCheckService.TestResult result = service.test("http://app.test/status", null, null, "Order Engine");
         assertThat(result.ok()).isFalse();
         assertThat(result.error()).isEqualTo("Connection refused or host unreachable");
         assertThat(result.httpStatus()).isNull();

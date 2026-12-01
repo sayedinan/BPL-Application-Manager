@@ -4,7 +4,6 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-
 import java.time.Instant;
 
 @Entity
@@ -30,8 +29,7 @@ public class ApplicationMaintenance {
     @Column(name = "started_at", nullable = false)
     private Instant startedAt;
 
-    protected ApplicationMaintenance() {
-    }
+    protected ApplicationMaintenance() {}
 
     public ApplicationMaintenance(Long applicationId) {
         this.applicationId = applicationId;
@@ -46,10 +44,27 @@ public class ApplicationMaintenance {
         this.startedAt = Instant.now();
     }
 
-    public Long getApplicationId() { return applicationId; }
-    public Instant getStartsAt() { return startsAt; }
-    public Instant getEndsAt() { return endsAt; }
-    public String getNote() { return note; }
-    public String getStartedBy() { return startedBy; }
-    public Instant getStartedAt() { return startedAt; }
+    public Long getApplicationId() {
+        return applicationId;
+    }
+
+    public Instant getStartsAt() {
+        return startsAt;
+    }
+
+    public Instant getEndsAt() {
+        return endsAt;
+    }
+
+    public String getNote() {
+        return note;
+    }
+
+    public String getStartedBy() {
+        return startedBy;
+    }
+
+    public Instant getStartedAt() {
+        return startedAt;
+    }
 }

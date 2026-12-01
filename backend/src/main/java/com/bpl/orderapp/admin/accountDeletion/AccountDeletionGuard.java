@@ -95,10 +95,7 @@ public final class AccountDeletionGuard {
             // anomaly. The audit log records the event when
             // audit infrastructure lands; this logger entry
             // exists only to aid in development / debugging.
-            log.info(
-                "Self-deletion rejected: caller id={} attempted to delete themselves",
-                callerUserId
-            );
+            log.info("Self-deletion rejected: caller id={} attempted to delete themselves", callerUserId);
             throw new SelfDeleteForbiddenException(callerUserId, targetUserId);
         }
     }

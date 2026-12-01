@@ -49,8 +49,11 @@ class SqliteBackupServiceTest {
         r.add("app.backup.retention-days", () -> "14");
     }
 
-    @Autowired SqliteBackupService service;
-    @Autowired JdbcTemplate jdbc;
+    @Autowired
+    SqliteBackupService service;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     @BeforeEach
     void clean() throws Exception {

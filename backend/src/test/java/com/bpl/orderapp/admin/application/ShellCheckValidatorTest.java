@@ -25,8 +25,7 @@ class ShellCheckValidatorTest {
 
     @Test
     void rejectsASyntaxError() {
-        assertThrows(ShellCheckValidator.ShellCheckFailedException.class,
-            () -> validator.validate("if then fi ("));
+        assertThrows(ShellCheckValidator.ShellCheckFailedException.class, () -> validator.validate("if then fi ("));
     }
 
     @Test

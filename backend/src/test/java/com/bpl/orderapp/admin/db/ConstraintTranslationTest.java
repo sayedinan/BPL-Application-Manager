@@ -23,22 +23,33 @@ import org.springframework.test.context.ActiveProfiles;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
-@org.springframework.transaction.annotation.Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+@org.springframework.transaction.annotation.Transactional(
+        propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
 class ConstraintTranslationTest {
 
-    @Autowired JdbcTemplate jdbc;
-    @Autowired IdempotencyKeyRepository keys;
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    IdempotencyKeyRepository keys;
 
     private UUID user;
     private long app;
 
     private void seed() {
         user = UUID.randomUUID();
-        jdbc.update("insert into users (id, username, password_hash, role, created_at, updated_at) "
-                + "values (?,?,?,?,1,1)", user.toString(), "ct-user-" + user, "h", "USER");
-        jdbc.update("INSERT INTO applications (name, server_ip, ssh_username, ssh_password_enc, "
-                + "ssh_host_key_fingerprint, start_script, stop_script, log_script, created_at, updated_at) "
-                + "VALUES (?,'10.0.0.1','u','e','f','s','x','l',1,1)", "ct-app-" + user);
+        jdbc.update(
+                "insert into users (id, username, password_hash, role, created_at, updated_at) "
+                        + "values (?,?,?,?,1,1)",
+                user.toString(),
+                "ct-user-" + user,
+                "h",
+                "USER");
+        jdbc.update(
+                "INSERT INTO applications (name, server_ip, ssh_username, ssh_password_enc, "
+                        + "ssh_host_key_fingerprint, start_script, stop_script, log_script, created_at, updated_at) "
+                        + "VALUES (?,'10.0.0.1','u','e','f','s','x','l',1,1)",
+                "ct-app-" + user);
         app = jdbc.queryForObject("select id from applications where name = ?", Long.class, "ct-app-" + user);
     }
 

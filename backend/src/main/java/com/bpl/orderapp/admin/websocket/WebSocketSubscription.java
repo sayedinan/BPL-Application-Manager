@@ -6,7 +6,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-
 import java.time.Instant;
 
 @Entity
@@ -30,8 +29,7 @@ public class WebSocketSubscription {
     @Column(name = "subscribed_at", nullable = false)
     private Instant subscribedAt;
 
-    protected WebSocketSubscription() {
-    }
+    protected WebSocketSubscription() {}
 
     public WebSocketSubscription(String sessionId, String subscriptionId, String topicKey) {
         this.sessionId = sessionId;
@@ -40,9 +38,23 @@ public class WebSocketSubscription {
         this.subscribedAt = Instant.now();
     }
 
-    public Long getId() { return id; }
-    public String getSessionId() { return sessionId; }
-    public String getSubscriptionId() { return subscriptionId; }
-    public String getTopicKey() { return topicKey; }
-    public Instant getSubscribedAt() { return subscribedAt; }
+    public Long getId() {
+        return id;
+    }
+
+    public String getSessionId() {
+        return sessionId;
+    }
+
+    public String getSubscriptionId() {
+        return subscriptionId;
+    }
+
+    public String getTopicKey() {
+        return topicKey;
+    }
+
+    public Instant getSubscribedAt() {
+        return subscribedAt;
+    }
 }

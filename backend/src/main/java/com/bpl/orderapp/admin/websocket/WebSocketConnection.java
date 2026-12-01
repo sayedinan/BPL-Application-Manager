@@ -6,7 +6,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-
 import java.time.Instant;
 
 @Entity
@@ -26,8 +25,7 @@ public class WebSocketConnection {
     @Column(name = "connected_at", nullable = false)
     private Instant connectedAt;
 
-    protected WebSocketConnection() {
-    }
+    protected WebSocketConnection() {}
 
     public WebSocketConnection(String sessionId, String username) {
         this.sessionId = sessionId;
@@ -35,8 +33,19 @@ public class WebSocketConnection {
         this.connectedAt = Instant.now();
     }
 
-    public Long getId() { return id; }
-    public String getSessionId() { return sessionId; }
-    public String getUsername() { return username; }
-    public Instant getConnectedAt() { return connectedAt; }
+    public Long getId() {
+        return id;
+    }
+
+    public String getSessionId() {
+        return sessionId;
+    }
+
+    public String getUsername() {
+        return username;
+    }
+
+    public Instant getConnectedAt() {
+        return connectedAt;
+    }
 }

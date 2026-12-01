@@ -25,22 +25,29 @@ import org.springframework.transaction.annotation.Transactional;
  * connection, must be recognised by SqliteLock whichever way it surfaces (JPA
  * transaction begin, or a plain JDBC statement). Short busy_timeout.
  */
-@DataJpaTest(properties = "spring.datasource.url="
-        + "jdbc:sqlite:${java.io.tmpdir}/bpl-busy-${random.uuid}.db"
-        + "?foreign_keys=on&busy_timeout=200&journal_mode=WAL&synchronous=NORMAL&transaction_mode=IMMEDIATE")
+@DataJpaTest(
+        properties = "spring.datasource.url="
+                + "jdbc:sqlite:${java.io.tmpdir}/bpl-busy-${random.uuid}.db"
+                + "?foreign_keys=on&busy_timeout=200&journal_mode=WAL&synchronous=NORMAL&transaction_mode=IMMEDIATE")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class SqliteBusyClassificationTest {
 
-    @Autowired DataSource dataSource;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired WebSocketConnectionRepository connections;
+    @Autowired
+    DataSource dataSource;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    WebSocketConnectionRepository connections;
 
     /** Holds the write lock on its own connection until closed. */
     private Connection holdWriteLock() throws Exception {
         String url = jdbc.queryForObject("select 1", Integer.class) == 1
-                ? dataSource.getConnection().getMetaData().getURL() : null;
+                ? dataSource.getConnection().getMetaData().getURL()
+                : null;
         Connection c = DriverManager.getConnection(url);
         c.setAutoCommit(false);
         try (Statement st = c.createStatement()) {
@@ -53,8 +60,8 @@ class SqliteBusyClassificationTest {
     @Test
     void jpaWriteWhileLockedIsClassifiedAsLockTimeout() throws Exception {
         try (Connection holder = holdWriteLock()) {
-            Exception e = assertThrows(Exception.class,
-                    () -> connections.save(new WebSocketConnection("s-jpa", "alice")));
+            Exception e =
+                    assertThrows(Exception.class, () -> connections.save(new WebSocketConnection("s-jpa", "alice")));
             assertTrue(SqliteLock.isLockTimeout(e), "not recognised: " + e);
         }
     }
@@ -62,8 +69,10 @@ class SqliteBusyClassificationTest {
     @Test
     void jdbcWriteWhileLockedIsClassifiedAsLockTimeout() throws Exception {
         try (Connection holder = holdWriteLock()) {
-            Exception e = assertThrows(Exception.class, () -> jdbc.update(
-                    "insert into websocket_connections (session_id, username, connected_at) values ('s-jdbc','a',1)"));
+            Exception e = assertThrows(
+                    Exception.class,
+                    () -> jdbc.update(
+                            "insert into websocket_connections (session_id, username, connected_at) values ('s-jdbc','a',1)"));
             assertTrue(SqliteLock.isLockTimeout(e), "not recognised: " + e);
         }
     }
@@ -71,8 +80,10 @@ class SqliteBusyClassificationTest {
     @Test
     void unrelatedErrorsAreNotLockTimeouts() {
         // NOT NULL violation (username is NOT NULL) once the lock is free.
-        Exception e = assertThrows(Exception.class, () -> jdbc.update(
-                "insert into websocket_connections (session_id, username, connected_at) values ('x', NULL, 1)"));
+        Exception e = assertThrows(
+                Exception.class,
+                () -> jdbc.update(
+                        "insert into websocket_connections (session_id, username, connected_at) values ('x', NULL, 1)"));
         assertFalse(SqliteLock.isLockTimeout(e), "wrongly recognised: " + e);
     }
 }

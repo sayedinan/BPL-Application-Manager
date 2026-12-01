@@ -1,16 +1,14 @@
 package com.bpl.orderapp.admin.health;
 
+import java.time.Instant;
+import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
-import java.util.List;
-
-public interface ApplicationHealthHistoryRepository
-        extends JpaRepository<ApplicationHealthHistory, Long> {
+public interface ApplicationHealthHistoryRepository extends JpaRepository<ApplicationHealthHistory, Long> {
 
     /** Nightly retention cleanup. Returns the number of rows removed. */
     @Modifying
@@ -49,18 +47,23 @@ public interface ApplicationHealthHistoryRepository
         WHERE application_id = :applicationId AND checked_at >= :sinceMs
         GROUP BY bucket ORDER BY bucket
         """, nativeQuery = true)
-    List<Object[]> findBucketsMs(@Param("applicationId") Long applicationId,
-                                 @Param("sinceMs") long sinceMs,
-                                 @Param("bucketMs") long bucketMs);
+    List<Object[]> findBucketsMs(
+            @Param("applicationId") Long applicationId,
+            @Param("sinceMs") long sinceMs,
+            @Param("bucketMs") long bucketMs);
 
     /**
      * Uptime bars: one row per slice inside [rangeStart, rangeEnd).
      * Columns: [0] slice index, [1] checks, [2] failed checks.
      */
-    default List<Object[]> findUptimeSlices(Long applicationId, Instant rangeStart, Instant rangeEnd,
-                                            long startEpoch, long sliceSeconds) {
-        return findUptimeSlicesMs(applicationId, rangeStart.toEpochMilli(), rangeEnd.toEpochMilli(),
-                startEpoch * 1000L, sliceSeconds * 1000L);
+    default List<Object[]> findUptimeSlices(
+            Long applicationId, Instant rangeStart, Instant rangeEnd, long startEpoch, long sliceSeconds) {
+        return findUptimeSlicesMs(
+                applicationId,
+                rangeStart.toEpochMilli(),
+                rangeEnd.toEpochMilli(),
+                startEpoch * 1000L,
+                sliceSeconds * 1000L);
     }
 
     @Query(value = """
@@ -71,9 +74,10 @@ public interface ApplicationHealthHistoryRepository
         WHERE application_id = :applicationId AND checked_at >= :rangeStartMs AND checked_at < :rangeEndMs
         GROUP BY slice
         """, nativeQuery = true)
-    List<Object[]> findUptimeSlicesMs(@Param("applicationId") Long applicationId,
-                                      @Param("rangeStartMs") long rangeStartMs,
-                                      @Param("rangeEndMs") long rangeEndMs,
-                                      @Param("startMs") long startMs,
-                                      @Param("sliceMs") long sliceMs);
+    List<Object[]> findUptimeSlicesMs(
+            @Param("applicationId") Long applicationId,
+            @Param("rangeStartMs") long rangeStartMs,
+            @Param("rangeEndMs") long rangeEndMs,
+            @Param("startMs") long startMs,
+            @Param("sliceMs") long sliceMs);
 }

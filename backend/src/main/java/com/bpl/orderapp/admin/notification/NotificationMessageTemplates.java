@@ -11,16 +11,14 @@ package com.bpl.orderapp.admin.notification;
  */
 public final class NotificationMessageTemplates {
 
-    private NotificationMessageTemplates() {
-    }
+    private NotificationMessageTemplates() {}
 
-    public static String substitute(String template, String appName, String actorUsername,
-            String actorRole, String timestamp) {
-        return template
-            .replace("{appName}", appName == null ? "" : appName)
-            .replace("{actor}", actorUsername == null ? "N/A" : actorUsername)
-            .replace("{role}", actorRole == null ? "N/A" : actorRole)
-            .replace("{timestamp}", timestamp == null ? "" : timestamp);
+    public static String substitute(
+            String template, String appName, String actorUsername, String actorRole, String timestamp) {
+        return template.replace("{appName}", appName == null ? "" : appName)
+                .replace("{actor}", actorUsername == null ? "N/A" : actorUsername)
+                .replace("{role}", actorRole == null ? "N/A" : actorRole)
+                .replace("{timestamp}", timestamp == null ? "" : timestamp);
     }
 
     /**

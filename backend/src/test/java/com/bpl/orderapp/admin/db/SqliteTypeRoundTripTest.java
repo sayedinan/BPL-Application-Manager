@@ -37,13 +37,26 @@ import org.springframework.test.context.ActiveProfiles;
 @ActiveProfiles("test")
 class SqliteTypeRoundTripTest {
 
-    @Autowired EntityManager em;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired UserRepository users;
-    @Autowired ApplicationRepository applications;
-    @Autowired AuditLogRepository audits;
-    @Autowired ApplicationHealthLatestRepository healthLatest;
-    @Autowired UserApplicationAssignmentRepository assignments;
+    @Autowired
+    EntityManager em;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    UserRepository users;
+
+    @Autowired
+    ApplicationRepository applications;
+
+    @Autowired
+    AuditLogRepository audits;
+
+    @Autowired
+    ApplicationHealthLatestRepository healthLatest;
+
+    @Autowired
+    UserApplicationAssignmentRepository assignments;
 
     private void reload() {
         em.flush();
@@ -77,11 +90,16 @@ class SqliteTypeRoundTripTest {
     void usernameDuplicateChecksIgnoreCase() {
         UUID id = users.save(newUser("casebot", "c@example.com", null)).getId();
         reload();
-        org.assertj.core.api.Assertions.assertThat(users.existsByUsernameIgnoreCase("CaseBOT")).isTrue();
-        org.assertj.core.api.Assertions.assertThat(users.existsByUsernameIgnoreCase("casebot2")).isFalse();
+        org.assertj.core.api.Assertions.assertThat(users.existsByUsernameIgnoreCase("CaseBOT"))
+                .isTrue();
+        org.assertj.core.api.Assertions.assertThat(users.existsByUsernameIgnoreCase("casebot2"))
+                .isFalse();
         // Changing only the case of your own name is not a clash.
-        org.assertj.core.api.Assertions.assertThat(users.existsByUsernameIgnoreCaseAndIdNot("CaseBot", id)).isFalse();
-        org.assertj.core.api.Assertions.assertThat(users.existsByUsernameIgnoreCaseAndIdNot("CaseBot", UUID.randomUUID())).isTrue();
+        org.assertj.core.api.Assertions.assertThat(users.existsByUsernameIgnoreCaseAndIdNot("CaseBot", id))
+                .isFalse();
+        org.assertj.core.api.Assertions.assertThat(
+                        users.existsByUsernameIgnoreCaseAndIdNot("CaseBot", UUID.randomUUID()))
+                .isTrue();
     }
 
     // The app checks first, but two requests at once could both pass that check.
@@ -90,16 +108,17 @@ class SqliteTypeRoundTripTest {
         users.saveAndFlush(newUser("twin", "t@example.com", null));
         User other = users.saveAndFlush(newUser("other", "o@example.com", null));
 
-        org.assertj.core.api.Assertions
-            .assertThatThrownBy(() -> users.saveAndFlush(newUser("TWIN", "u@example.com", null)))
-            .hasStackTraceContaining("username already exists");
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> users.saveAndFlush(newUser("TWIN", "u@example.com", null)))
+                .hasStackTraceContaining("username already exists");
         em.clear();
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> em
-                .createNativeQuery("update users set username = 'Twin' where username = 'other'").executeUpdate())
-            .hasStackTraceContaining("username already exists");
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> em.createNativeQuery("update users set username = 'Twin' where username = 'other'")
+                                .executeUpdate())
+                .hasStackTraceContaining("username already exists");
         // Changing only the case of your own name is allowed.
-        em
-            .createNativeQuery("update users set username = 'Other' where username = 'other'").executeUpdate();
+        em.createNativeQuery("update users set username = 'Other' where username = 'other'")
+                .executeUpdate();
     }
 
     @Test
@@ -126,21 +145,33 @@ class SqliteTypeRoundTripTest {
     void applicationIpAndAuditJsonRoundTrip() throws Exception {
         Application app = applications.save(newApp("app-one", "10.1.2.3"));
         AuditLog log = audits.save(new AuditLog(
-                Instant.parse("2026-01-02T03:04:05.678Z"), "alice", "ADMIN", "CREATE_APPLICATION",
-                app.getId(), "app-one", null,
-                Map.of("serverIp", "10.1.2.3", "nested", Map.of("k", 1)), "SUCCESS", "127.0.0.1"));
+                Instant.parse("2026-01-02T03:04:05.678Z"),
+                "alice",
+                "ADMIN",
+                "CREATE_APPLICATION",
+                app.getId(),
+                "app-one",
+                null,
+                Map.of("serverIp", "10.1.2.3", "nested", Map.of("k", 1)),
+                "SUCCESS",
+                "127.0.0.1"));
         Long appId = app.getId();
         Long logId = log.getId();
         reload();
 
-        assertEquals("10.1.2.3", applications.findById(appId).orElseThrow().getServerIp().getHostAddress());
-        assertEquals("text", jdbc.queryForObject("select typeof(server_ip) from applications where id = ?", String.class, appId));
+        assertEquals(
+                "10.1.2.3",
+                applications.findById(appId).orElseThrow().getServerIp().getHostAddress());
+        assertEquals(
+                "text",
+                jdbc.queryForObject("select typeof(server_ip) from applications where id = ?", String.class, appId));
 
         AuditLog back = em.find(AuditLog.class, logId);
         assertEquals(Instant.parse("2026-01-02T03:04:05.678Z"), back.getTimestamp());
         assertEquals("10.1.2.3", back.getDetail().get("serverIp"));
         assertEquals(Map.of("k", 1), back.getDetail().get("nested"));
-        assertEquals(1, jdbc.queryForObject("select json_valid(detail) from audit_logs where id = ?", Integer.class, logId));
+        assertEquals(
+                1, jdbc.queryForObject("select json_valid(detail) from audit_logs where id = ?", Integer.class, logId));
     }
 
     @Test
@@ -156,9 +187,12 @@ class SqliteTypeRoundTripTest {
         ApplicationHealthLatest back = healthLatest.findById(appId).orElseThrow();
         assertEquals(payload, back.getPayload());
         assertTrue(back.isReachable());
-        assertEquals(1, jdbc.queryForObject(
-                "select json_valid(payload) from application_health_latest where application_id = ?",
-                Integer.class, appId));
+        assertEquals(
+                1,
+                jdbc.queryForObject(
+                        "select json_valid(payload) from application_health_latest where application_id = ?",
+                        Integer.class,
+                        appId));
     }
 
     @Test

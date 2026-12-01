@@ -10,7 +10,7 @@ class DuplicateNameMessageTest {
     @Test
     void anApplicationClashIsNotReportedAsAUsername() {
         assertThat(DuplicateNameException.application("Orders").getMessage())
-            .isEqualTo("An application with this name already exists: Orders");
+                .isEqualTo("An application with this name already exists: Orders");
         assertThat(new DuplicateNameException("bot").getMessage()).isEqualTo("Username already exists: bot");
     }
 }

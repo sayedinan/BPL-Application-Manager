@@ -2,13 +2,12 @@ package com.bpl.orderapp.admin.notification;
 
 import com.bpl.orderapp.admin.application.Application;
 import com.bpl.orderapp.admin.application.ApplicationRepository;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.scheduling.annotation.Async;
-
 import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Async;
 
 /**
  * Sends application-lifecycle SMS alerts via the Durbar SMS gateway.
@@ -45,7 +44,9 @@ public class SmsNotificationService implements Notifier {
     private final Optional<EmailNotificationService> emailNotificationService;
     private final ApplicationRepository applicationRepository;
 
-    public SmsNotificationService(DurbarSmsClient durbarSmsClient, SmsSendLogRepository smsSendLogRepository,
+    public SmsNotificationService(
+            DurbarSmsClient durbarSmsClient,
+            SmsSendLogRepository smsSendLogRepository,
             NotificationRecipientResolver recipientResolver,
             Optional<EmailNotificationService> emailNotificationService,
             ApplicationRepository applicationRepository) {
@@ -58,8 +59,13 @@ public class SmsNotificationService implements Notifier {
 
     @Async
     @Override
-    public void notifyLifecycleEvent(Long applicationId, String appName, LifecycleEventType eventType,
-            String actorUsername, String actorRole, String flapNote) {
+    public void notifyLifecycleEvent(
+            Long applicationId,
+            String appName,
+            LifecycleEventType eventType,
+            String actorUsername,
+            String actorRole,
+            String flapNote) {
         Set<String> recipients = recipientResolver.resolvePhoneNumbersForApplication(applicationId);
         if (recipients.isEmpty()) {
             return;
@@ -88,12 +94,19 @@ public class SmsNotificationService implements Notifier {
         }
     }
 
-    private void logAttempt(Long applicationId, String phoneNumber, LifecycleEventType eventType,
+    private void logAttempt(
+            Long applicationId,
+            String phoneNumber,
+            LifecycleEventType eventType,
             DurbarSmsClient.SmsSendResult result) {
         try {
             smsSendLogRepository.save(new SmsSendLog(
-                applicationId, phoneNumber, eventType.name(), result.isError(),
-                result.insertedSmsIds(), result.message()));
+                    applicationId,
+                    phoneNumber,
+                    eventType.name(),
+                    result.isError(),
+                    result.insertedSmsIds(),
+                    result.message()));
         } catch (Exception e) {
             log.warn("Failed to write sms_send_log row for {}: {}", phoneNumber, e.getMessage());
         }
@@ -105,19 +118,23 @@ public class SmsNotificationService implements Notifier {
         }
         String subject = "⚠️ Watchtower ALERT: SMS delivery failed";
         String body = "An SMS notification (" + eventType + ") to " + phoneNumber
-            + " failed to send via Durbar. Reason: " + result.message()
-            + ". Detected at " + NotificationTimeFormatter.format(Instant.now()) + ".";
+                + " failed to send via Durbar. Reason: " + result.message()
+                + ". Detected at " + NotificationTimeFormatter.format(Instant.now()) + ".";
         emailNotificationService.get().sendAdminAlert(subject, body);
     }
 
-    private String buildMessage(Long applicationId, String appName, LifecycleEventType eventType,
-            String actorUsername, String actorRole, String flapNote) {
+    private String buildMessage(
+            Long applicationId,
+            String appName,
+            LifecycleEventType eventType,
+            String actorUsername,
+            String actorRole,
+            String flapNote) {
         String customMessage = fetchCustomMessage(applicationId, eventType);
         String message;
         if (customMessage != null) {
             message = NotificationMessageTemplates.substitute(
-                customMessage, appName, actorUsername, actorRole,
-                NotificationTimeFormatter.format(Instant.now()));
+                    customMessage, appName, actorUsername, actorRole, NotificationTimeFormatter.format(Instant.now()));
         } else {
             switch (eventType) {
                 case STARTED_VIA_DASHBOARD ->
@@ -158,8 +175,11 @@ public class SmsNotificationService implements Notifier {
             };
             return (value == null || value.isBlank()) ? null : value;
         } catch (Exception e) {
-            log.warn("Failed to look up custom message for application id={} event={}: {}",
-                applicationId, eventType, e.getMessage());
+            log.warn(
+                    "Failed to look up custom message for application id={} event={}: {}",
+                    applicationId,
+                    eventType,
+                    e.getMessage());
             return null;
         }
     }

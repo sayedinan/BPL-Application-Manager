@@ -3,7 +3,6 @@ package com.bpl.orderapp.admin.log;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -37,8 +36,8 @@ class LogPollingTest {
             return i.getArgument(0);
         });
         when(lines.findByApplicationIdOrderByLineNumberAsc(1L)).thenAnswer(i -> List.copyOf(stored));
-        when(lines.findFirstByApplicationIdOrderByLineNumberDesc(1L)).thenAnswer(
-            i -> stored.isEmpty() ? Optional.empty() : Optional.of(stored.get(stored.size() - 1)));
+        when(lines.findFirstByApplicationIdOrderByLineNumberDesc(1L))
+                .thenAnswer(i -> stored.isEmpty() ? Optional.empty() : Optional.of(stored.get(stored.size() - 1)));
         ApplicationRepository apps = mock(ApplicationRepository.class);
         Application app = new Application();
         app.setServerIp(InetAddress.getByName("192.0.2.1"));
@@ -46,8 +45,14 @@ class LogPollingTest {
         WebSocketSubscriptionRepository viewers = mock(WebSocketSubscriptionRepository.class);
         when(viewers.countByTopicKey("1")).thenReturn(1L);
         SshCredentialCipher cipher = mock(SshCredentialCipher.class);
-        poller = new LogPollingOrchestrator(cipher, ssh, mock(WebSocketBroadcast.class), apps,
-            mock(ApplicationStatusStreakRepository.class), lines, viewers);
+        poller = new LogPollingOrchestrator(
+                cipher,
+                ssh,
+                mock(WebSocketBroadcast.class),
+                apps,
+                mock(ApplicationStatusStreakRepository.class),
+                lines,
+                viewers);
     }
 
     @AfterEach
@@ -57,13 +62,15 @@ class LogPollingTest {
 
     private void poll(String output) throws Exception {
         org.mockito.Mockito.doReturn(new SshConnection.SshResult(output, 0))
-            .when(ssh).runScriptWithTimeout(any(), any(), anyInt());
+                .when(ssh)
+                .runScriptWithTimeout(any(), any(), anyInt());
         ReflectionTestUtils.invokeMethod(poller, "pollOnce", 1L);
     }
 
     private void failingPoll(String reason) throws Exception {
         org.mockito.Mockito.doThrow(new RuntimeException(reason))
-            .when(ssh).runScriptWithTimeout(any(), any(), anyInt());
+                .when(ssh)
+                .runScriptWithTimeout(any(), any(), anyInt());
         ReflectionTestUtils.invokeMethod(poller, "pollOnce", 1L);
     }
 
@@ -88,8 +95,13 @@ class LogPollingTest {
         poll("a\nb\n");
         failingPoll("refused");
 
-        assertThat(contents()).containsExactly("a", "[ERROR] Log poll failed: timeout",
-            "[ERROR] Log poll failed: refused", "b", "[ERROR] Log poll failed: refused");
+        assertThat(contents())
+                .containsExactly(
+                        "a",
+                        "[ERROR] Log poll failed: timeout",
+                        "[ERROR] Log poll failed: refused",
+                        "b",
+                        "[ERROR] Log poll failed: refused");
     }
 
     @Test

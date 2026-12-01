@@ -1,5 +1,7 @@
 package com.bpl.orderapp.admin.common;
 
 public class IdempotencyConflictException extends RuntimeException {
-    public IdempotencyConflictException() { super("Duplicate idempotency key"); }
+    public IdempotencyConflictException() {
+        super("Duplicate idempotency key");
+    }
 }

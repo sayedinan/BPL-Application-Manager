@@ -24,8 +24,8 @@ class LiveSocketRegistryTest {
     private WebSocketSession socket(String id, String httpSessionId) {
         WebSocketSession socket = mock(WebSocketSession.class);
         when(socket.getId()).thenReturn(id);
-        when(socket.getAttributes()).thenReturn(
-            Map.of(HttpSessionHandshakeInterceptor.HTTP_SESSION_ID_ATTR_NAME, httpSessionId));
+        when(socket.getAttributes())
+                .thenReturn(Map.of(HttpSessionHandshakeInterceptor.HTTP_SESSION_ID_ATTR_NAME, httpSessionId));
         registry.add(socket);
         return socket;
     }

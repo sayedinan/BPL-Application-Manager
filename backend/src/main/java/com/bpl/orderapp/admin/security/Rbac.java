@@ -1,7 +1,6 @@
 package com.bpl.orderapp.admin.security;
 
 import com.bpl.orderapp.admin.common.Role;
-
 import java.util.Collection;
 
 /**
@@ -104,17 +103,10 @@ public final class Rbac {
                     // matrix. The lock against editing a running
                     // app is enforced separately by the form /
                     // service layer.
-                    case CREATE_APPLICATION,
-                         UPDATE_APPLICATION,
-                         DELETE_APPLICATION,
-                         ACCESS_APPLICATION -> false;
-                    case CONTROL_APPLICATION,
-                         LIST_APPLICATIONS -> true;
+                    case CREATE_APPLICATION, UPDATE_APPLICATION, DELETE_APPLICATION, ACCESS_APPLICATION -> false;
+                    case CONTROL_APPLICATION, LIST_APPLICATIONS -> true;
                     // User management: Admin can do all of it.
-                    case CREATE_USER,
-                         UPDATE_USER,
-                         DELETE_USER,
-                         ASSIGN_APPLICATION -> true;
+                    case CREATE_USER, UPDATE_USER, DELETE_USER, ASSIGN_APPLICATION -> true;
                     // Admin ceiling: Admin cannot create Admins
                     // (or Sys.Admins). The CREATE_ADMIN action
                     // is SYS_ADMIN-only.
@@ -123,8 +115,7 @@ public final class Rbac {
                     case VIEW_AUDIT_LOG -> true;
                     // Passwords: Admin can reset any user's
                     // password, and can change their own.
-                    case RESET_PASSWORD,
-                         CHANGE_OWN_PASSWORD -> true;
+                    case RESET_PASSWORD, CHANGE_OWN_PASSWORD -> true;
                 };
 
             case USER:
@@ -134,10 +125,7 @@ public final class Rbac {
                 // actions:
                 return switch (action) {
                     // No application management.
-                    case CREATE_APPLICATION,
-                         UPDATE_APPLICATION,
-                         DELETE_APPLICATION,
-                         ACCESS_APPLICATION -> false;
+                    case CREATE_APPLICATION, UPDATE_APPLICATION, DELETE_APPLICATION, ACCESS_APPLICATION -> false;
                     // User can see their application list and
                     // access individual applications — but only
                     // the ones they're assigned to. The coarse
@@ -150,11 +138,7 @@ public final class Rbac {
                     // assigned to. Same coarse-vs-fine split.
                     case CONTROL_APPLICATION -> true;
                     // No user management.
-                    case CREATE_USER,
-                         UPDATE_USER,
-                         DELETE_USER,
-                         ASSIGN_APPLICATION,
-                         CREATE_ADMIN -> false;
+                    case CREATE_USER, UPDATE_USER, DELETE_USER, ASSIGN_APPLICATION, CREATE_ADMIN -> false;
                     // No audit log visibility.
                     case VIEW_AUDIT_LOG -> false;
                     // User cannot reset other users'
@@ -170,8 +154,7 @@ public final class Rbac {
                 // Unreachable today (the enum has only three
                 // values) but keeps the compiler honest and
                 // the function safe to extend.
-                throw new IllegalStateException(
-                    "Unhandled role: " + role);
+                throw new IllegalStateException("Unhandled role: " + role);
         }
     }
 
@@ -207,16 +190,13 @@ public final class Rbac {
      * @return true iff the caller is allowed to access this
      *         specific application
      */
-    public static boolean canAccessApplication(
-            Role role,
-            Collection<Long> assignedApplicationIds,
-            Long applicationId) {
+    public static boolean canAccessApplication(Role role, Collection<Long> assignedApplicationIds, Long applicationId) {
         if (role == null) {
             throw new IllegalArgumentException("role must not be null");
         }
         if (assignedApplicationIds == null) {
             throw new IllegalArgumentException(
-                "assignedApplicationIds must not be null (use an empty list if unknown)");
+                    "assignedApplicationIds must not be null (use an empty list if unknown)");
         }
         if (applicationId == null) {
             throw new IllegalArgumentException("applicationId must not be null");

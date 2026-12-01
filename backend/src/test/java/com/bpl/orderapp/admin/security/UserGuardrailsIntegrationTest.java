@@ -46,8 +46,8 @@ class UserGuardrailsIntegrationTest {
 
     @Test
     void theLastSysAdminCannotBeDemoted() throws Exception {
-        UUID adminId = UUID.fromString(
-            jdbc.queryForObject("select id from users where username = 'admin'", String.class));
+        UUID adminId =
+                UUID.fromString(jdbc.queryForObject("select id from users where username = 'admin'", String.class));
 
         HttpResponse<String> res = update(sysAdmin, adminId, "{\"role\":\"ADMIN\"}");
 
@@ -60,7 +60,8 @@ class UserGuardrailsIntegrationTest {
     void aSysAdminCanBeDemotedWhileAnotherRemains() throws Exception {
         UUID second = app.createUser("second", "SYS_ADMIN", false);
 
-        assertThat(update(sysAdmin, second, "{\"role\":\"ADMIN\"}").statusCode()).isEqualTo(200);
+        assertThat(update(sysAdmin, second, "{\"role\":\"ADMIN\"}").statusCode())
+                .isEqualTo(200);
         assertThat(roleOf("second")).isEqualTo("ADMIN");
     }
 
@@ -70,11 +71,14 @@ class UserGuardrailsIntegrationTest {
         UUID self = app.createUser("boss", "ADMIN", false);
         String admin = app.login("boss");
 
-        assertThat(app.send("POST", "/api/v1/users/" + peer + "/reset-password", admin, null).statusCode())
-            .isEqualTo(403);
-        assertThat(app.send("DELETE", "/api/v1/users/" + peer, admin, null).statusCode()).isEqualTo(403);
+        assertThat(app.send("POST", "/api/v1/users/" + peer + "/reset-password", admin, null)
+                        .statusCode())
+                .isEqualTo(403);
+        assertThat(app.send("DELETE", "/api/v1/users/" + peer, admin, null).statusCode())
+                .isEqualTo(403);
         assertThat(update(admin, peer, "{\"role\":\"USER\"}").statusCode()).isEqualTo(403);
-        assertThat(update(admin, peer, "{\"email\":\"x@example.com\"}").statusCode()).isEqualTo(403);
+        assertThat(update(admin, peer, "{\"email\":\"x@example.com\"}").statusCode())
+                .isEqualTo(403);
         assertThat(update(admin, self, "{\"fullName\":\"New\"}").statusCode()).isEqualTo(403);
         assertThat(roleOf("peer")).isEqualTo("ADMIN");
     }
@@ -85,19 +89,25 @@ class UserGuardrailsIntegrationTest {
         UUID other = app.createUser("boss", "ADMIN", false);
         String admin = app.login("boss");
 
-        assertThat(app.send("POST", "/api/v1/users/" + user + "/reset-password", admin, null).statusCode())
-            .isEqualTo(200);
+        assertThat(app.send("POST", "/api/v1/users/" + user + "/reset-password", admin, null)
+                        .statusCode())
+                .isEqualTo(200);
         assertThat(update(admin, user, "{\"fullName\":\"W\"}").statusCode()).isEqualTo(200);
-        assertThat(app.send("DELETE", "/api/v1/users/" + user, admin, null).statusCode()).isEqualTo(204);
-        assertThat(app.send("POST", "/api/v1/users/" + other + "/reset-password", sysAdmin, null).statusCode())
-            .isEqualTo(200);
+        assertThat(app.send("DELETE", "/api/v1/users/" + user, admin, null).statusCode())
+                .isEqualTo(204);
+        assertThat(app.send("POST", "/api/v1/users/" + other + "/reset-password", sysAdmin, null)
+                        .statusCode())
+                .isEqualTo(200);
     }
 
     @Test
     void aUserWhoseAssignmentFailsIsNotLeftHalfCreated() throws Exception {
-        HttpResponse<String> res = app.send("POST", "/api/v1/users", sysAdmin,
-            "{\"username\":\"half\",\"fullName\":\"Half\",\"role\":\"USER\",\"email\":\"h@example.com\","
-                + "\"phoneNumber\":\"8801712345678\",\"assignedApplicationIds\":[999999]}");
+        HttpResponse<String> res = app.send(
+                "POST",
+                "/api/v1/users",
+                sysAdmin,
+                "{\"username\":\"half\",\"fullName\":\"Half\",\"role\":\"USER\",\"email\":\"h@example.com\","
+                        + "\"phoneNumber\":\"8801712345678\",\"assignedApplicationIds\":[999999]}");
 
         assertThat(res.statusCode()).isGreaterThanOrEqualTo(400);
         assertThat(count("half")).isZero();

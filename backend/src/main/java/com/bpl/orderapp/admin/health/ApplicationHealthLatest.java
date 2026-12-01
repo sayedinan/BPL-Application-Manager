@@ -4,7 +4,6 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-
 import java.time.Instant;
 
 @Entity
@@ -43,8 +42,7 @@ public class ApplicationHealthLatest {
     @Column(name = "consecutive_failures", nullable = false)
     private int consecutiveFailures;
 
-    protected ApplicationHealthLatest() {
-    }
+    protected ApplicationHealthLatest() {}
 
     public ApplicationHealthLatest(Long applicationId) {
         this.applicationId = applicationId;
@@ -55,9 +53,16 @@ public class ApplicationHealthLatest {
      * check has no payload or certificate expiry (it failed), the last good
      * values are kept instead of being wiped.
      */
-    public void record(Instant checkedAt, boolean reachable, Integer httpStatus, Integer responseMs,
-                       String status, String payload, String error, Instant sslNotAfter,
-                       int consecutiveFailures) {
+    public void record(
+            Instant checkedAt,
+            boolean reachable,
+            Integer httpStatus,
+            Integer responseMs,
+            String status,
+            String payload,
+            String error,
+            Instant sslNotAfter,
+            int consecutiveFailures) {
         this.checkedAt = checkedAt;
         this.reachable = reachable;
         this.httpStatus = httpStatus;
@@ -73,14 +78,43 @@ public class ApplicationHealthLatest {
         this.consecutiveFailures = consecutiveFailures;
     }
 
-    public Long getApplicationId() { return applicationId; }
-    public Instant getCheckedAt() { return checkedAt; }
-    public boolean isReachable() { return reachable; }
-    public Integer getHttpStatus() { return httpStatus; }
-    public Integer getResponseMs() { return responseMs; }
-    public String getStatus() { return status; }
-    public String getPayload() { return payload; }
-    public String getError() { return error; }
-    public Instant getSslNotAfter() { return sslNotAfter; }
-    public int getConsecutiveFailures() { return consecutiveFailures; }
+    public Long getApplicationId() {
+        return applicationId;
+    }
+
+    public Instant getCheckedAt() {
+        return checkedAt;
+    }
+
+    public boolean isReachable() {
+        return reachable;
+    }
+
+    public Integer getHttpStatus() {
+        return httpStatus;
+    }
+
+    public Integer getResponseMs() {
+        return responseMs;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public String getPayload() {
+        return payload;
+    }
+
+    public String getError() {
+        return error;
+    }
+
+    public Instant getSslNotAfter() {
+        return sslNotAfter;
+    }
+
+    public int getConsecutiveFailures() {
+        return consecutiveFailures;
+    }
 }

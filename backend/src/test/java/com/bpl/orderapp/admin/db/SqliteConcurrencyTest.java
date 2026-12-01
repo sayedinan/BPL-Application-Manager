@@ -60,23 +60,37 @@ class SqliteConcurrencyTest {
     static class Config {
         @Bean
         AuditWriter auditWriter(AuditLogRepository audits, ApplicationRepository apps) {
-            return new AuditWriter(audits, apps,
-                new com.bpl.orderapp.admin.ratelimit.ClientAddress(false));
+            return new AuditWriter(audits, apps, new com.bpl.orderapp.admin.ratelimit.ClientAddress(false));
         }
     }
 
-    @Autowired JdbcTemplate jdbc;
-    @Autowired PlatformTransactionManager txm;
-    @Autowired AuditWriter auditWriter;
-    @Autowired ApplicationLogLineRepository logs;
-    @Autowired ApplicationStatusTransitionRepository transitions;
-    @Autowired UserRepository users;
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    PlatformTransactionManager txm;
+
+    @Autowired
+    AuditWriter auditWriter;
+
+    @Autowired
+    ApplicationLogLineRepository logs;
+
+    @Autowired
+    ApplicationStatusTransitionRepository transitions;
+
+    @Autowired
+    UserRepository users;
 
     private long newApp(String name) {
         long now = System.currentTimeMillis();
-        jdbc.update("INSERT INTO applications (name, server_ip, ssh_username, ssh_password_enc, "
-                + "ssh_host_key_fingerprint, start_script, stop_script, log_script, created_at, updated_at) "
-                + "VALUES (?,'10.0.0.1','u','e','f','s','x','l',?,?)", name, now, now);
+        jdbc.update(
+                "INSERT INTO applications (name, server_ip, ssh_username, ssh_password_enc, "
+                        + "ssh_host_key_fingerprint, start_script, stop_script, log_script, created_at, updated_at) "
+                        + "VALUES (?,'10.0.0.1','u','e','f','s','x','l',?,?)",
+                name,
+                now,
+                now);
         return jdbc.queryForObject("SELECT id FROM applications WHERE name = ?", Long.class, name);
     }
 
@@ -90,14 +104,17 @@ class SqliteConcurrencyTest {
         long t0 = System.nanoTime();
         for (long n = 1; n <= 500; n++) {
             final long next = logs.findFirstByApplicationIdOrderByLineNumberDesc(appId)
-                    .map(l -> l.getLineNumber() + 1).orElse(1L);
+                    .map(l -> l.getLineNumber() + 1)
+                    .orElse(1L);
             logs.save(new ApplicationLogLine(appId, next, "line " + next, Instant.now()));
             logs.deleteUpToLine(appId, next - MAX_RETAINED_LINES);
         }
         long ms = (System.nanoTime() - t0) / 1_000_000;
         System.out.println("G5 batch: 500 log lines in " + ms + " ms");
-        assertEquals(500L, jdbc.queryForObject(
-                "select count(*) from application_log_lines where application_id = ?", Long.class, appId));
+        assertEquals(
+                500L,
+                jdbc.queryForObject(
+                        "select count(*) from application_log_lines where application_id = ?", Long.class, appId));
         assertTrue(ms < 3_000, "500 lines took " + ms + " ms; wrap each poll tick in one transaction");
     }
 
@@ -135,7 +152,8 @@ class SqliteConcurrencyTest {
                 boolean online = false;
                 while (!stop.get()) {
                     long next = logs.findFirstByApplicationIdOrderByLineNumberDesc(appId)
-                            .map(l -> l.getLineNumber() + 1).orElse(1L);
+                            .map(l -> l.getLineNumber() + 1)
+                            .orElse(1L);
                     logs.save(new ApplicationLogLine(appId, next, "line " + next, Instant.now()));
                     logs.deleteUpToLine(appId, next - MAX_RETAINED_LINES);
                     linesOk.incrementAndGet();
@@ -186,15 +204,26 @@ class SqliteConcurrencyTest {
                 final String id = "sess-" + (++n);
                 final long now = System.currentTimeMillis();
                 tx.executeWithoutResult(s -> {
-                    jdbc.update("insert into SPRING_SESSION (PRIMARY_ID, SESSION_ID, CREATION_TIME, "
-                            + "LAST_ACCESS_TIME, MAX_INACTIVE_INTERVAL, EXPIRY_TIME, PRINCIPAL_NAME) "
-                            + "values (?,?,?,?,?,?,?)", id, id, now, now, 28800, now + 28_800_000L, "cc-user");
-                    jdbc.update("insert into SPRING_SESSION_ATTRIBUTES (SESSION_PRIMARY_ID, ATTRIBUTE_NAME, "
-                            + "ATTRIBUTE_BYTES) values (?,?,?)", id, "a", new byte[] {1, 2, 3});
+                    jdbc.update(
+                            "insert into SPRING_SESSION (PRIMARY_ID, SESSION_ID, CREATION_TIME, "
+                                    + "LAST_ACCESS_TIME, MAX_INACTIVE_INTERVAL, EXPIRY_TIME, PRINCIPAL_NAME) "
+                                    + "values (?,?,?,?,?,?,?)",
+                            id,
+                            id,
+                            now,
+                            now,
+                            28800,
+                            now + 28_800_000L,
+                            "cc-user");
+                    jdbc.update(
+                            "insert into SPRING_SESSION_ATTRIBUTES (SESSION_PRIMARY_ID, ATTRIBUTE_NAME, "
+                                    + "ATTRIBUTE_BYTES) values (?,?,?)",
+                            id,
+                            "a",
+                            new byte[] {1, 2, 3});
                 });
                 sessionsCreated.incrementAndGet();
-                tx.executeWithoutResult(s ->
-                        jdbc.update("delete from SPRING_SESSION where PRIMARY_ID = ?", id));
+                tx.executeWithoutResult(s -> jdbc.update("delete from SPRING_SESSION where PRIMARY_ID = ?", id));
                 sessionsDeleted.incrementAndGet();
             }
         });
@@ -217,22 +246,29 @@ class SqliteConcurrencyTest {
         assertTrue(pool.awaitTermination(60, TimeUnit.SECONDS), "workers did not finish: deadlock?");
         long elapsedMs = (System.nanoTime() - started) / 1_000_000;
 
-        System.out.printf("G5 baseline: %d ms; lines=%d transitions=%d audits=%d userUpdates=%d reads=%d sessions=%d%n",
-                elapsedMs, linesOk.get(), transitionsOk.get(), auditsOk.get(), userUpdatesOk.get(),
-                readsOk.get(), sessionsCreated.get());
+        System.out.printf(
+                "G5 baseline: %d ms; lines=%d transitions=%d audits=%d userUpdates=%d reads=%d sessions=%d%n",
+                elapsedMs,
+                linesOk.get(),
+                transitionsOk.get(),
+                auditsOk.get(),
+                userUpdatesOk.get(),
+                readsOk.get(),
+                sessionsCreated.get());
 
         assertTrue(failures.isEmpty(), "worker failures: " + failures);
 
         // No lost writes: DB counts equal operations that reported success.
-        assertEquals(auditsBefore + auditsOk.get(),
-                jdbc.queryForObject("select count(*) from audit_logs", Long.class));
-        assertEquals(transitionsOk.get(),
+        assertEquals(auditsBefore + auditsOk.get(), jdbc.queryForObject("select count(*) from audit_logs", Long.class));
+        assertEquals(
+                transitionsOk.get(),
                 jdbc.queryForObject("select count(*) from application_status_transitions", Long.class));
         for (int i = 0; i < 3; i++) {
             long total = linesPerApp[i].get();
             long maxLine = jdbc.queryForObject(
                     "select coalesce(max(line_number),0) from application_log_lines where application_id = ?",
-                    Long.class, appIds[i]);
+                    Long.class,
+                    appIds[i]);
             long kept = jdbc.queryForObject(
                     "select count(*) from application_log_lines where application_id = ?", Long.class, appIds[i]);
             assertEquals(total, maxLine, "highest line number for app " + (i + 1));
@@ -240,7 +276,9 @@ class SqliteConcurrencyTest {
         }
         assertEquals(sessionsCreated.get(), sessionsDeleted.get());
         assertEquals(0L, jdbc.queryForObject("select count(*) from SPRING_SESSION", Long.class));
-        assertEquals(0L, jdbc.queryForObject("select count(*) from SPRING_SESSION_ATTRIBUTES", Long.class),
+        assertEquals(
+                0L,
+                jdbc.queryForObject("select count(*) from SPRING_SESSION_ATTRIBUTES", Long.class),
                 "session attributes must cascade-delete with their session");
         assertEquals(userUpdatesOk.get() > 0, true);
         assertEquals(readsOk.get() > 0, true);

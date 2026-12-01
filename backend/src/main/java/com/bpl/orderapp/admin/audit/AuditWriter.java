@@ -2,11 +2,10 @@ package com.bpl.orderapp.admin.audit;
 
 import com.bpl.orderapp.admin.application.ApplicationRepository;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.util.*;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Writes audit rows. Every write is REQUIRES_NEW (a separate transaction), and the
@@ -24,7 +23,9 @@ public class AuditWriter {
     private final ApplicationRepository applicationRepository;
     private final com.bpl.orderapp.admin.ratelimit.ClientAddress clientAddress;
 
-    public AuditWriter(AuditLogRepository auditLogRepository, ApplicationRepository applicationRepository,
+    public AuditWriter(
+            AuditLogRepository auditLogRepository,
+            ApplicationRepository applicationRepository,
             com.bpl.orderapp.admin.ratelimit.ClientAddress clientAddress) {
         this.clientAddress = clientAddress;
         this.auditLogRepository = auditLogRepository;
@@ -35,7 +36,7 @@ public class AuditWriter {
     private org.springframework.context.ApplicationEventPublisher events;
 
     private static final Set<String> SECRET_KEYS =
-        Set.of("ssh_password_enc", "temporaryPassword", "password_hash", "password");
+            Set.of("ssh_password_enc", "temporaryPassword", "password_hash", "password");
 
     /**
      * Allowed audit_logs.action_type values. There is no DB CHECK on this column
@@ -43,45 +44,121 @@ public class AuditWriter {
      * the guard. Adding an action means adding it here.
      */
     static final Set<String> ALLOWED_ACTIONS = Set.of(
-        "START_APPLICATION", "STOP_APPLICATION", "CREATE_APPLICATION", "UPDATE_APPLICATION",
-        "DELETE_APPLICATION", "ASSIGN_APPLICATION", "CREATE_USER", "CREATE_ADMIN", "UPDATE_USER",
-        "DELETE_USER", "RESET_PASSWORD", "CHANGE_PASSWORD", "LOGIN", "LOGOUT",
-        "SHELLCHECK_UNAVAILABLE", "APPLICATION_ONLINE", "APPLICATION_OFFLINE", "TEST_CONNECTION");
+            "START_APPLICATION",
+            "STOP_APPLICATION",
+            "CREATE_APPLICATION",
+            "UPDATE_APPLICATION",
+            "DELETE_APPLICATION",
+            "ASSIGN_APPLICATION",
+            "CREATE_USER",
+            "CREATE_ADMIN",
+            "UPDATE_USER",
+            "DELETE_USER",
+            "RESET_PASSWORD",
+            "CHANGE_PASSWORD",
+            "LOGIN",
+            "LOGOUT",
+            "SHELLCHECK_UNAVAILABLE",
+            "APPLICATION_ONLINE",
+            "APPLICATION_OFFLINE",
+            "TEST_CONNECTION");
 
     /** Back-compat overload for any call site that genuinely has no
      *  request in scope. Writes source_ip = NULL. Prefer the
      *  HttpServletRequest overload below wherever a request is available. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void write(String actionType, String actorUsername, String actorRole, Long targetAppId, String targetAppName, java.util.UUID targetUserId, Map<String,Object> detail, String result) {
-        insert(Instant.now(), actionType, actorUsername, actorRole, targetAppId, targetAppName, targetUserId, detail, result, null);
+    public void write(
+            String actionType,
+            String actorUsername,
+            String actorRole,
+            Long targetAppId,
+            String targetAppName,
+            java.util.UUID targetUserId,
+            Map<String, Object> detail,
+            String result) {
+        insert(
+                Instant.now(),
+                actionType,
+                actorUsername,
+                actorRole,
+                targetAppId,
+                targetAppName,
+                targetUserId,
+                detail,
+                result,
+                null);
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void write(String actionType, String actorUsername, String actorRole, Long targetAppId, String targetAppName, java.util.UUID targetUserId, Map<String,Object> detail, String result, HttpServletRequest request) {
-        insert(Instant.now(), actionType, actorUsername, actorRole, targetAppId, targetAppName, targetUserId, detail, result, extractSourceIp(request));
+    public void write(
+            String actionType,
+            String actorUsername,
+            String actorRole,
+            Long targetAppId,
+            String targetAppName,
+            java.util.UUID targetUserId,
+            Map<String, Object> detail,
+            String result,
+            HttpServletRequest request) {
+        insert(
+                Instant.now(),
+                actionType,
+                actorUsername,
+                actorRole,
+                targetAppId,
+                targetAppName,
+                targetUserId,
+                detail,
+                result,
+                extractSourceIp(request));
     }
 
     /** Writes an audit row with an explicit event time (used when the event is detected after the fact, e.g. browser closed). source_ip = NULL. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void writeAt(java.time.Instant when, String actionType, String actorUsername, String actorRole, Map<String,Object> detail, String result) {
+    public void writeAt(
+            java.time.Instant when,
+            String actionType,
+            String actorUsername,
+            String actorRole,
+            Map<String, Object> detail,
+            String result) {
         insert(when, actionType, actorUsername, actorRole, null, null, null, detail, result, null);
     }
 
-    private void insert(Instant when, String actionType, String actorUsername, String actorRole,
-                        Long targetAppId, String targetAppName, UUID targetUserId,
-                        Map<String, Object> detail, String result, String sourceIp) {
+    private void insert(
+            Instant when,
+            String actionType,
+            String actorUsername,
+            String actorRole,
+            Long targetAppId,
+            String targetAppName,
+            UUID targetUserId,
+            Map<String, Object> detail,
+            String result,
+            String sourceIp) {
         if (!ALLOWED_ACTIONS.contains(actionType)) {
             throw new IllegalArgumentException("Unknown audit action type: " + actionType);
         }
         if (targetAppName == null && targetAppId != null) {
             try {
                 targetAppName = applicationRepository.findNameById(targetAppId).orElse(null);
-            } catch (Exception ignored) { /* application already gone */ }
+            } catch (Exception ignored) {
+                /* application already gone */
+            }
         }
         Map<String, Object> safe = detail == null ? new HashMap<>() : new HashMap<>(detail);
         SECRET_KEYS.forEach(safe::remove);
-        AuditLog entry = new AuditLog(when, actorUsername, actorRole, actionType,
-            targetAppId, targetAppName, targetUserId, safe, result, sourceIp);
+        AuditLog entry = new AuditLog(
+                when,
+                actorUsername,
+                actorRole,
+                actionType,
+                targetAppId,
+                targetAppName,
+                targetUserId,
+                safe,
+                result,
+                sourceIp);
         auditLogRepository.save(entry);
         if (events != null) { // null only when built by hand, outside Spring
             events.publishEvent(entry);

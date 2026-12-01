@@ -22,11 +22,11 @@ import org.springframework.web.util.UrlPathHelper;
 public class PasswordChangeRequiredFilter extends OncePerRequestFilter {
 
     private static final Set<String> ALLOWED_PATHS = Set.of(
-        "/api/v1/auth/login",
-        "/api/v1/auth/me",
-        "/api/v1/auth/change-password",
-        "/api/v1/auth/logout",
-        "/actuator/health");
+            "/api/v1/auth/login",
+            "/api/v1/auth/me",
+            "/api/v1/auth/change-password",
+            "/api/v1/auth/logout",
+            "/actuator/health");
 
     private static final String REJECTION_BODY = """
         {"type":"https://errors.bpl-orderapp.com/PASSWORD_CHANGE_REQUIRED","title":"Password change required",\
@@ -42,9 +42,14 @@ public class PasswordChangeRequiredFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && auth.isAuthenticated() && !(auth instanceof AnonymousAuthenticationToken)
+        if (auth != null
+                && auth.isAuthenticated()
+                && !(auth instanceof AnonymousAuthenticationToken)
                 && !ALLOWED_PATHS.contains(UrlPathHelper.defaultInstance.getPathWithinApplication(request))
-                && userRepository.findByUsername(auth.getName()).map(User::isMustChangePassword).orElse(false)) {
+                && userRepository
+                        .findByUsername(auth.getName())
+                        .map(User::isMustChangePassword)
+                        .orElse(false)) {
             response.setStatus(403);
             response.setContentType("application/problem+json");
             response.getWriter().write(REJECTION_BODY);

@@ -1,19 +1,18 @@
 package com.bpl.orderapp.admin.user;
 
+import java.util.List;
+import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-import java.util.UUID;
-
 public interface UserApplicationAssignmentRepository
         extends JpaRepository<UserApplicationAssignment, UserApplicationAssignmentId> {
 
     @Query("select a.id.applicationId from UserApplicationAssignment a "
-         + "where a.id.userId = :userId order by a.id.applicationId")
+            + "where a.id.userId = :userId order by a.id.applicationId")
     List<Long> findApplicationIdsByUserId(@Param("userId") UUID userId);
 
     // Bulk JPQL delete on purpose: it runs immediately. A derived

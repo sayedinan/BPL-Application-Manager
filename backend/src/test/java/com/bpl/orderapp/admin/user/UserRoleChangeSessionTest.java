@@ -34,7 +34,10 @@ class UserRoleChangeSessionTest {
                 + "?foreign_keys=on&busy_timeout=2000&journal_mode=WAL"
                 + "&synchronous=NORMAL&transaction_mode=IMMEDIATE";
         try (ConfigurableApplicationContext ctx = new SpringApplicationBuilder(WatchtowerApplication.class)
-                .run("--spring.profiles.active=test", "--server.port=0", "--spring.datasource.url=" + url,
+                .run(
+                        "--spring.profiles.active=test",
+                        "--server.port=0",
+                        "--spring.datasource.url=" + url,
                         "--spring.cors.allowed-origins=http://localhost:5173")) {
             String base = "http://localhost:" + ctx.getEnvironment().getProperty("local.server.port");
             JdbcTemplate jdbc = ctx.getBean(JdbcTemplate.class);
@@ -62,22 +65,32 @@ class UserRoleChangeSessionTest {
             HttpResponse<String> update = http.send(put.build(), HttpResponse.BodyHandlers.ofString());
 
             assertEquals(200, update.statusCode(), update.body());
-            assertEquals("SYS_ADMIN",
-                    jdbc.queryForObject("select role from users where username = 'labib'", String.class));
-            assertEquals(401, http.send(HttpRequest.newBuilder(URI.create(base + "/api/v1/auth/me"))
-                    .header("Cookie", labibCookie).build(), HttpResponse.BodyHandlers.ofString()).statusCode());
+            assertEquals(
+                    "SYS_ADMIN", jdbc.queryForObject("select role from users where username = 'labib'", String.class));
+            assertEquals(
+                    401,
+                    http.send(
+                                    HttpRequest.newBuilder(URI.create(base + "/api/v1/auth/me"))
+                                            .header("Cookie", labibCookie)
+                                            .build(),
+                                    HttpResponse.BodyHandlers.ofString())
+                            .statusCode());
         }
     }
 
     private String login(String base, String username) throws Exception {
-        HttpResponse<String> res = http.send(HttpRequest.newBuilder(URI.create(base + "/api/v1/auth/login"))
-                .header("Content-Type", "application/json")
-                .header("X-BPL-CSRF", "1")
-                .POST(HttpRequest.BodyPublishers.ofString(
-                        "{\"username\":\"" + username + "\",\"password\":\"Known-Pass-123!\"}"))
-                .build(), HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> res = http.send(
+                HttpRequest.newBuilder(URI.create(base + "/api/v1/auth/login"))
+                        .header("Content-Type", "application/json")
+                        .header("X-BPL-CSRF", "1")
+                        .POST(HttpRequest.BodyPublishers.ofString(
+                                "{\"username\":\"" + username + "\",\"password\":\"Known-Pass-123!\"}"))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
         assertEquals(200, res.statusCode(), res.body());
         return res.headers().allValues("Set-Cookie").stream()
-                .map(c -> c.split(";", 2)[0]).findFirst().orElseThrow();
+                .map(c -> c.split(";", 2)[0])
+                .findFirst()
+                .orElseThrow();
     }
 }

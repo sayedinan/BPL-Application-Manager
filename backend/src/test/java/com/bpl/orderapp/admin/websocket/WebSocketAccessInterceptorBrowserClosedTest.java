@@ -8,21 +8,19 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.time.Instant;
-import java.util.Map;
-import java.util.Optional;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.session.FindByIndexNameSessionRepository;
-import org.springframework.session.Session;
-
 import com.bpl.orderapp.admin.audit.AuditWriter;
 import com.bpl.orderapp.admin.security.SessionConfig;
 import com.bpl.orderapp.admin.user.User;
 import com.bpl.orderapp.admin.user.UserApplicationAssignmentRepository;
 import com.bpl.orderapp.admin.user.UserRepository;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.session.FindByIndexNameSessionRepository;
+import org.springframework.session.Session;
 
 /**
  * The browser-closed detector must clean up ordinary sessions but leave
@@ -45,10 +43,13 @@ class WebSocketAccessInterceptorBrowserClosedTest {
         users = mock(UserRepository.class);
         connections = mock(WebSocketConnectionRepository.class);
         interceptor = new WebSocketAccessInterceptor(
-            sessions, audit, mock(ApplicationEventPublisher.class), users,
-            mock(UserApplicationAssignmentRepository.class),
-            connections,
-            mock(WebSocketSubscriptionRepository.class));
+                sessions,
+                audit,
+                mock(ApplicationEventPublisher.class),
+                users,
+                mock(UserApplicationAssignmentRepository.class),
+                connections,
+                mock(WebSocketSubscriptionRepository.class));
         User u = new User();
         u.setRole("ADMIN");
         when(users.findByUsername("alice")).thenReturn(Optional.of(u));
@@ -57,8 +58,7 @@ class WebSocketAccessInterceptorBrowserClosedTest {
     private static Session session(boolean expired, boolean rememberMe) {
         Session s = mock(Session.class);
         when(s.isExpired()).thenReturn(expired);
-        when(s.getAttribute(SessionConfig.REMEMBER_ME_SESSION_ATTR))
-            .thenReturn(rememberMe ? Boolean.TRUE : null);
+        when(s.getAttribute(SessionConfig.REMEMBER_ME_SESSION_ATTR)).thenReturn(rememberMe ? Boolean.TRUE : null);
         return s;
     }
 
@@ -69,14 +69,14 @@ class WebSocketAccessInterceptorBrowserClosedTest {
         var pending = new java.util.ArrayList<Runnable>();
         var cancelled = new java.util.HashSet<Runnable>();
         when(scheduler.schedule(any(Runnable.class), org.mockito.ArgumentMatchers.anyLong(), any()))
-            .thenAnswer(call -> {
-                Runnable task = call.getArgument(0);
-                pending.add(task);
-                var future = mock(java.util.concurrent.ScheduledFuture.class);
-                when(future.cancel(org.mockito.ArgumentMatchers.anyBoolean()))
-                    .thenAnswer(c -> cancelled.add(task));
-                return future;
-            });
+                .thenAnswer(call -> {
+                    Runnable task = call.getArgument(0);
+                    pending.add(task);
+                    var future = mock(java.util.concurrent.ScheduledFuture.class);
+                    when(future.cancel(org.mockito.ArgumentMatchers.anyBoolean()))
+                            .thenAnswer(c -> cancelled.add(task));
+                    return future;
+                });
         org.springframework.test.util.ReflectionTestUtils.setField(interceptor, "closeScheduler", scheduler);
         when(connections.deleteAllBySession(anyString())).thenReturn(1);
         Session normal = session(false, false);
@@ -99,7 +99,7 @@ class WebSocketAccessInterceptorBrowserClosedTest {
 
     private void connect(String sessionId) {
         var accessor = org.springframework.messaging.simp.stomp.StompHeaderAccessor.create(
-            org.springframework.messaging.simp.stomp.StompCommand.CONNECT);
+                org.springframework.messaging.simp.stomp.StompCommand.CONNECT);
         accessor.setSessionId(sessionId);
         accessor.setUser(() -> "alice");
         interceptor.handleConnect(accessor);
@@ -131,9 +131,10 @@ class WebSocketAccessInterceptorBrowserClosedTest {
     void mixedSessions_deleteOnlyTheNonRememberMeOne() {
         Session remembered = session(false, true);
         Session normal = session(false, false);
-        when(sessions.findByPrincipalName("alice")).thenReturn(Map.of(
-            "remembered", remembered,
-            "normal", normal));
+        when(sessions.findByPrincipalName("alice"))
+                .thenReturn(Map.of(
+                        "remembered", remembered,
+                        "normal", normal));
 
         interceptor.recordBrowserClosed("alice", Instant.now());
 

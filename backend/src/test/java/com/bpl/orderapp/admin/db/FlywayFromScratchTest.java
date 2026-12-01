@@ -55,20 +55,31 @@ class FlywayFromScratchTest {
                 assertFalse(rs.next(), "foreign_key_check must return no rows");
             }
             Set<String> tables = new HashSet<>();
-            try (ResultSet rs = st.executeQuery(
-                    "SELECT name FROM sqlite_master WHERE type='table'")) {
+            try (ResultSet rs = st.executeQuery("SELECT name FROM sqlite_master WHERE type='table'")) {
                 while (rs.next()) {
                     tables.add(rs.getString(1).toLowerCase());
                 }
             }
             for (String t : new String[] {
-                "users", "applications", "user_application_assignments", "audit_logs",
-                "application_log_lines", "idempotency_keys", "websocket_connections",
-                "websocket_subscriptions", "application_status_transitions",
-                "application_status_streak", "sms_send_log", "application_health_config",
-                "application_health_latest", "application_health_history",
-                "application_maintenance", "spring_session", "spring_session_attributes",
-                "flyway_schema_history"}) {
+                "users",
+                "applications",
+                "user_application_assignments",
+                "audit_logs",
+                "application_log_lines",
+                "idempotency_keys",
+                "websocket_connections",
+                "websocket_subscriptions",
+                "application_status_transitions",
+                "application_status_streak",
+                "sms_send_log",
+                "application_health_config",
+                "application_health_latest",
+                "application_health_history",
+                "application_maintenance",
+                "spring_session",
+                "spring_session_attributes",
+                "flyway_schema_history"
+            }) {
                 assertTrue(tables.contains(t), "missing table " + t);
             }
         }

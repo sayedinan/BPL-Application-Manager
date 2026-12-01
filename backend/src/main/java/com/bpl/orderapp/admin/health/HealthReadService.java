@@ -4,15 +4,13 @@ import com.bpl.orderapp.admin.log.WebSocketBroadcast;
 import com.bpl.orderapp.admin.maintenance.ApplicationMaintenanceRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
-
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
 
 /**
  * Builds the "latest health" view of one application and pushes it to
@@ -37,10 +35,12 @@ public class HealthReadService {
     private final ApplicationHealthLatestRepository latestRepository;
     private final ApplicationMaintenanceRepository maintenanceRepository;
 
-    public HealthReadService(ObjectMapper mapper, WebSocketBroadcast broadcast,
-                             ApplicationHealthConfigRepository configRepository,
-                             ApplicationHealthLatestRepository latestRepository,
-                             ApplicationMaintenanceRepository maintenanceRepository) {
+    public HealthReadService(
+            ObjectMapper mapper,
+            WebSocketBroadcast broadcast,
+            ApplicationHealthConfigRepository configRepository,
+            ApplicationHealthLatestRepository latestRepository,
+            ApplicationMaintenanceRepository maintenanceRepository) {
         this.maintenanceRepository = maintenanceRepository;
         this.latestRepository = latestRepository;
         this.configRepository = configRepository;
@@ -53,13 +53,14 @@ public class HealthReadService {
         Map<String, Object> body = new LinkedHashMap<>();
         // An open maintenance window (alerts held back) is shown for every
         // application, whether or not it is monitored through a health endpoint.
-        maintenanceRepository.findByApplicationIdAndEndsAtAfter(applicationId, Instant.now())
-            .ifPresent(window -> {
-                body.put("maintenanceStartsAt", window.getStartsAt().toString());
-                body.put("maintenanceUntil", window.getEndsAt().toString());
-                body.put("maintenanceNote", window.getNote());
-                body.put("maintenanceBy", window.getStartedBy());
-            });
+        maintenanceRepository
+                .findByApplicationIdAndEndsAtAfter(applicationId, Instant.now())
+                .ifPresent(window -> {
+                    body.put("maintenanceStartsAt", window.getStartsAt().toString());
+                    body.put("maintenanceUntil", window.getEndsAt().toString());
+                    body.put("maintenanceNote", window.getNote());
+                    body.put("maintenanceBy", window.getStartedBy());
+                });
         java.util.Optional<ApplicationHealthConfig> config = configRepository.findById(applicationId);
         if (config.isEmpty()) {
             body.put("monitored", false);
@@ -83,8 +84,7 @@ public class HealthReadService {
         body.put("consecutiveFailures", row.getConsecutiveFailures());
         Instant sslNotAfter = row.getSslNotAfter();
         body.put("sslNotAfter", sslNotAfter == null ? null : sslNotAfter.toString());
-        body.put("sslDaysRemaining",
-            sslNotAfter == null ? null : ChronoUnit.DAYS.between(Instant.now(), sslNotAfter));
+        body.put("sslDaysRemaining", sslNotAfter == null ? null : ChronoUnit.DAYS.between(Instant.now(), sslNotAfter));
         body.put("snapshot", parseJson(row.getPayload()));
         return body;
     }

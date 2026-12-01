@@ -1,8 +1,8 @@
 package com.bpl.orderapp.admin.config;
 
+import com.bpl.orderapp.admin.application.ApplicationRepository;
 import com.bpl.orderapp.admin.audit.AuditLogRepository;
 import com.bpl.orderapp.admin.audit.AuditWriter;
-import com.bpl.orderapp.admin.application.ApplicationRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -33,9 +33,10 @@ public class PasswordEncoderConfig {
     }
 
     @Bean
-    public AuditWriter auditWriter(AuditLogRepository auditLogRepository,
-                                   ApplicationRepository applicationRepository,
-                                   com.bpl.orderapp.admin.ratelimit.ClientAddress clientAddress) {
+    public AuditWriter auditWriter(
+            AuditLogRepository auditLogRepository,
+            ApplicationRepository applicationRepository,
+            com.bpl.orderapp.admin.ratelimit.ClientAddress clientAddress) {
         return new AuditWriter(auditLogRepository, applicationRepository, clientAddress);
     }
 }

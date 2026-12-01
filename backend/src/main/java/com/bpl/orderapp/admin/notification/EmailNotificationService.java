@@ -4,14 +4,13 @@ import com.bpl.orderapp.admin.application.Application;
 import com.bpl.orderapp.admin.application.ApplicationRepository;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
+import java.time.Instant;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
-
-import java.time.Instant;
-import java.util.Set;
 
 /**
  * Thin wrapper around {@code JavaMailSender}. Only instantiated by
@@ -50,7 +49,9 @@ public class EmailNotificationService implements Notifier {
     private final NotificationRecipientResolver recipientResolver;
     private final ApplicationRepository applicationRepository;
 
-    public EmailNotificationService(JavaMailSender mailSender, String fromAddress,
+    public EmailNotificationService(
+            JavaMailSender mailSender,
+            String fromAddress,
             NotificationRecipientResolver recipientResolver,
             ApplicationRepository applicationRepository) {
         this.mailSender = mailSender;
@@ -67,8 +68,13 @@ public class EmailNotificationService implements Notifier {
      */
     @Async
     @Override
-    public void notifyLifecycleEvent(Long applicationId, String appName, LifecycleEventType eventType,
-            String actorUsername, String actorRole, String flapNote) {
+    public void notifyLifecycleEvent(
+            Long applicationId,
+            String appName,
+            LifecycleEventType eventType,
+            String actorUsername,
+            String actorRole,
+            String flapNote) {
         Set<String> recipients = recipientResolver.resolveForApplication(applicationId);
         if (recipients.isEmpty()) {
             return;
@@ -86,34 +92,34 @@ public class EmailNotificationService implements Notifier {
                 headline = appName + " was started";
                 urgent = false;
                 detailRows = row("Application", appName)
-                    + row("Action", "Started via the Watchtower dashboard")
-                    + row("By", actorUsername + " (" + actorRole + ")")
-                    + row("Detected at", timestamp);
+                        + row("Action", "Started via the Watchtower dashboard")
+                        + row("By", actorUsername + " (" + actorRole + ")")
+                        + row("Detected at", timestamp);
             }
             case STOPPED_VIA_DASHBOARD -> {
                 subject = "Watchtower: " + appName + " stopped";
                 headline = appName + " was stopped";
                 urgent = false;
                 detailRows = row("Application", appName)
-                    + row("Action", "Stopped via the Watchtower dashboard")
-                    + row("By", actorUsername + " (" + actorRole + ")")
-                    + row("Detected at", timestamp);
+                        + row("Action", "Stopped via the Watchtower dashboard")
+                        + row("By", actorUsername + " (" + actorRole + ")")
+                        + row("Detected at", timestamp);
             }
             case EXTERNAL_ONLINE -> {
                 subject = "⚠️ Watchtower ALERT: " + appName + " came online outside the dashboard";
                 headline = appName + " came online WITHOUT being started from the dashboard";
                 urgent = true;
                 detailRows = row("Application", appName)
-                    + row("Possible cause", "Crash recovery, or someone started it directly on the server")
-                    + row("Detected at", timestamp);
+                        + row("Possible cause", "Crash recovery, or someone started it directly on the server")
+                        + row("Detected at", timestamp);
             }
             case EXTERNAL_OFFLINE -> {
                 subject = "⚠️ Watchtower ALERT: " + appName + " went offline outside the dashboard";
                 headline = appName + " went offline WITHOUT being stopped from the dashboard";
                 urgent = true;
                 detailRows = row("Application", appName)
-                    + row("Possible cause", "Crash, or someone stopped it directly on the server")
-                    + row("Detected at", timestamp);
+                        + row("Possible cause", "Crash, or someone stopped it directly on the server")
+                        + row("Detected at", timestamp);
             }
             default -> throw new IllegalArgumentException("Unknown lifecycle event type: " + eventType);
         }
@@ -125,7 +131,7 @@ public class EmailNotificationService implements Notifier {
         // those facts itself.
         if (customMessage != null) {
             headline = NotificationMessageTemplates.substitute(
-                customMessage, appName, actorUsername, actorRole, timestamp);
+                    customMessage, appName, actorUsername, actorRole, timestamp);
         }
 
         String callToAction = urgent ? "Please investigate." : null;
@@ -151,8 +157,11 @@ public class EmailNotificationService implements Notifier {
             };
             return (value == null || value.isBlank()) ? null : value;
         } catch (Exception e) {
-            log.warn("Failed to look up custom message for application id={} event={}: {}",
-                applicationId, eventType, e.getMessage());
+            log.warn(
+                    "Failed to look up custom message for application id={} event={}: {}",
+                    applicationId,
+                    eventType,
+                    e.getMessage());
             return null;
         }
     }
@@ -173,10 +182,11 @@ public class EmailNotificationService implements Notifier {
 
     private String row(String label, String value) {
         return "<tr>"
-            + "<td style=\"padding:6px 12px 6px 0;color:" + COLOR_MUTED + ";white-space:nowrap;vertical-align:top;\">"
-            + escape(label) + "</td>"
-            + "<td style=\"padding:6px 0;color:" + COLOR_TEXT + ";\">" + escape(value) + "</td>"
-            + "</tr>";
+                + "<td style=\"padding:6px 12px 6px 0;color:" + COLOR_MUTED
+                + ";white-space:nowrap;vertical-align:top;\">"
+                + escape(label) + "</td>"
+                + "<td style=\"padding:6px 0;color:" + COLOR_TEXT + ";\">" + escape(value) + "</td>"
+                + "</tr>";
     }
 
     // Emails are the one place user- and system-derived strings
@@ -190,34 +200,51 @@ public class EmailNotificationService implements Notifier {
         return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
-    private String renderTemplate(boolean urgent, String headline, String detailRowsHtml,
-            String flapNote, String callToAction) {
+    private String renderTemplate(
+            boolean urgent, String headline, String detailRowsHtml, String flapNote, String callToAction) {
         String accent = urgent ? COLOR_URGENT : COLOR_ROUTINE;
         String badge = urgent ? "⚠️ ALERT" : "WATCHTOWER NOTIFICATION";
 
         StringBuilder html = new StringBuilder();
         html.append("<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;\">");
-        html.append("<div style=\"background:").append(accent).append(";color:#ffffff;")
-            .append("padding:12px 20px;border-radius:6px 6px 0 0;font-size:13px;")
-            .append("font-weight:bold;letter-spacing:0.5px;\">").append(badge).append("</div>");
-        html.append("<div style=\"border:1px solid ").append(COLOR_BORDER).append(";border-top:none;")
-            .append("border-radius:0 0 6px 6px;padding:20px;\">");
-        html.append("<p style=\"margin:0 0 16px 0;font-size:16px;color:").append(COLOR_TEXT)
-            .append(";font-weight:bold;\">").append(escape(headline)).append("</p>");
+        html.append("<div style=\"background:")
+                .append(accent)
+                .append(";color:#ffffff;")
+                .append("padding:12px 20px;border-radius:6px 6px 0 0;font-size:13px;")
+                .append("font-weight:bold;letter-spacing:0.5px;\">")
+                .append(badge)
+                .append("</div>");
+        html.append("<div style=\"border:1px solid ")
+                .append(COLOR_BORDER)
+                .append(";border-top:none;")
+                .append("border-radius:0 0 6px 6px;padding:20px;\">");
+        html.append("<p style=\"margin:0 0 16px 0;font-size:16px;color:")
+                .append(COLOR_TEXT)
+                .append(";font-weight:bold;\">")
+                .append(escape(headline))
+                .append("</p>");
         html.append("<table style=\"font-size:14px;border-collapse:collapse;width:100%;\">")
-            .append(detailRowsHtml).append("</table>");
+                .append(detailRowsHtml)
+                .append("</table>");
         if (flapNote != null) {
             html.append("<p style=\"margin:16px 0 0 0;padding:10px 12px;background:#fff8e1;")
-                .append("border-left:3px solid #f9a825;font-size:13px;color:").append(COLOR_TEXT)
-                .append(";\">").append(escape(flapNote)).append("</p>");
+                    .append("border-left:3px solid #f9a825;font-size:13px;color:")
+                    .append(COLOR_TEXT)
+                    .append(";\">")
+                    .append(escape(flapNote))
+                    .append("</p>");
         }
         if (callToAction != null) {
-            html.append("<p style=\"margin:16px 0 0 0;font-size:14px;color:").append(accent)
-                .append(";font-weight:bold;\">").append(escape(callToAction)).append("</p>");
+            html.append("<p style=\"margin:16px 0 0 0;font-size:14px;color:")
+                    .append(accent)
+                    .append(";font-weight:bold;\">")
+                    .append(escape(callToAction))
+                    .append("</p>");
         }
         html.append("</div>");
-        html.append("<p style=\"margin:12px 0 0 0;font-size:11px;color:").append(COLOR_MUTED)
-            .append(";\">Watchtower — automated notification, please do not reply.</p>");
+        html.append("<p style=\"margin:12px 0 0 0;font-size:11px;color:")
+                .append(COLOR_MUTED)
+                .append(";\">Watchtower — automated notification, please do not reply.</p>");
         html.append("</div>");
         return html.toString();
     }

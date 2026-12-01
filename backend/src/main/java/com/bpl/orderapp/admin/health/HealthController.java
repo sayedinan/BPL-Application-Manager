@@ -1,7 +1,7 @@
 package com.bpl.orderapp.admin.health;
 
-import com.bpl.orderapp.admin.audit.AuditWriter;
 import com.bpl.orderapp.admin.application.ApplicationRepository;
+import com.bpl.orderapp.admin.audit.AuditWriter;
 import com.bpl.orderapp.admin.common.AccessDeniedAppException;
 import com.bpl.orderapp.admin.common.InvalidCredentialsException;
 import com.bpl.orderapp.admin.common.NotFoundException;
@@ -9,12 +9,24 @@ import com.bpl.orderapp.admin.common.Role;
 import com.bpl.orderapp.admin.common.SshCredentialCipher;
 import com.bpl.orderapp.admin.security.Action;
 import com.bpl.orderapp.admin.security.Rbac;
+import com.bpl.orderapp.admin.status.StatusPollingOrchestrator;
 import com.bpl.orderapp.admin.user.User;
 import com.bpl.orderapp.admin.user.UserRepository;
-import com.bpl.orderapp.admin.status.StatusPollingOrchestrator;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
+import java.net.URI;
+import java.time.DateTimeException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -31,19 +43,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
-
-import java.net.URI;
-import java.time.DateTimeException;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 
 /**
  * REST endpoints for application health (HEALTH-MONITORING.md).
@@ -89,9 +88,14 @@ public class HealthController {
     private final ApplicationHealthLatestRepository latestRepository;
     private final ApplicationHealthHistoryRepository historyRepository;
 
-    public HealthController(SshCredentialCipher cipher, AuditWriter auditWriter,
-            HealthCheckService healthCheckService, HealthReadService healthReadService,
-            StatusPollingOrchestrator statusPolling, ObjectMapper mapper, UserRepository userRepository,
+    public HealthController(
+            SshCredentialCipher cipher,
+            AuditWriter auditWriter,
+            HealthCheckService healthCheckService,
+            HealthReadService healthReadService,
+            StatusPollingOrchestrator statusPolling,
+            ObjectMapper mapper,
+            UserRepository userRepository,
             ApplicationRepository applicationRepository,
             ApplicationHealthConfigRepository configRepository,
             ApplicationHealthLatestRepository latestRepository,
@@ -117,8 +121,8 @@ public class HealthController {
      * {@code tlsPinSha256}: null or empty means no pin (normal
      * certificate verification).
      */
-    public record ConfigRequest(Boolean enabled, String url, String apiKey,
-                                String tlsPinSha256, Integer pollIntervalSeconds) {}
+    public record ConfigRequest(
+            Boolean enabled, String url, String apiKey, String tlsPinSha256, Integer pollIntervalSeconds) {}
 
     // ------------------------------------------------------------------
     // Reading health: any role that can see this application
@@ -131,12 +135,12 @@ public class HealthController {
     }
 
     @GetMapping("/history")
-    public ResponseEntity<Map<String, Object>> history(@PathVariable Long id,
-            @RequestParam(defaultValue = "24") int hours) {
+    public ResponseEntity<Map<String, Object>> history(
+            @PathVariable Long id, @RequestParam(defaultValue = "24") int hours) {
         requireApplicationAccess(currentCaller(), id);
         if (hours < MIN_HISTORY_HOURS || hours > MAX_HISTORY_HOURS) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                "hours must be between " + MIN_HISTORY_HOURS + " and " + MAX_HISTORY_HOURS);
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "hours must be between " + MIN_HISTORY_HOURS + " and " + MAX_HISTORY_HOURS);
         }
         // About 240 points whatever the window, but never finer than one minute.
         int bucketSeconds = Math.max(60, (hours * 3600 / HISTORY_TARGET_POINTS) / 60 * 60);
@@ -156,8 +160,7 @@ public class HealthController {
             point.put("t", Instant.ofEpochSecond(((Number) row[0]).longValue()).toString());
             point.put("checks", checks);
             point.put("failedChecks", failed);
-            point.put("avgResponseMs", row[3] == null
-                ? null : Math.round(((Number) row[3]).doubleValue()));
+            point.put("avgResponseMs", row[3] == null ? null : Math.round(((Number) row[3]).doubleValue()));
             point.put("avgCpuPercent", oneDecimal(row[4]));
             point.put("avgMemoryPercent", oneDecimal(row[5]));
             point.put("avgDiskPercent", oneDecimal(row[6]));
@@ -170,8 +173,9 @@ public class HealthController {
         body.put("checks", totalChecks);
         body.put("failedChecks", totalFailed);
         // Share of checks that succeeded; null when there is no data yet.
-        body.put("availabilityPercent", totalChecks == 0
-            ? null : Math.round(1000.0 * (totalChecks - totalFailed) / totalChecks) / 10.0);
+        body.put(
+                "availabilityPercent",
+                totalChecks == 0 ? null : Math.round(1000.0 * (totalChecks - totalFailed) / totalChecks) / 10.0);
         body.put("points", points);
         return ResponseEntity.ok(body);
     }
@@ -186,7 +190,8 @@ public class HealthController {
      * back to the server zone.
      */
     @GetMapping("/uptime")
-    public ResponseEntity<Map<String, Object>> uptime(@PathVariable Long id,
+    public ResponseEntity<Map<String, Object>> uptime(
+            @PathVariable Long id,
             @RequestParam(defaultValue = "day") String range,
             @RequestParam(required = false) String tz) {
         requireApplicationAccess(currentCaller(), id);
@@ -194,9 +199,18 @@ public class HealthController {
         boolean hourly;
         int count;
         switch (range) {
-            case "day" -> { hourly = true; count = 24; }
-            case "week" -> { hourly = false; count = 7; }
-            case "month" -> { hourly = false; count = 30; }
+            case "day" -> {
+                hourly = true;
+                count = 24;
+            }
+            case "week" -> {
+                hourly = false;
+                count = 7;
+            }
+            case "month" -> {
+                hourly = false;
+                count = 30;
+            }
             default -> throw badRequest("range must be day, week or month");
         }
 
@@ -231,8 +245,8 @@ public class HealthController {
             long[] sliceChecks = new long[sliceCount];
             long[] sliceFailed = new long[sliceCount];
             if (!future) {
-                List<Object[]> rows = historyRepository.findUptimeSlices(
-                    id, start, end, start.getEpochSecond(), sliceSeconds);
+                List<Object[]> rows =
+                        historyRepository.findUptimeSlices(id, start, end, start.getEpochSecond(), sliceSeconds);
                 for (Object[] row : rows) {
                     int slot = Math.max(0, Math.min(sliceCount - 1, ((Number) row[0]).intValue()));
                     sliceChecks[slot] += ((Number) row[1]).longValue();
@@ -265,8 +279,9 @@ public class HealthController {
         body.put("timeZone", zone.getId());
         body.put("checks", totalChecks);
         body.put("failedChecks", totalFailed);
-        body.put("availabilityPercent", totalChecks == 0
-            ? null : Math.round(1000.0 * (totalChecks - totalFailed) / totalChecks) / 10.0);
+        body.put(
+                "availabilityPercent",
+                totalChecks == 0 ? null : Math.round(1000.0 * (totalChecks - totalFailed) / totalChecks) / 10.0);
         body.put("bars", bars);
         return ResponseEntity.ok(body);
     }
@@ -297,8 +312,8 @@ public class HealthController {
     }
 
     @PutMapping("/config")
-    public ResponseEntity<Void> saveConfig(@PathVariable Long id, @RequestBody ConfigRequest req,
-            HttpServletRequest httpRequest) {
+    public ResponseEntity<Void> saveConfig(
+            @PathVariable Long id, @RequestBody ConfigRequest req, HttpServletRequest httpRequest) {
         Caller caller = currentCaller();
         requireAction(caller, Action.UPDATE_APPLICATION);
         String appName = applicationName(id);
@@ -323,8 +338,7 @@ public class HealthController {
 
         // Upsert: update the existing row, or create it. The stored API key is
         // only touched when the request carried one (null = keep, "" = remove).
-        ApplicationHealthConfig config = configRepository.findById(id)
-            .orElseGet(() -> new ApplicationHealthConfig(id));
+        ApplicationHealthConfig config = configRepository.findById(id).orElseGet(() -> new ApplicationHealthConfig(id));
         if (!keyProvided) {
             requireSameOriginForSavedKey(config, url);
         }
@@ -338,8 +352,9 @@ public class HealthController {
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("change", "health_config");
         detail.put("enabled", enabled);
-        detail.put("tls", !url.toLowerCase(Locale.ROOT).startsWith("https") ? "none"
-            : (pin != null ? "pinned" : "verified"));
+        detail.put(
+                "tls",
+                !url.toLowerCase(Locale.ROOT).startsWith("https") ? "none" : (pin != null ? "pinned" : "verified"));
         detail.put("apiKey", keyAction);
         detail.put("pollIntervalSeconds", interval);
         audit(caller, id, appName, detail, httpRequest);
@@ -390,14 +405,15 @@ public class HealthController {
 
         String apiKey;
         if (req.apiKey() == null) {
-            apiKey = configRepository.findById(id)
-                .map(saved -> {
-                    requireSameOriginForSavedKey(saved, url);
-                    return saved;
-                })
-                .map(ApplicationHealthConfig::getApiKeyEnc)
-                .map(cipher::decrypt)
-                .orElse(null);
+            apiKey = configRepository
+                    .findById(id)
+                    .map(saved -> {
+                        requireSameOriginForSavedKey(saved, url);
+                        return saved;
+                    })
+                    .map(ApplicationHealthConfig::getApiKeyEnc)
+                    .map(cipher::decrypt)
+                    .orElse(null);
         } else {
             apiKey = validateApiKey(req.apiKey());
         }
@@ -410,9 +426,12 @@ public class HealthController {
         body.put("responseMs", result.responseMs());
         body.put("status", result.status() == null ? null : result.status().name());
         body.put("error", result.error());
-        body.put("sslNotAfter", result.certNotAfter() == null ? null : result.certNotAfter().toString());
-        body.put("sslDaysRemaining", result.certNotAfter() == null
-            ? null : ChronoUnit.DAYS.between(Instant.now(), result.certNotAfter()));
+        body.put(
+                "sslNotAfter",
+                result.certNotAfter() == null ? null : result.certNotAfter().toString());
+        body.put(
+                "sslDaysRemaining",
+                result.certNotAfter() == null ? null : ChronoUnit.DAYS.between(Instant.now(), result.certNotAfter()));
         body.put("snapshot", result.snapshot() == null ? null : compactMapper.valueToTree(result.snapshot()));
         return ResponseEntity.ok(body);
     }
@@ -428,8 +447,8 @@ public class HealthController {
      */
     private void requireOffline(Long applicationId) {
         if (statusPolling.isOnline(applicationId)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                "Stop the application before turning off or removing health monitoring.");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Stop the application before turning off or removing health monitoring.");
         }
     }
 
@@ -439,8 +458,8 @@ public class HealthController {
      */
     private static void requireSameOriginForSavedKey(ApplicationHealthConfig saved, String url) {
         if (saved.getApiKeyEnc() != null && !origin(saved.getUrl()).equals(origin(url))) {
-            throw badRequest("The URL's scheme, host or port changed. Enter the API key again, "
-                + "or remove the saved key.");
+            throw badRequest(
+                    "The URL's scheme, host or port changed. Enter the API key again, " + "or remove the saved key.");
         }
     }
 
@@ -463,8 +482,7 @@ public class HealthController {
             throw badRequest("url is not a valid URL");
         }
         String scheme = uri.getScheme();
-        boolean schemeOk = scheme != null
-            && (scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"));
+        boolean schemeOk = scheme != null && (scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"));
         if (!schemeOk || uri.getHost() == null) {
             throw badRequest("url must start with http:// or https:// and include a host");
         }
@@ -496,8 +514,8 @@ public class HealthController {
     private static int validateInterval(Integer raw) {
         int interval = raw == null ? DEFAULT_INTERVAL_SECONDS : raw;
         if (interval < MIN_INTERVAL_SECONDS || interval > MAX_INTERVAL_SECONDS) {
-            throw badRequest("pollIntervalSeconds must be between "
-                + MIN_INTERVAL_SECONDS + " and " + MAX_INTERVAL_SECONDS);
+            throw badRequest(
+                    "pollIntervalSeconds must be between " + MIN_INTERVAL_SECONDS + " and " + MAX_INTERVAL_SECONDS);
         }
         return interval;
     }
@@ -537,8 +555,7 @@ public class HealthController {
             throw new InvalidCredentialsException();
         }
         String username = auth.getName();
-        User user = userRepository.findByUsername(username)
-            .orElseThrow(InvalidCredentialsException::new);
+        User user = userRepository.findByUsername(username).orElseThrow(InvalidCredentialsException::new);
         return new Caller(username, Role.valueOf(user.getRole()));
     }
 
@@ -552,9 +569,8 @@ public class HealthController {
     // per-application check (a USER needs an assignment).
     private void requireApplicationAccess(Caller caller, Long applicationId) {
         requireAction(caller, Action.LIST_APPLICATIONS);
-        List<Long> assigned = caller.role() == Role.USER
-            ? userRepository.findAssignedApplicationIds(caller.username())
-            : List.of();
+        List<Long> assigned =
+                caller.role() == Role.USER ? userRepository.findAssignedApplicationIds(caller.username()) : List.of();
         if (!Rbac.canAccessApplication(caller.role(), assigned, applicationId)) {
             throw new AccessDeniedAppException();
         }
@@ -562,19 +578,30 @@ public class HealthController {
     }
 
     private String applicationName(Long applicationId) {
-        return applicationRepository.findNameById(applicationId)
-            .orElseThrow(NotFoundException::new);
+        return applicationRepository.findNameById(applicationId).orElseThrow(NotFoundException::new);
     }
 
     // ------------------------------------------------------------------
 
     // Audit is best-effort here, as in ApplicationController: a failed
     // audit write is logged and does not undo the change.
-    private void audit(Caller caller, Long applicationId, String appName,
-            Map<String, Object> detail, HttpServletRequest httpRequest) {
+    private void audit(
+            Caller caller,
+            Long applicationId,
+            String appName,
+            Map<String, Object> detail,
+            HttpServletRequest httpRequest) {
         try {
-            auditWriter.write("UPDATE_APPLICATION", caller.username(), caller.role().name(),
-                applicationId, appName, null, detail, "SUCCESS", httpRequest);
+            auditWriter.write(
+                    "UPDATE_APPLICATION",
+                    caller.username(),
+                    caller.role().name(),
+                    applicationId,
+                    appName,
+                    null,
+                    detail,
+                    "SUCCESS",
+                    httpRequest);
         } catch (Exception e) {
             log.warn("Audit write failed for health config change (application id={})", applicationId, e);
         }

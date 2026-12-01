@@ -7,7 +7,6 @@ public record ApplicationListRow(
         Long id,
         String name,
         String groupName,
-        Boolean online,          // null when the app has no streak row yet
-        Instant streakStartedAt  // null when the app has no streak row yet
-) {
-}
+        Boolean online, // null when the app has no streak row yet
+        Instant streakStartedAt // null when the app has no streak row yet
+        ) {}

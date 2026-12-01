@@ -6,7 +6,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-
 import java.time.Instant;
 
 @Entity
@@ -30,8 +29,7 @@ public class ApplicationLogLine {
     @Column(name = "captured_at", nullable = false)
     private Instant capturedAt;
 
-    protected ApplicationLogLine() {
-    }
+    protected ApplicationLogLine() {}
 
     public ApplicationLogLine(Long applicationId, long lineNumber, String content, Instant capturedAt) {
         this.applicationId = applicationId;
@@ -40,9 +38,23 @@ public class ApplicationLogLine {
         this.capturedAt = capturedAt;
     }
 
-    public Long getId() { return id; }
-    public Long getApplicationId() { return applicationId; }
-    public long getLineNumber() { return lineNumber; }
-    public String getContent() { return content; }
-    public Instant getCapturedAt() { return capturedAt; }
+    public Long getId() {
+        return id;
+    }
+
+    public Long getApplicationId() {
+        return applicationId;
+    }
+
+    public long getLineNumber() {
+        return lineNumber;
+    }
+
+    public String getContent() {
+        return content;
+    }
+
+    public Instant getCapturedAt() {
+        return capturedAt;
+    }
 }

@@ -18,21 +18,23 @@ import org.junit.jupiter.params.provider.ValueSource;
 /** Usernames end up in log lines, so they must not be able to start a new one. */
 class LogInjectionTest {
 
-    private final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+    private final Validator validator =
+            Validation.buildDefaultValidatorFactory().getValidator();
 
     private List<Object> requests(String username) {
         return List.of(
-            new LoginRequest(username, "password"),
-            new CreateUserRequest(username, "Full Name", "USER", "a@example.com", "8801712345678", null),
-            new UpdateUserRequest(username, null, null, null, null, null));
+                new LoginRequest(username, "password"),
+                new CreateUserRequest(username, "Full Name", "USER", "a@example.com", "8801712345678", null),
+                new UpdateUserRequest(username, null, null, null, null, null));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"a\nb", "a\rb", "a\tb", "a\u0000b", "a\u001bb", "a\u0085b", "a b", "a b"})
     void controlCharactersAndLineBreaksAreRejected(String username) {
         for (Object request : requests(username)) {
-            assertThat(validator.validate(request)).as(request.getClass().getSimpleName())
-                .anyMatch(v -> v.getPropertyPath().toString().equals("username"));
+            assertThat(validator.validate(request))
+                    .as(request.getClass().getSimpleName())
+                    .anyMatch(v -> v.getPropertyPath().toString().equals("username"));
         }
     }
 
@@ -40,7 +42,9 @@ class LogInjectionTest {
     @ValueSource(strings = {"admin", "j.doe@bpl", "José O'Brien", "user_1-x"})
     void ordinaryUsernamesStillWork(String username) {
         for (Object request : requests(username)) {
-            assertThat(validator.validate(request)).as(request.getClass().getSimpleName()).isEmpty();
+            assertThat(validator.validate(request))
+                    .as(request.getClass().getSimpleName())
+                    .isEmpty();
         }
     }
 

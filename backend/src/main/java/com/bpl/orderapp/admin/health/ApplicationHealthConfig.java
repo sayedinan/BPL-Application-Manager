@@ -6,7 +6,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-
 import java.time.Instant;
 
 @Entity
@@ -38,8 +37,7 @@ public class ApplicationHealthConfig {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    protected ApplicationHealthConfig() {
-    }
+    protected ApplicationHealthConfig() {}
 
     public ApplicationHealthConfig(Long applicationId) {
         this.applicationId = applicationId;
@@ -65,11 +63,31 @@ public class ApplicationHealthConfig {
         this.pollIntervalSeconds = pollIntervalSeconds;
     }
 
-    public Long getApplicationId() { return applicationId; }
-    public boolean isEnabled() { return enabled; }
-    public String getUrl() { return url; }
-    public String getApiKeyEnc() { return apiKeyEnc; }
-    public void setApiKeyEnc(String apiKeyEnc) { this.apiKeyEnc = apiKeyEnc; }
-    public String getTlsPinSha256() { return tlsPinSha256; }
-    public int getPollIntervalSeconds() { return pollIntervalSeconds; }
+    public Long getApplicationId() {
+        return applicationId;
+    }
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    public String getUrl() {
+        return url;
+    }
+
+    public String getApiKeyEnc() {
+        return apiKeyEnc;
+    }
+
+    public void setApiKeyEnc(String apiKeyEnc) {
+        this.apiKeyEnc = apiKeyEnc;
+    }
+
+    public String getTlsPinSha256() {
+        return tlsPinSha256;
+    }
+
+    public int getPollIntervalSeconds() {
+        return pollIntervalSeconds;
+    }
 }

@@ -5,13 +5,12 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.web.filter.OncePerRequestFilter;
-
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Hard cap on how long a login stays valid, however often it is used.
@@ -42,14 +41,16 @@ public class AbsoluteSessionLifetimeFilter extends OncePerRequestFilter {
     }
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
-                                    FilterChain chain) throws ServletException, IOException {
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
         HttpSession session = request.getSession(false);
         if (session != null) {
             long ageMillis = clock.millis() - session.getCreationTime();
             if (ageMillis > MAX_SESSION_AGE.toMillis()) {
-                log.info("Session {} exceeded the {}-day absolute lifetime; invalidating",
-                    session.getId(), MAX_SESSION_AGE.toDays());
+                log.info(
+                        "Session {} exceeded the {}-day absolute lifetime; invalidating",
+                        session.getId(),
+                        MAX_SESSION_AGE.toDays());
                 session.invalidate();
             }
         }

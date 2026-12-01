@@ -29,8 +29,8 @@ public class IdempotencyKey {
 
     protected IdempotencyKey() {}
 
-    public IdempotencyKey(String idempotencyKey, UUID userId, Long applicationId,
-                          Instant createdAt, Instant expiresAt) {
+    public IdempotencyKey(
+            String idempotencyKey, UUID userId, Long applicationId, Instant createdAt, Instant expiresAt) {
         this.idempotencyKey = idempotencyKey;
         this.userId = userId;
         this.applicationId = applicationId;

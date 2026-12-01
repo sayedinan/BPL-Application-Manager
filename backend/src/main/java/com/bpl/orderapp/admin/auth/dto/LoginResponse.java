@@ -18,10 +18,4 @@ package com.bpl.orderapp.admin.auth.dto;
  * @param mustChangePassword   {@code true} if the user must rotate their password
  *                             before reaching any other page (SPEC §8.1)
  */
-public record LoginResponse(
-    java.util.UUID id,
-    String username,
-    String role,
-    boolean mustChangePassword
-) {
-}
+public record LoginResponse(java.util.UUID id, String username, String role, boolean mustChangePassword) {}

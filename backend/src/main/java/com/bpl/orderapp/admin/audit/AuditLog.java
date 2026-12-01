@@ -2,11 +2,10 @@ package com.bpl.orderapp.admin.audit;
 
 import com.bpl.orderapp.admin.common.JsonMapConverter;
 import jakarta.persistence.*;
-import org.hibernate.annotations.Immutable;
-
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
+import org.hibernate.annotations.Immutable;
 
 /** Insert-only (audit-log-coverage skill): @Immutable, getters only, no setters. */
 @Entity
@@ -51,9 +50,17 @@ public class AuditLog {
 
     protected AuditLog() {}
 
-    public AuditLog(Instant timestamp, String actorUsername, String actorRole, String actionType,
-                    Long targetApplicationId, String targetApplicationName, UUID targetUserId,
-                    Map<String, Object> detail, String result, String sourceIp) {
+    public AuditLog(
+            Instant timestamp,
+            String actorUsername,
+            String actorRole,
+            String actionType,
+            Long targetApplicationId,
+            String targetApplicationName,
+            UUID targetUserId,
+            Map<String, Object> detail,
+            String result,
+            String sourceIp) {
         this.timestamp = timestamp;
         this.actorUsername = actorUsername;
         this.actorRole = actorRole;
@@ -66,15 +73,47 @@ public class AuditLog {
         this.sourceIp = sourceIp;
     }
 
-    public Long getId() { return id; }
-    public Instant getTimestamp() { return timestamp; }
-    public String getActorUsername() { return actorUsername; }
-    public String getActorRole() { return actorRole; }
-    public String getActionType() { return actionType; }
-    public Long getTargetApplicationId() { return targetApplicationId; }
-    public String getTargetApplicationName() { return targetApplicationName; }
-    public UUID getTargetUserId() { return targetUserId; }
-    public Map<String, Object> getDetail() { return detail; }
-    public String getResult() { return result; }
-    public String getSourceIp() { return sourceIp; }
+    public Long getId() {
+        return id;
+    }
+
+    public Instant getTimestamp() {
+        return timestamp;
+    }
+
+    public String getActorUsername() {
+        return actorUsername;
+    }
+
+    public String getActorRole() {
+        return actorRole;
+    }
+
+    public String getActionType() {
+        return actionType;
+    }
+
+    public Long getTargetApplicationId() {
+        return targetApplicationId;
+    }
+
+    public String getTargetApplicationName() {
+        return targetApplicationName;
+    }
+
+    public UUID getTargetUserId() {
+        return targetUserId;
+    }
+
+    public Map<String, Object> getDetail() {
+        return detail;
+    }
+
+    public String getResult() {
+        return result;
+    }
+
+    public String getSourceIp() {
+        return sourceIp;
+    }
 }

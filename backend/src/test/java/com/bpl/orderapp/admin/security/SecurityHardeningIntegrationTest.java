@@ -29,7 +29,8 @@ class SecurityHardeningIntegrationTest {
 
     private void boot(String... extra) {
         List<String> args = new ArrayList<>(List.of(
-                "--spring.profiles.active=test", "--server.port=0",
+                "--spring.profiles.active=test",
+                "--server.port=0",
                 "--spring.datasource.url=jdbc:sqlite:" + dir.resolve("sec.db").toAbsolutePath()
                         + "?foreign_keys=on&busy_timeout=10000&journal_mode=WAL&transaction_mode=IMMEDIATE",
                 "--spring.cors.allowed-origins=http://localhost:5173"));
@@ -43,8 +44,8 @@ class SecurityHardeningIntegrationTest {
     }
 
     private HttpRequest.Builder request(String path) {
-        return HttpRequest.newBuilder(URI.create(
-                "http://localhost:" + ctx.getEnvironment().getProperty("local.server.port") + path));
+        return HttpRequest.newBuilder(
+                URI.create("http://localhost:" + ctx.getEnvironment().getProperty("local.server.port") + path));
     }
 
     private HttpResponse<String> send(HttpRequest.Builder b) throws Exception {
@@ -52,7 +53,9 @@ class SecurityHardeningIntegrationTest {
     }
 
     private HttpResponse<String> login(String path, String username, String forwardedFor) throws Exception {
-        HttpRequest.Builder b = request(path).header("Content-Type", "application/json").header("X-BPL-CSRF", "1")
+        HttpRequest.Builder b = request(path)
+                .header("Content-Type", "application/json")
+                .header("X-BPL-CSRF", "1")
                 .POST(HttpRequest.BodyPublishers.ofString(
                         "{\"username\":\"" + username + "\",\"password\":\"wrong-Password-1\"}"));
         if (forwardedFor != null) b.header("X-Forwarded-For", forwardedFor);
@@ -64,7 +67,8 @@ class SecurityHardeningIntegrationTest {
         boot();
         HttpResponse<String> res = send(request("/api/v1/auth/me"));
 
-        assertThat(res.headers().firstValue("Content-Security-Policy")).hasValue(SecurityConfig.CONTENT_SECURITY_POLICY);
+        assertThat(res.headers().firstValue("Content-Security-Policy"))
+                .hasValue(SecurityConfig.CONTENT_SECURITY_POLICY);
         assertThat(res.headers().firstValue("X-Frame-Options")).hasValue("DENY");
         assertThat(res.headers().firstValue("X-Content-Type-Options")).hasValue("nosniff");
         assertThat(res.headers().firstValue("Referrer-Policy")).hasValue("no-referrer");
@@ -93,9 +97,11 @@ class SecurityHardeningIntegrationTest {
 
         assertThat(blocked.statusCode()).isEqualTo(429);
         assertThat(blocked.body()).contains("RATE_LIMITED");
-        assertThat(Long.parseLong(blocked.headers().firstValue("Retry-After").orElseThrow())).isPositive();
+        assertThat(Long.parseLong(blocked.headers().firstValue("Retry-After").orElseThrow()))
+                .isPositive();
         // Another account from the same address is not caught up in it.
-        assertThat(login("/api/v1/auth/login", "someone-else", null).statusCode()).isEqualTo(401);
+        assertThat(login("/api/v1/auth/login", "someone-else", null).statusCode())
+                .isEqualTo(401);
     }
 
     @Test
@@ -104,7 +110,8 @@ class SecurityHardeningIntegrationTest {
         List<Integer> statuses = new ArrayList<>();
         for (int i = 0; i < 12; i++) {
             // %6C is "l": same endpoint. The header changes on every call.
-            statuses.add(login("/api/v1/auth/%6Cogin", "user" + i, "10.0.0." + i).statusCode());
+            statuses.add(
+                    login("/api/v1/auth/%6Cogin", "user" + i, "10.0.0." + i).statusCode());
         }
 
         assertThat(statuses).contains(429);
@@ -114,16 +121,20 @@ class SecurityHardeningIntegrationTest {
     void behindATrustedProxyEachClientAddressHasItsOwnLimit() throws Exception {
         boot("--rate-limit.api-per-ip-per-minute=3", "--rate-limit.trust-forwarded-for=true");
         for (int i = 0; i < 3; i++) {
-            assertThat(send(request("/api/v1/auth/me").header("X-Forwarded-For", "203.0.113.1")).statusCode())
+            assertThat(send(request("/api/v1/auth/me").header("X-Forwarded-For", "203.0.113.1"))
+                            .statusCode())
                     .isEqualTo(401);
         }
 
         // Only the last hop (added by the proxy) counts; the client controls the rest.
-        assertThat(send(request("/api/v1/auth/me").header("X-Forwarded-For", "1.2.3.4, 203.0.113.1")).statusCode())
+        assertThat(send(request("/api/v1/auth/me").header("X-Forwarded-For", "1.2.3.4, 203.0.113.1"))
+                        .statusCode())
                 .isEqualTo(429);
-        assertThat(send(request("/api/v1/auth/me").header("X-Forwarded-For", "203.0.113.2")).statusCode())
+        assertThat(send(request("/api/v1/auth/me").header("X-Forwarded-For", "203.0.113.2"))
+                        .statusCode())
                 .isEqualTo(401);
-        assertThat(send(request("/actuator/health").header("X-Forwarded-For", "203.0.113.1")).statusCode())
+        assertThat(send(request("/actuator/health").header("X-Forwarded-For", "203.0.113.1"))
+                        .statusCode())
                 .isNotEqualTo(429);
     }
 }

@@ -24,8 +24,7 @@ import org.junit.jupiter.api.io.TempDir;
 class SqlitePragmaTest {
 
     static final String URL_PARAMS =
-            "?foreign_keys=on&busy_timeout=10000&journal_mode=WAL"
-                    + "&synchronous=NORMAL&transaction_mode=IMMEDIATE";
+            "?foreign_keys=on&busy_timeout=10000&journal_mode=WAL" + "&synchronous=NORMAL&transaction_mode=IMMEDIATE";
 
     @TempDir
     Path dir;

@@ -33,14 +33,19 @@ final class TestApp implements AutoCloseable {
     private final String hostAndPort;
 
     TestApp(Path dir) {
-        ctx = new SpringApplicationBuilder(WatchtowerApplication.class).run(
-            "--spring.profiles.active=test", "--server.port=0",
-            "--spring.datasource.url=jdbc:sqlite:" + dir.resolve("app.db").toAbsolutePath()
-                + "?foreign_keys=on&busy_timeout=10000&journal_mode=WAL&transaction_mode=IMMEDIATE",
-            "--spring.cors.allowed-origins=" + ORIGIN);
+        ctx = new SpringApplicationBuilder(WatchtowerApplication.class)
+                .run(
+                        "--spring.profiles.active=test",
+                        "--server.port=0",
+                        "--spring.datasource.url=jdbc:sqlite:"
+                                + dir.resolve("app.db").toAbsolutePath()
+                                + "?foreign_keys=on&busy_timeout=10000&journal_mode=WAL&transaction_mode=IMMEDIATE",
+                        "--spring.cors.allowed-origins=" + ORIGIN);
         hostAndPort = "localhost:" + ctx.getEnvironment().getProperty("local.server.port");
-        ctx.getBean(JdbcTemplate.class).update(
-            "update users set password_hash = ?, must_change_password = 0 where username = 'admin'", hash());
+        ctx.getBean(JdbcTemplate.class)
+                .update(
+                        "update users set password_hash = ?, must_change_password = 0 where username = 'admin'",
+                        hash());
     }
 
     private String hash() {
@@ -60,8 +65,11 @@ final class TestApp implements AutoCloseable {
 
     /** Returns the session cookie. */
     String login(String username) throws Exception {
-        HttpResponse<String> res = send("POST", "/api/v1/auth/login", null,
-            "{\"username\":\"" + username + "\",\"password\":\"" + PASSWORD + "\"}");
+        HttpResponse<String> res = send(
+                "POST",
+                "/api/v1/auth/login",
+                null,
+                "{\"username\":\"" + username + "\",\"password\":\"" + PASSWORD + "\"}");
         assertEquals(200, res.statusCode(), res.body());
         return res.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
     }
@@ -82,8 +90,9 @@ final class TestApp implements AutoCloseable {
 
     private HttpRequest.Builder builder(String method, String path, String cookie, String json) {
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create("http://" + hostAndPort + path))
-            .method(method, json == null
-                ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(json));
+                .method(
+                        method,
+                        json == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(json));
         if (json != null) b.header("Content-Type", "application/json");
         if (cookie != null) b.header("Cookie", cookie);
         return b;
@@ -92,12 +101,13 @@ final class TestApp implements AutoCloseable {
     CompletableFuture<Stomp> openSocket(String cookie) {
         Stomp stomp = new Stomp();
         return http.newWebSocketBuilder()
-            .header("Cookie", cookie).header("Origin", ORIGIN)
-            .buildAsync(URI.create("ws://" + hostAndPort + "/ws"), stomp)
-            .thenApply(socket -> {
-                stomp.socket = socket;
-                return stomp;
-            });
+                .header("Cookie", cookie)
+                .header("Origin", ORIGIN)
+                .buildAsync(URI.create("ws://" + hostAndPort + "/ws"), stomp)
+                .thenApply(socket -> {
+                    stomp.socket = socket;
+                    return stomp;
+                });
     }
 
     /** A connected STOMP client. */

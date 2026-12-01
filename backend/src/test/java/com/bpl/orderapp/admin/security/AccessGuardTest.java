@@ -4,20 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.invocation.InvocationOnMock;
-
 import com.bpl.orderapp.admin.common.AccessDeniedAppException;
 import com.bpl.orderapp.admin.common.InvalidCredentialsException;
 import com.bpl.orderapp.admin.common.Role;
 import com.bpl.orderapp.admin.user.User;
 import com.bpl.orderapp.admin.user.UserApplicationAssignmentRepository;
 import com.bpl.orderapp.admin.user.UserRepository;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.invocation.InvocationOnMock;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -32,7 +30,7 @@ class AccessGuardTest {
 
     private final UserRepository userRepository = mock(UserRepository.class, this::fakeUsers);
     private final UserApplicationAssignmentRepository assignmentRepository =
-        mock(UserApplicationAssignmentRepository.class, this::fakeAssignments);
+            mock(UserApplicationAssignmentRepository.class, this::fakeAssignments);
     private final AccessGuard guard = new AccessGuard(assignmentRepository, userRepository);
 
     // Answers findByUsername from the same userExists / role fields the
@@ -59,8 +57,8 @@ class AccessGuardTest {
 
     private void signInAs(String username, String roleName) {
         this.role = roleName;
-        SecurityContextHolder.getContext().setAuthentication(
-            new UsernamePasswordAuthenticationToken(username, "n/a", List.of()));
+        SecurityContextHolder.getContext()
+                .setAuthentication(new UsernamePasswordAuthenticationToken(username, "n/a", List.of()));
     }
 
     @AfterEach
@@ -80,7 +78,7 @@ class AccessGuardTest {
     @Test
     void noSession_isRejected() {
         assertThatThrownBy(() -> guard.require(Action.LIST_APPLICATIONS))
-            .isInstanceOf(InvalidCredentialsException.class);
+                .isInstanceOf(InvalidCredentialsException.class);
     }
 
     @Test
@@ -88,7 +86,7 @@ class AccessGuardTest {
         signInAs("ghost", "USER");
         userExists = false;
         assertThatThrownBy(() -> guard.require(Action.LIST_APPLICATIONS))
-            .isInstanceOf(InvalidCredentialsException.class);
+                .isInstanceOf(InvalidCredentialsException.class);
     }
 
     @Test
@@ -105,8 +103,8 @@ class AccessGuardTest {
                 Action.CREATE_APPLICATION, Action.UPDATE_APPLICATION,
                 Action.DELETE_APPLICATION, Action.ACCESS_APPLICATION)) {
             assertThatThrownBy(() -> guard.require(action))
-                .as("ADMIN must not be allowed to %s", action)
-                .isInstanceOf(AccessDeniedAppException.class);
+                    .as("ADMIN must not be allowed to %s", action)
+                    .isInstanceOf(AccessDeniedAppException.class);
         }
     }
 
@@ -114,29 +112,30 @@ class AccessGuardTest {
     void user_isRefusedAdministration_butMayListApplications() {
         signInAs("bob", "USER");
         assertThat(guard.require(Action.LIST_APPLICATIONS).role()).isEqualTo(Role.USER);
-        assertThatThrownBy(() -> guard.require(Action.CREATE_APPLICATION))
-            .isInstanceOf(AccessDeniedAppException.class);
+        assertThatThrownBy(() -> guard.require(Action.CREATE_APPLICATION)).isInstanceOf(AccessDeniedAppException.class);
     }
 
     @Test
     void admin_mayControlAnyApplication() {
         signInAs("alice", "ADMIN");
-        assertThat(guard.requireApplication(Action.CONTROL_APPLICATION, 99L).username()).isEqualTo("alice");
+        assertThat(guard.requireApplication(Action.CONTROL_APPLICATION, 99L).username())
+                .isEqualTo("alice");
     }
 
     @Test
     void user_mayControlOnlyTheApplicationsAssignedToThem() {
         signInAs("bob", "USER");
         assignedApplications = List.of(5L);
-        assertThat(guard.requireApplication(Action.CONTROL_APPLICATION, 5L).username()).isEqualTo("bob");
+        assertThat(guard.requireApplication(Action.CONTROL_APPLICATION, 5L).username())
+                .isEqualTo("bob");
         assertThatThrownBy(() -> guard.requireApplication(Action.CONTROL_APPLICATION, 6L))
-            .isInstanceOf(AccessDeniedAppException.class);
+                .isInstanceOf(AccessDeniedAppException.class);
     }
 
     @Test
     void user_withNoAssignments_mayControlNothing() {
         signInAs("bob", "USER");
         assertThatThrownBy(() -> guard.requireApplication(Action.CONTROL_APPLICATION, 5L))
-            .isInstanceOf(AccessDeniedAppException.class);
+                .isInstanceOf(AccessDeniedAppException.class);
     }
 }

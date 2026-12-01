@@ -1,21 +1,20 @@
 package com.bpl.orderapp.admin.common;
 
+import java.net.URI;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
-
-import java.net.URI;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /**
  * Maps exceptions to RFC 7807 {@link ProblemDetail} responses per
@@ -44,19 +43,22 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(com.bpl.orderapp.admin.ratelimit.TooManyRequestsException.class)
     public ResponseEntity<ProblemDetail> handleTooManyRequests(
             com.bpl.orderapp.admin.ratelimit.TooManyRequestsException ex) {
-        ProblemDetail pd = baseProblem(ErrorCode.RATE_LIMITED, HttpStatus.TOO_MANY_REQUESTS,
-            "Too many attempts. Please wait a few minutes and try again.");
+        ProblemDetail pd = baseProblem(
+                ErrorCode.RATE_LIMITED,
+                HttpStatus.TOO_MANY_REQUESTS,
+                "Too many attempts. Please wait a few minutes and try again.");
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-            .header("Retry-After", Long.toString(ex.retryAfterSeconds()))
-            .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-            .body(pd);
+                .header("Retry-After", Long.toString(ex.retryAfterSeconds()))
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(pd);
     }
 
     @ExceptionHandler(com.bpl.orderapp.admin.application.ApplicationBusyException.class)
     public ResponseEntity<ProblemDetail> handleApplicationBusy(
             com.bpl.orderapp.admin.application.ApplicationBusyException ex) {
-        return conflict("APPLICATION_BUSY",
-            "Another action is already running for this application. Try again when it finishes.");
+        return conflict(
+                "APPLICATION_BUSY",
+                "Another action is already running for this application. Try again when it finishes.");
     }
 
     @ExceptionHandler(com.bpl.orderapp.admin.user.LastSysAdminException.class)
@@ -66,8 +68,8 @@ public class GlobalExceptionHandler {
 
     private ResponseEntity<ProblemDetail> conflict(String code, String detail) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
-            .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-            .body(baseProblem(code, HttpStatus.CONFLICT, detail));
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(baseProblem(code, HttpStatus.CONFLICT, detail));
     }
 
     @ExceptionHandler(InvalidCredentialsException.class)
@@ -75,14 +77,10 @@ public class GlobalExceptionHandler {
         // The detail message is generic by design — never reveal
         // which side of the credential check (username vs password)
         // failed.
-        ProblemDetail pd = baseProblem(
-            ErrorCode.INVALID_CREDENTIALS,
-            HttpStatus.UNAUTHORIZED,
-            "Invalid credentials"
-        );
+        ProblemDetail pd = baseProblem(ErrorCode.INVALID_CREDENTIALS, HttpStatus.UNAUTHORIZED, "Invalid credentials");
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-            .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-            .body(pd);
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(pd);
     }
 
     @ExceptionHandler(com.bpl.orderapp.admin.status.StatusConfirmationTimeoutException.class)
@@ -91,13 +89,12 @@ public class GlobalExceptionHandler {
         // 504, not 502 — the SSH command succeeded; the remote state
         // just never confirmed within the window (STATUS-REDESIGN.md §3).
         ProblemDetail pd = baseProblem(
-            ErrorCode.STATUS_CONFIRMATION_TIMEOUT,
-            HttpStatus.GATEWAY_TIMEOUT,
-            "Timed out waiting for the application's status to confirm the requested change"
-        );
+                ErrorCode.STATUS_CONFIRMATION_TIMEOUT,
+                HttpStatus.GATEWAY_TIMEOUT,
+                "Timed out waiting for the application's status to confirm the requested change");
         return ResponseEntity.status(HttpStatus.GATEWAY_TIMEOUT)
-            .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-            .body(pd);
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(pd);
     }
 
     @ExceptionHandler(com.bpl.orderapp.admin.accountDeletion.SelfDeleteForbiddenException.class)
@@ -110,46 +107,37 @@ public class GlobalExceptionHandler {
         // echo caller/target ids (those are not security
         // hazards in this case, but keeping the response
         // uniform with the other error envelopes is cleaner).
-        ProblemDetail pd = baseProblem(
-            ErrorCode.SELF_DELETE_FORBIDDEN,
-            HttpStatus.FORBIDDEN,
-            "Self-deletion is forbidden"
-        );
+        ProblemDetail pd =
+                baseProblem(ErrorCode.SELF_DELETE_FORBIDDEN, HttpStatus.FORBIDDEN, "Self-deletion is forbidden");
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
-            .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-            .body(pd);
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(pd);
     }
 
     @ExceptionHandler(DuplicateNameException.class)
     public ResponseEntity<ProblemDetail> handleDuplicateName(DuplicateNameException ex) {
-        ProblemDetail pd = baseProblem(
-            ErrorCode.DUPLICATE_NAME,
-            HttpStatus.CONFLICT,
-            ex.getMessage()
-        );
+        ProblemDetail pd = baseProblem(ErrorCode.DUPLICATE_NAME, HttpStatus.CONFLICT, ex.getMessage());
         return ResponseEntity.status(HttpStatus.CONFLICT)
-            .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-            .body(pd);
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(pd);
     }
 
     @ExceptionHandler(IdempotencyConflictException.class)
     public ResponseEntity<ProblemDetail> handleIdempotencyConflict(IdempotencyConflictException ex) {
-        ProblemDetail pd = baseProblem(ErrorCode.IDEMPOTENCY_CONFLICT, HttpStatus.CONFLICT,
-            "This request was already submitted");
+        ProblemDetail pd =
+                baseProblem(ErrorCode.IDEMPOTENCY_CONFLICT, HttpStatus.CONFLICT, "This request was already submitted");
         return ResponseEntity.status(HttpStatus.CONFLICT)
-            .contentType(MediaType.APPLICATION_PROBLEM_JSON).body(pd);
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(pd);
     }
 
     @ExceptionHandler(AccessDeniedAppException.class)
     public ResponseEntity<ProblemDetail> handleAccessDenied(AccessDeniedAppException ex) {
-        ProblemDetail pd = baseProblem(
-            ErrorCode.ACCESS_DENIED,
-            HttpStatus.FORBIDDEN,
-            "You do not have access to this resource"
-        );
+        ProblemDetail pd =
+                baseProblem(ErrorCode.ACCESS_DENIED, HttpStatus.FORBIDDEN, "You do not have access to this resource");
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
-            .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-            .body(pd);
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(pd);
     }
 
     // Thrown by method security (@PreAuthorize) when a role check fails.
@@ -157,14 +145,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
     public ResponseEntity<ProblemDetail> handleMethodSecurityDenied(
             org.springframework.security.access.AccessDeniedException ex) {
-        ProblemDetail pd = baseProblem(
-            ErrorCode.ACCESS_DENIED,
-            HttpStatus.FORBIDDEN,
-            "You do not have access to this resource"
-        );
+        ProblemDetail pd =
+                baseProblem(ErrorCode.ACCESS_DENIED, HttpStatus.FORBIDDEN, "You do not have access to this resource");
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
-            .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-            .body(pd);
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(pd);
     }
 
     // The "Admin ceiling" (SPEC §1): an ADMIN tried to create or promote an
@@ -174,13 +159,10 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AdminCeilingException.class)
     public ResponseEntity<ProblemDetail> handleAdminCeiling(AdminCeilingException ex) {
         ProblemDetail pd = baseProblem(
-            ErrorCode.ACCESS_DENIED,
-            HttpStatus.FORBIDDEN,
-            "Your role does not allow this action on that account"
-        );
+                ErrorCode.ACCESS_DENIED, HttpStatus.FORBIDDEN, "Your role does not allow this action on that account");
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
-            .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-            .body(pd);
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(pd);
     }
 
     // A lookup by id that matches no row (queryForMap / queryForObject) means
@@ -188,8 +170,7 @@ public class GlobalExceptionHandler {
     // had its page open. Same 404 as NotFoundException; without this it fell
     // through to the catch-all and became a 500.
     @ExceptionHandler(org.springframework.dao.EmptyResultDataAccessException.class)
-    public ResponseEntity<ProblemDetail> handleEmptyResult(
-            org.springframework.dao.EmptyResultDataAccessException ex) {
+    public ResponseEntity<ProblemDetail> handleEmptyResult(org.springframework.dao.EmptyResultDataAccessException ex) {
         return handleNotFound(new NotFoundException());
     }
 
@@ -200,14 +181,13 @@ public class GlobalExceptionHandler {
         // the soft-delete-vs-never-existed distinction out of the
         // response, which would let an attacker probe which user
         // ids are valid.
-        ProblemDetail pd = ProblemDetail.forStatusAndDetail(
-            HttpStatus.NOT_FOUND, "Resource not found");
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Resource not found");
         pd.setType(URI.create(ERROR_TYPE_BASE + "NOT_FOUND"));
         pd.setTitle("Not Found");
         pd.setProperty("code", "NOT_FOUND");
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
-            .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-            .body(pd);
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(pd);
     }
 
     // No controller or static file matches the path. Without this it reached the
@@ -224,19 +204,16 @@ public class GlobalExceptionHandler {
         // errors in the `details` extension. Field names + messages
         // are safe to surface; never log the request body here.
         Map<String, String> fieldErrors = new LinkedHashMap<>();
-        ex.getBindingResult().getFieldErrors().forEach(fe ->
-            fieldErrors.put(fe.getField(),
-                fe.getDefaultMessage() == null ? "invalid" : fe.getDefaultMessage())
-        );
-        ProblemDetail pd = baseProblem(
-            ErrorCode.VALIDATION_FAILED,
-            HttpStatus.BAD_REQUEST,
-            "Request body validation failed"
-        );
+        ex.getBindingResult()
+                .getFieldErrors()
+                .forEach(fe -> fieldErrors.put(
+                        fe.getField(), fe.getDefaultMessage() == null ? "invalid" : fe.getDefaultMessage()));
+        ProblemDetail pd =
+                baseProblem(ErrorCode.VALIDATION_FAILED, HttpStatus.BAD_REQUEST, "Request body validation failed");
         pd.setProperty("details", fieldErrors);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-            .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-            .body(pd);
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(pd);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
@@ -245,14 +222,11 @@ public class GlobalExceptionHandler {
         // surface as 400 VALIDATION_FAILED — the message is
         // deliberately generic so we don't echo Jackson internals
         // or hints about the request shape.
-        ProblemDetail pd = baseProblem(
-            ErrorCode.VALIDATION_FAILED,
-            HttpStatus.BAD_REQUEST,
-            "Request body could not be parsed"
-        );
+        ProblemDetail pd =
+                baseProblem(ErrorCode.VALIDATION_FAILED, HttpStatus.BAD_REQUEST, "Request body could not be parsed");
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-            .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-            .body(pd);
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(pd);
     }
 
     @ExceptionHandler(ResponseStatusException.class)
@@ -266,34 +240,32 @@ public class GlobalExceptionHandler {
         HttpStatus status = HttpStatus.valueOf(ex.getStatusCode().value());
         if (status == HttpStatus.BAD_REQUEST) {
             ProblemDetail pd = baseProblem(
-                ErrorCode.VALIDATION_FAILED,
-                status,
-                ex.getReason() == null ? "Request rejected" : ex.getReason()
-            );
+                    ErrorCode.VALIDATION_FAILED, status, ex.getReason() == null ? "Request rejected" : ex.getReason());
             return ResponseEntity.status(status)
-                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-                .body(pd);
+                    .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                    .body(pd);
         }
         // Other statuses (e.g. 409, 404) keep their own status instead of
         // collapsing to 500.
         if (status.is5xxServerError()) {
             return handleAny(ex);
         }
-        ProblemDetail pd = baseProblem(status.name(), status,
-            ex.getReason() == null ? status.getReasonPhrase() : ex.getReason());
+        ProblemDetail pd =
+                baseProblem(status.name(), status, ex.getReason() == null ? status.getReasonPhrase() : ex.getReason());
         return ResponseEntity.status(status)
-            .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-            .body(pd);
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(pd);
     }
 
     @ExceptionHandler(com.bpl.orderapp.admin.application.ShellCheckValidator.ShellCheckFailedException.class)
     public ResponseEntity<ProblemDetail> handleShellCheckFailed(
             com.bpl.orderapp.admin.application.ShellCheckValidator.ShellCheckFailedException ex) {
-        ProblemDetail pd = baseProblem(ErrorCode.SHELLCHECK_FAILED, HttpStatus.BAD_REQUEST,
-            "Script failed ShellCheck validation");
+        ProblemDetail pd =
+                baseProblem(ErrorCode.SHELLCHECK_FAILED, HttpStatus.BAD_REQUEST, "Script failed ShellCheck validation");
         pd.setProperty("details", ex.getFindings());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-            .contentType(MediaType.APPLICATION_PROBLEM_JSON).body(pd);
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(pd);
     }
 
     @ExceptionHandler({
@@ -306,26 +278,30 @@ public class GlobalExceptionHandler {
         HttpStatus status;
         String detail;
         if (ex instanceof org.springframework.web.HttpRequestMethodNotSupportedException) {
-            status = HttpStatus.METHOD_NOT_ALLOWED; detail = "Method not allowed";
+            status = HttpStatus.METHOD_NOT_ALLOWED;
+            detail = "Method not allowed";
         } else if (ex instanceof org.springframework.web.HttpMediaTypeNotSupportedException) {
-            status = HttpStatus.UNSUPPORTED_MEDIA_TYPE; detail = "Unsupported media type";
+            status = HttpStatus.UNSUPPORTED_MEDIA_TYPE;
+            detail = "Unsupported media type";
         } else {
-            status = HttpStatus.BAD_REQUEST; detail = "Invalid request parameter";
+            status = HttpStatus.BAD_REQUEST;
+            detail = "Invalid request parameter";
         }
         ProblemDetail pd = baseProblem(
-            status == HttpStatus.BAD_REQUEST ? ErrorCode.VALIDATION_FAILED : status.name(), status, detail);
+                status == HttpStatus.BAD_REQUEST ? ErrorCode.VALIDATION_FAILED : status.name(), status, detail);
         return ResponseEntity.status(status)
-            .contentType(MediaType.APPLICATION_PROBLEM_JSON).body(pd);
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(pd);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ProblemDetail> handleIntegrity(DataIntegrityViolationException ex) {
         log.warn("Data integrity violation", ex);
-        ProblemDetail pd = baseProblem("DATA_CONFLICT", HttpStatus.CONFLICT,
-            "This change conflicts with existing data.");
+        ProblemDetail pd =
+                baseProblem("DATA_CONFLICT", HttpStatus.CONFLICT, "This change conflicts with existing data.");
         return ResponseEntity.status(HttpStatus.CONFLICT)
-            .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-            .body(pd);
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(pd);
     }
 
     // More specific than the catch-all below, but DataIntegrityViolationException
@@ -338,12 +314,14 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ProblemDetail> handleDataAccess(Exception ex) {
         if (SqliteLock.isLockTimeout(ex)) {
             log.warn("Database busy (write lock timeout): {}", ex.toString());
-            ProblemDetail pd = baseProblem(ErrorCode.DATABASE_BUSY, HttpStatus.SERVICE_UNAVAILABLE,
-                "The service is busy. Please retry in a moment.");
+            ProblemDetail pd = baseProblem(
+                    ErrorCode.DATABASE_BUSY,
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "The service is busy. Please retry in a moment.");
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .header("Retry-After", "1")
-                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-                .body(pd);
+                    .header("Retry-After", "1")
+                    .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                    .body(pd);
         }
         return handleAny(ex);
     }
@@ -355,14 +333,11 @@ public class GlobalExceptionHandler {
         // responsibility) but the response body carries no detail
         // that could leak internals.
         log.error("Unhandled exception", ex);
-        ProblemDetail pd = baseProblem(
-            "INTERNAL_ERROR",
-            HttpStatus.INTERNAL_SERVER_ERROR,
-            "An internal error occurred"
-        );
+        ProblemDetail pd =
+                baseProblem("INTERNAL_ERROR", HttpStatus.INTERNAL_SERVER_ERROR, "An internal error occurred");
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-            .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-            .body(pd);
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(pd);
     }
 
     private ProblemDetail baseProblem(String code, HttpStatus status, String detail) {

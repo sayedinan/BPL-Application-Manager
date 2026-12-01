@@ -1,13 +1,12 @@
 package com.bpl.orderapp.admin.log;
 
+import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
-import java.util.Optional;
 
 public interface ApplicationLogLineRepository extends JpaRepository<ApplicationLogLine, Long> {
 
@@ -20,7 +19,6 @@ public interface ApplicationLogLineRepository extends JpaRepository<ApplicationL
     @Modifying
     @Transactional
     @Query("delete from ApplicationLogLine l "
-         + "where l.applicationId = :applicationId and l.lineNumber <= :maxLineNumber")
-    int deleteUpToLine(@Param("applicationId") Long applicationId,
-                       @Param("maxLineNumber") long maxLineNumber);
+            + "where l.applicationId = :applicationId and l.lineNumber <= :maxLineNumber")
+    int deleteUpToLine(@Param("applicationId") Long applicationId, @Param("maxLineNumber") long maxLineNumber);
 }

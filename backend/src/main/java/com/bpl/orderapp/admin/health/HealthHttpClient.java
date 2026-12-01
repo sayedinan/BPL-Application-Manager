@@ -1,14 +1,5 @@
 package com.bpl.orderapp.admin.health;
 
-import org.springframework.stereotype.Component;
-
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.SSLEngine;
-import javax.net.ssl.SSLException;
-import javax.net.ssl.SSLPeerUnverifiedException;
-import javax.net.ssl.SSLSession;
-import javax.net.ssl.TrustManager;
-import javax.net.ssl.X509ExtendedTrustManager;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.ConnectException;
@@ -37,6 +28,14 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLEngine;
+import javax.net.ssl.SSLException;
+import javax.net.ssl.SSLPeerUnverifiedException;
+import javax.net.ssl.SSLSession;
+import javax.net.ssl.TrustManager;
+import javax.net.ssl.X509ExtendedTrustManager;
+import org.springframework.stereotype.Component;
 
 /**
  * Fetches an application's health endpoint over HTTP or HTTPS
@@ -105,8 +104,7 @@ public class HealthHttpClient {
             throw new HealthFetchException("Invalid URL");
         }
         String scheme = uri.getScheme();
-        boolean schemeOk = scheme != null
-            && (scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"));
+        boolean schemeOk = scheme != null && (scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"));
         if (!schemeOk || uri.getHost() == null) {
             throw new HealthFetchException("URL must be http:// or https:// with a host name");
         }
@@ -114,10 +112,10 @@ public class HealthHttpClient {
         HttpRequest request;
         try {
             HttpRequest.Builder builder = HttpRequest.newBuilder(uri)
-                .GET()
-                .timeout(Duration.ofMillis(REQUEST_TIMEOUT_MS))
-                .header("Accept", "application/json")
-                .header("User-Agent", "Watchtower-HealthPoller");
+                    .GET()
+                    .timeout(Duration.ofMillis(REQUEST_TIMEOUT_MS))
+                    .header("Accept", "application/json")
+                    .header("User-Agent", "Watchtower-HealthPoller");
             if (apiKey != null && !apiKey.isBlank()) {
                 builder.header(API_KEY_HEADER, apiKey);
             }
@@ -127,8 +125,7 @@ public class HealthHttpClient {
         }
 
         String clientKey = tlsPinSha256 == null ? "" : tlsPinSha256.toLowerCase(Locale.ROOT);
-        HttpClient client = clients.computeIfAbsent(
-            clientKey, k -> buildClient(k.isEmpty() ? null : k));
+        HttpClient client = clients.computeIfAbsent(clientKey, k -> buildClient(k.isEmpty() ? null : k));
 
         long startNanos = System.nanoTime();
         HttpResponse<InputStream> response;
@@ -152,9 +149,9 @@ public class HealthHttpClient {
 
     private static HttpClient buildClient(String pinSha256) {
         HttpClient.Builder builder = HttpClient.newBuilder()
-            .version(HttpClient.Version.HTTP_1_1)
-            .followRedirects(HttpClient.Redirect.NEVER)
-            .connectTimeout(Duration.ofMillis(CONNECT_TIMEOUT_MS));
+                .version(HttpClient.Version.HTTP_1_1)
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .connectTimeout(Duration.ofMillis(CONNECT_TIMEOUT_MS));
         if (pinSha256 != null) {
             try {
                 SSLContext context = SSLContext.getInstance("TLS");
@@ -224,7 +221,7 @@ public class HealthHttpClient {
         }
         if (hasCause(e, SSLException.class)) {
             return new HealthFetchException(
-                "TLS handshake failed (certificate not trusted, or does not match the pin)");
+                    "TLS handshake failed (certificate not trusted, or does not match the pin)");
         }
         if (hasCause(e, ConnectException.class)) {
             return new HealthFetchException("Connection refused or host unreachable");
@@ -257,8 +254,7 @@ public class HealthHttpClient {
         }
 
         @Override
-        public void checkServerTrusted(X509Certificate[] chain, String authType)
-                throws CertificateException {
+        public void checkServerTrusted(X509Certificate[] chain, String authType) throws CertificateException {
             verify(chain);
         }
 
@@ -275,8 +271,7 @@ public class HealthHttpClient {
         }
 
         @Override
-        public void checkClientTrusted(X509Certificate[] chain, String authType)
-                throws CertificateException {
+        public void checkClientTrusted(X509Certificate[] chain, String authType) throws CertificateException {
             throw new CertificateException("Client certificates are not accepted");
         }
 
@@ -303,8 +298,7 @@ public class HealthHttpClient {
             }
             String actualHex = sha256Hex(chain[0].getEncoded());
             boolean matches = MessageDigest.isEqual(
-                actualHex.getBytes(StandardCharsets.UTF_8),
-                expectedHex.getBytes(StandardCharsets.UTF_8));
+                    actualHex.getBytes(StandardCharsets.UTF_8), expectedHex.getBytes(StandardCharsets.UTF_8));
             if (!matches) {
                 throw new CertificateException("Certificate does not match the pinned fingerprint");
             }
@@ -312,7 +306,8 @@ public class HealthHttpClient {
 
         private static String sha256Hex(byte[] data) {
             try {
-                return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data));
+                return HexFormat.of()
+                        .formatHex(MessageDigest.getInstance("SHA-256").digest(data));
             } catch (NoSuchAlgorithmException e) {
                 throw new IllegalStateException("SHA-256 is not available", e);
             }

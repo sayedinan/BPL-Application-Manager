@@ -4,13 +4,12 @@ import com.bpl.orderapp.admin.common.AccessDeniedAppException;
 import com.bpl.orderapp.admin.common.InvalidCredentialsException;
 import com.bpl.orderapp.admin.common.Role;
 import com.bpl.orderapp.admin.user.User;
-import com.bpl.orderapp.admin.user.UserRepository;
 import com.bpl.orderapp.admin.user.UserApplicationAssignmentRepository;
+import com.bpl.orderapp.admin.user.UserRepository;
+import java.util.List;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
-
-import java.util.List;
 
 /**
  * Enforces {@link Rbac} inside controllers: works out who the caller is
@@ -43,8 +42,7 @@ public class AccessGuard {
     private final UserApplicationAssignmentRepository assignmentRepository;
     private final UserRepository userRepository;
 
-    public AccessGuard(UserApplicationAssignmentRepository assignmentRepository,
-                       UserRepository userRepository) {
+    public AccessGuard(UserApplicationAssignmentRepository assignmentRepository, UserRepository userRepository) {
         this.assignmentRepository = assignmentRepository;
         this.userRepository = userRepository;
     }
@@ -55,8 +53,7 @@ public class AccessGuard {
             throw new InvalidCredentialsException();
         }
         String username = auth.getName();
-        User user = userRepository.findByUsername(username)
-            .orElseThrow(InvalidCredentialsException::new);
+        User user = userRepository.findByUsername(username).orElseThrow(InvalidCredentialsException::new);
         return new Caller(user.getId(), username, Role.valueOf(user.getRole()));
     }
 
@@ -76,8 +73,8 @@ public class AccessGuard {
     public Caller requireApplication(Action action, Long applicationId) {
         Caller caller = require(action);
         List<Long> assigned = caller.role() == Role.USER
-            ? assignmentRepository.findApplicationIdsByUserId(caller.userId())
-            : List.of();
+                ? assignmentRepository.findApplicationIdsByUserId(caller.userId())
+                : List.of();
         if (!Rbac.canAccessApplication(caller.role(), assigned, applicationId)) {
             throw new AccessDeniedAppException();
         }

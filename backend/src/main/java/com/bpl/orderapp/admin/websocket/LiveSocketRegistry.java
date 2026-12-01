@@ -43,7 +43,8 @@ public class LiveSocketRegistry {
     /** Closes every socket the user has open. Does nothing for a null username. */
     public void closeForUser(String username) {
         if (username == null) return;
-        closeWhere(s -> s.getPrincipal() != null && username.equals(s.getPrincipal().getName()));
+        closeWhere(s ->
+                s.getPrincipal() != null && username.equals(s.getPrincipal().getName()));
     }
 
     /** Closes the sockets opened by one login, leaving the user's other logins alone. */

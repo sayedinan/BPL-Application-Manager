@@ -6,7 +6,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
-
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -18,11 +17,12 @@ class AbsoluteSessionLifetimeFilterTest {
     private static MockHttpSession run(Duration sessionAge, boolean withSession) throws Exception {
         MockHttpSession session = new MockHttpSession();
         // The session was created "now"; the filter's clock is sessionAge later.
-        Clock later = Clock.fixed(Instant.ofEpochMilli(session.getCreationTime()).plus(sessionAge), ZoneOffset.UTC);
+        Clock later =
+                Clock.fixed(Instant.ofEpochMilli(session.getCreationTime()).plus(sessionAge), ZoneOffset.UTC);
         MockHttpServletRequest request = new MockHttpServletRequest();
         if (withSession) request.setSession(session);
         new AbsoluteSessionLifetimeFilter(later)
-            .doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+                .doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
         return session;
     }
 

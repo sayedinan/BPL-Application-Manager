@@ -1,33 +1,32 @@
 package com.bpl.orderapp.admin.user;
 
-import com.bpl.orderapp.admin.audit.AuditWriter;
 import com.bpl.orderapp.admin.application.ApplicationRepository;
+import com.bpl.orderapp.admin.audit.AuditWriter;
 import com.bpl.orderapp.admin.common.NotFoundException;
 import com.bpl.orderapp.admin.user.dto.ResetPasswordResponse;
 import com.bpl.orderapp.admin.user.dto.UpdateUserRequest;
+import com.bpl.orderapp.admin.websocket.LiveSocketRegistry;
+import com.bpl.orderapp.admin.websocket.WebSocketConnectionRepository;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import java.security.SecureRandom;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
-import com.bpl.orderapp.admin.websocket.LiveSocketRegistry;
-import com.bpl.orderapp.admin.websocket.WebSocketConnectionRepository;
-import org.springframework.session.FindByIndexNameSessionRepository;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.access.prepost.PreAuthorize;
-import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.session.FindByIndexNameSessionRepository;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import jakarta.validation.Valid;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.security.SecureRandom;
-import java.util.Base64;
-import java.util.List;
-import java.util.Map;
 
 /**
  * User-management endpoints (SPEC §4.3 "Users" group).
@@ -104,12 +103,16 @@ public class UserController {
     private final UserUpdateService userUpdateService;
     private final LiveSocketRegistry liveSockets;
 
-    public UserController(FindByIndexNameSessionRepository<?> sessionRepository, BCryptPasswordEncoder encoder, AuditWriter auditWriter,
-                          UserRepository userRepository, ApplicationRepository applicationRepository,
-                          UserApplicationAssignmentRepository assignmentRepository,
-                          WebSocketConnectionRepository connectionRepository,
-                          UserUpdateService userUpdateService,
-                          LiveSocketRegistry liveSockets) {
+    public UserController(
+            FindByIndexNameSessionRepository<?> sessionRepository,
+            BCryptPasswordEncoder encoder,
+            AuditWriter auditWriter,
+            UserRepository userRepository,
+            ApplicationRepository applicationRepository,
+            UserApplicationAssignmentRepository assignmentRepository,
+            WebSocketConnectionRepository connectionRepository,
+            UserUpdateService userUpdateService,
+            LiveSocketRegistry liveSockets) {
         this.liveSockets = liveSockets;
         this.userUpdateService = userUpdateService;
         this.connectionRepository = connectionRepository;
@@ -127,12 +130,13 @@ public class UserController {
         List<User> found = userRepository.findAll(org.springframework.data.domain.Sort.by("username"));
         // Read once for the whole list rather than twice per user.
         Map<java.util.UUID, List<Long>> assignments = assignmentRepository.findAll().stream()
-            .collect(java.util.stream.Collectors.groupingBy(a -> a.getId().userId(),
-                java.util.stream.Collectors.mapping(a -> a.getId().applicationId(),
-                    java.util.stream.Collectors.toList())));
+                .collect(java.util.stream.Collectors.groupingBy(
+                        a -> a.getId().userId(),
+                        java.util.stream.Collectors.mapping(
+                                a -> a.getId().applicationId(), java.util.stream.Collectors.toList())));
         java.util.Set<String> connected = connectionRepository.findAll().stream()
-            .map(com.bpl.orderapp.admin.websocket.WebSocketConnection::getUsername)
-            .collect(java.util.stream.Collectors.toSet());
+                .map(com.bpl.orderapp.admin.websocket.WebSocketConnection::getUsername)
+                .collect(java.util.stream.Collectors.toSet());
         List<Map<String, Object>> users = new java.util.ArrayList<>();
         for (User u : found) {
             // Same keys as the old SELECT so the frontend JSON doesn't change.
@@ -155,22 +159,49 @@ public class UserController {
 
     @PostMapping
     @PreAuthorize("hasRole('ADMIN') or hasRole('SYS_ADMIN')")
-    public ResponseEntity<com.bpl.orderapp.admin.user.dto.CreateUserResponse> createUser(@Valid @RequestBody com.bpl.orderapp.admin.user.dto.CreateUserRequest req, HttpServletRequest httpRequest) {
-        return doCreate(req.username(), req.fullName(), req.role(), req.email(), req.phoneNumber(), req.assignedApplicationIds(), httpRequest);
+    public ResponseEntity<com.bpl.orderapp.admin.user.dto.CreateUserResponse> createUser(
+            @Valid @RequestBody com.bpl.orderapp.admin.user.dto.CreateUserRequest req, HttpServletRequest httpRequest) {
+        return doCreate(
+                req.username(),
+                req.fullName(),
+                req.role(),
+                req.email(),
+                req.phoneNumber(),
+                req.assignedApplicationIds(),
+                httpRequest);
     }
+
     @PostMapping("/create-admin")
     @PreAuthorize("hasRole('SYS_ADMIN')")
-    public ResponseEntity<com.bpl.orderapp.admin.user.dto.CreateUserResponse> createAdmin(@Valid @RequestBody com.bpl.orderapp.admin.user.dto.CreateUserRequest req, HttpServletRequest httpRequest) {
+    public ResponseEntity<com.bpl.orderapp.admin.user.dto.CreateUserResponse> createAdmin(
+            @Valid @RequestBody com.bpl.orderapp.admin.user.dto.CreateUserRequest req, HttpServletRequest httpRequest) {
         String role = req.role();
         if (!"ADMIN".equals(role) && !"SYS_ADMIN".equals(role)) {
             throw new org.springframework.web.server.ResponseStatusException(
-                org.springframework.http.HttpStatus.BAD_REQUEST, "role must be ADMIN or SYS_ADMIN");
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "role must be ADMIN or SYS_ADMIN");
         }
-        return doCreate(req.username(), req.fullName(), role, req.email(), req.phoneNumber(), req.assignedApplicationIds(), httpRequest);
+        return doCreate(
+                req.username(),
+                req.fullName(),
+                role,
+                req.email(),
+                req.phoneNumber(),
+                req.assignedApplicationIds(),
+                httpRequest);
     }
-    private ResponseEntity<com.bpl.orderapp.admin.user.dto.CreateUserResponse> doCreate(String username, String fullName, String role, String email, String phoneNumber, java.util.List<Long> assignedIds, HttpServletRequest httpRequest) {
-        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
-        boolean callerIsSysAdmin = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_SYS_ADMIN"));
+
+    private ResponseEntity<com.bpl.orderapp.admin.user.dto.CreateUserResponse> doCreate(
+            String username,
+            String fullName,
+            String role,
+            String email,
+            String phoneNumber,
+            java.util.List<Long> assignedIds,
+            HttpServletRequest httpRequest) {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext()
+                .getAuthentication();
+        boolean callerIsSysAdmin =
+                auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_SYS_ADMIN"));
         if (!"USER".equals(role) && !callerIsSysAdmin) {
             throw new com.bpl.orderapp.admin.common.AdminCeilingException();
         }
@@ -197,39 +228,55 @@ public class UserController {
         java.util.UUID newId = userUpdateService.create(newUser, "USER".equals(role) ? assignedIds : null);
         log.info("Created user '{}' (id={}, role={})", username, newId, role);
         try {
-            var currentAuth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+            var currentAuth = org.springframework.security.core.context.SecurityContextHolder.getContext()
+                    .getAuthentication();
             auditWriter.write(
-                "ADMIN".equals(role) ? "CREATE_ADMIN" : "CREATE_USER",
-                currentAuth.getName(),
-                callerIsSysAdmin ? "SYS_ADMIN" : "ADMIN",
-                null, null, newId,
-                java.util.Map.of("username", username, "fullName", fullName.trim(), "role", role, "email", email,
-                    "phoneNumber", phoneNumber == null ? "" : phoneNumber,
-                    "assignedApplicationIds", assignedIds == null ? java.util.List.of() : assignedIds),
-                "SUCCESS",
-                httpRequest
-            );
+                    "ADMIN".equals(role) ? "CREATE_ADMIN" : "CREATE_USER",
+                    currentAuth.getName(),
+                    callerIsSysAdmin ? "SYS_ADMIN" : "ADMIN",
+                    null,
+                    null,
+                    newId,
+                    java.util.Map.of(
+                            "username",
+                            username,
+                            "fullName",
+                            fullName.trim(),
+                            "role",
+                            role,
+                            "email",
+                            email,
+                            "phoneNumber",
+                            phoneNumber == null ? "" : phoneNumber,
+                            "assignedApplicationIds",
+                            assignedIds == null ? java.util.List.of() : assignedIds),
+                    "SUCCESS",
+                    httpRequest);
         } catch (Exception auditEx) {
             log.warn("Audit write failed for CREATE_USER/CREATE_ADMIN (user id={})", newId, auditEx);
         }
-        return ResponseEntity.ok(new com.bpl.orderapp.admin.user.dto.CreateUserResponse(newId, username, role, cleartext));
+        return ResponseEntity.ok(
+                new com.bpl.orderapp.admin.user.dto.CreateUserResponse(newId, username, role, cleartext));
     }
     /** Deletes every live session whose principal is {@code username}. No-op for null. */
     private void revokeSessions(String username) {
         if (username == null) return;
-        new java.util.ArrayList<>(sessionRepository.findByPrincipalName(username).keySet())
-            .forEach(sessionRepository::deleteById);
+        new java.util.ArrayList<>(
+                        sessionRepository.findByPrincipalName(username).keySet())
+                .forEach(sessionRepository::deleteById);
         liveSockets.closeForUser(username);
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN') or hasRole('SYS_ADMIN')")
     public ResponseEntity<Void> deleteUser(@PathVariable java.util.UUID id, HttpServletRequest httpRequest) {
-        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
-        boolean callerIsSysAdmin = auth.getAuthorities().stream()
-            .anyMatch(a -> a.getAuthority().equals("ROLE_SYS_ADMIN"));
-        User caller = userRepository.findByUsername(auth.getName())
-            .orElseThrow(com.bpl.orderapp.admin.common.InvalidCredentialsException::new);
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext()
+                .getAuthentication();
+        boolean callerIsSysAdmin =
+                auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_SYS_ADMIN"));
+        User caller = userRepository
+                .findByUsername(auth.getName())
+                .orElseThrow(com.bpl.orderapp.admin.common.InvalidCredentialsException::new);
         java.util.UUID callerId = caller.getId();
         com.bpl.orderapp.admin.accountDeletion.AccountDeletionGuard.assertCanDelete(callerId, id);
         User target = userUpdateService.delete(id, callerIsSysAdmin);
@@ -242,26 +289,32 @@ public class UserController {
 
         try {
             auditWriter.write(
-                "DELETE_USER",
-                auth.getName(),
-                callerIsSysAdmin ? "SYS_ADMIN" : "ADMIN",
-                null, null, id,
-                java.util.Map.of("username", deletedUsername == null ? "" : deletedUsername, "role", targetRole),
-                "SUCCESS",
-                httpRequest
-            );
+                    "DELETE_USER",
+                    auth.getName(),
+                    callerIsSysAdmin ? "SYS_ADMIN" : "ADMIN",
+                    null,
+                    null,
+                    id,
+                    java.util.Map.of("username", deletedUsername == null ? "" : deletedUsername, "role", targetRole),
+                    "SUCCESS",
+                    httpRequest);
         } catch (Exception auditEx) {
             log.warn("Audit write failed for DELETE_USER (user id={})", id, auditEx);
         }
 
         return ResponseEntity.noContent().build();
     }
+
     @PostMapping("/{id}/reset-password")
     @PreAuthorize("hasRole('ADMIN') or hasRole('SYS_ADMIN')")
-    public ResponseEntity<ResetPasswordResponse> resetPassword(@PathVariable("id") java.util.UUID id, HttpServletRequest httpRequest) {
-        var resetAuth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+    public ResponseEntity<ResetPasswordResponse> resetPassword(
+            @PathVariable("id") java.util.UUID id, HttpServletRequest httpRequest) {
+        var resetAuth = org.springframework.security.core.context.SecurityContextHolder.getContext()
+                .getAuthentication();
         String resetActorRole = resetAuth.getAuthorities().stream()
-            .anyMatch(a -> a.getAuthority().equals("ROLE_SYS_ADMIN")) ? "SYS_ADMIN" : "ADMIN";
+                        .anyMatch(a -> a.getAuthority().equals("ROLE_SYS_ADMIN"))
+                ? "SYS_ADMIN"
+                : "ADMIN";
 
         // 1. Look up the user through the repository.
         User user = userRepository.findById(id).orElseThrow(() -> {
@@ -308,8 +361,16 @@ public class UserController {
         log.info("Reset-password succeeded for user '{}' (id={})", username, id);
 
         try {
-            auditWriter.write("RESET_PASSWORD", resetAuth.getName(), resetActorRole, null, null, id,
-                java.util.Map.of("username", username), "SUCCESS", httpRequest);
+            auditWriter.write(
+                    "RESET_PASSWORD",
+                    resetAuth.getName(),
+                    resetActorRole,
+                    null,
+                    null,
+                    id,
+                    java.util.Map.of("username", username),
+                    "SUCCESS",
+                    httpRequest);
         } catch (Exception auditEx) {
             log.warn("Audit write failed for RESET_PASSWORD (user id={})", id, auditEx);
         }
@@ -327,12 +388,14 @@ public class UserController {
     // UserUpdateService.update; sessions are revoked and the audit row is written only
     // afterwards. Both use their own transaction and SQLite has one writer, so neither may
     // run inside an open transaction.
-    public ResponseEntity<Void> updateUser(@PathVariable java.util.UUID id,
+    public ResponseEntity<Void> updateUser(
+            @PathVariable java.util.UUID id,
             @Valid @RequestBody UpdateUserRequest req,
             HttpServletRequest httpRequest) {
-        var updateAuth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        var updateAuth = org.springframework.security.core.context.SecurityContextHolder.getContext()
+                .getAuthentication();
         boolean callerIsSysAdmin = updateAuth.getAuthorities().stream()
-            .anyMatch(a -> a.getAuthority().equals("ROLE_SYS_ADMIN"));
+                .anyMatch(a -> a.getAuthority().equals("ROLE_SYS_ADMIN"));
 
         UserUpdateService.Result result = userUpdateService.update(id, req, callerIsSysAdmin);
         // Must run after the update has committed (see the note above).
@@ -347,9 +410,16 @@ public class UserController {
             // state (or both null) is a no-op and shouldn't clutter
             // the audit trail with an empty UPDATE_USER entry.
             if (!detail.isEmpty()) {
-                auditWriter.write("UPDATE_USER", updateAuth.getName(),
-                    callerIsSysAdmin ? "SYS_ADMIN" : "ADMIN",
-                    null, null, id, detail, "SUCCESS", httpRequest);
+                auditWriter.write(
+                        "UPDATE_USER",
+                        updateAuth.getName(),
+                        callerIsSysAdmin ? "SYS_ADMIN" : "ADMIN",
+                        null,
+                        null,
+                        id,
+                        detail,
+                        "SUCCESS",
+                        httpRequest);
             }
         } catch (Exception auditEx) {
             log.warn("Audit write failed for UPDATE_USER (user id={})", id, auditEx);
