@@ -17,7 +17,7 @@ Cleaning the code in stages without intended behaviour changes:
 |---|---|
 | 1. Safety net and handover basics | Done, accepted by the owner |
 | 2. Backend, one package at a time | Done. Each batch was independently reviewed. Plans: [2A](superpowers/plans/2026-12-01-clean-code-stage-2a.md), [2B-1](superpowers/plans/2026-12-01-clean-code-stage-2b1.md), [2B-2](superpowers/plans/2026-12-01-clean-code-stage-2b2.md), [2B-3](superpowers/plans/2026-12-01-clean-code-stage-2b3.md). [Coverage](refactor/baseline.md#after-stage-2b-3-2026-12-02-end-of-the-backend) |
-| 3. Frontend, one page at a time | Not started |
+| 3. Frontend, one page at a time | Done; the last batch (3E) is waiting for its review. [Coverage](refactor/baseline.md#after-stage-3-the-frontend-2026-12-02), [walkthrough](refactor/walkthrough.md#after-the-refactor-2026-12-02) |
 | 4. Final check, including a real beginner following the guides | Not started |
 
 No behaviour change is intended. Stage 2A restructured backend code under tests;
@@ -119,13 +119,12 @@ On 2026-12-01 the owner asked for the remaining stages to be done in order,
 without a review after each, stopping only when a decision is needed.
 
 1. The owner looks over staging; Claude has viewed the main pages.
-2. Stage 3 ([plan](superpowers/plans/2026-12-02-clean-code-stage-3.md)), the
-   frontend. Batches 3A (Users), 3B (Applications), 3C (`health/`) and 3D
-   (Dashboard, log viewer) are done and reviewed. Continue at batch 3E: the rest
-   (`auth/`, `lib/`, `components/ui/`, shell files), the last 3 lint warnings, and
-   a browser walkthrough of every screen with a local temporary database.
-   Staging runs `92b9cd7`, without the frontend changes. **Ask the owner about
-   found bug #21**: it can overwrite one application with another one's settings.
+2. Stage 4, the final check. Stage 3 (the frontend) is done: batches 3A to 3D
+   were reviewed; 3E (tests for the rest, the last lint warnings, the browser
+   walkthrough in `refactor/walkthrough.md`) is waiting for its review. Staging
+   runs `92b9cd7`, without the frontend changes. **Ask the owner about found bug
+   #21**: it can overwrite one application with another one's settings. Stage 4
+   needs a real beginner to follow the guides, which cannot be done by Claude.
 
 ## Small review items still open
 

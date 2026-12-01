@@ -108,6 +108,17 @@ baseline: 56.8% and 47.0%).
 | `application` | 45.2% | 84.0% | 33.3% | 71.4% |
 | `auth` | 91.2% | 96.6% | 81.2% | 85.0% |
 
+## After stage 3, the frontend (2026-12-02)
+
+401 frontend tests passed (102 at the baseline). Total: 95.8% of lines (first
+baseline: 23.9%). Lint: 0 warnings (first baseline: 8).
+
+| Area | What was added |
+|---|---|
+| `app/` | Users, Applications, application page, Dashboard, log viewer, group dialog and routes |
+| `health/` | health panel, settings and maintenance dialogs, badge rules, live health hook, uptime bars |
+| `auth/`, `components/ui/`, `lib/` | sign-in, password change, user menu, toasts, live connection |
+
 ## What this means for stages 2 and 3
 
 `notification`, `maintenance`, `ssh`, `status`, `application` and most of the
