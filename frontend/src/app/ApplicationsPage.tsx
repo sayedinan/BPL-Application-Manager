@@ -41,10 +41,6 @@ export function ApplicationsPage(): JSX.Element {
     void loadApplications();
   }, []);
 
-  useEffect(() => {
-    void loadApplications();
-  }, []);
-
   function handleDelete(app: ApplicationSummary) {
     if (app.online) return;
     setPendingDelete(app);

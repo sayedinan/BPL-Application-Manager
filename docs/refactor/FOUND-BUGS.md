@@ -24,3 +24,8 @@ Problems are recorded here and fixed separately, with the owner's agreement.
 | 18 | Users page | A reload of the list that succeeds clears any error, so "delete failed" disappears within 15 seconds | Same |
 | 19 | Users page, "Copy password" | When the clipboard is blocked, the fallback does not check its result, so it can say "Copied" when nothing was copied | Same |
 | 20 | Users page | There is room for one temporary password. Creating another account replaces one that was not dismissed, and no screen offers to reset a password, although the server can | Same |
+| 21 | Applications page, Edit | **Can save one application's data onto another.** The list stays clickable while the details load. After Edit on A then quickly on B, a late answer for A fills the form that will save to B. A late answer can also fill a New form. Saving still needs a connection test, and the server refuses a name that another application has | Review of batch 3B, code reading. Not reproduced |
+| 22 | Applications page, connection test | An answer that arrives after the address, username or password changed, or after the form was closed, is applied to the current form. It can allow saving details that were never tested | Same |
+| 23 | Applications page, saving | A save that finishes late closes whichever form is open by then (like #17) | Same |
+| 24 | Application page | A late list answer can briefly show the previous application under the new address | Same |
+| 25 | Applications page, editing | The password must be typed again to save any change, because saving needs a connection test, although the server would keep the stored one | Reading the code while testing |

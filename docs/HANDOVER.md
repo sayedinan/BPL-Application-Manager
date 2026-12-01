@@ -120,8 +120,10 @@ without a review after each, stopping only when a decision is needed.
 
 1. The owner looks over staging; Claude has viewed the main pages.
 2. Stage 3 ([plan](superpowers/plans/2026-12-02-clean-code-stage-3.md)), the
-   frontend. Batch 3A (Users page) is done and reviewed. Continue at batch 3B,
-   the Applications pages. Staging runs `92b9cd7`, without the frontend changes.
+   frontend. Batches 3A (Users) and 3B (Applications) are done and reviewed.
+   Continue at batch 3C, `health/`. Staging runs `92b9cd7`, without the frontend
+   changes. **Ask the owner about found bug #21**: it can overwrite one
+   application with another one's settings.
 
 ## Small review items still open
 
@@ -141,6 +143,9 @@ Left for the final check. None needs a change in how the app behaves.
   and the backup time zone; step 9 of start and stop in the architecture note;
   outdated `run.sh` and `run.bat`; a wrong screenshot number in the walkthrough.
 - From 2A: one live-feed test waits a fixed 400 ms.
+- From 3B, tests: the "no second create" test relies on its text check; some
+  Applications tests cover less than their names; live health and the immediate
+  history reload on going online or offline are not asserted.
 - From 3A: an error that arrives after its dialog was closed is no longer shown
   in a reopened dialog. Users page tests do not check the reload after a change,
   which field a server message sits under, the "Copied" reset, or the clipboard

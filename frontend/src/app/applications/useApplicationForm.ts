@@ -130,7 +130,8 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
     try {
       const saved = await api.put<SaveResult>(API.APPLICATIONS.UPDATE(editingId), {
         ...form,
-        // Left out when blank: the server then keeps what it has.
+        // Left out when blank: the server then keeps what it has. (For a new address it asks for the
+        // password again.)
         sshPassword: form.sshPassword || undefined,
         sshHostKeyFingerprint: form.sshHostKeyFingerprint || undefined,
       });
