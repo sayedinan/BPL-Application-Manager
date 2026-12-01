@@ -1,4 +1,4 @@
-package com.bpl.orderapp.admin.security;
+package com.bpl.orderapp.admin.support;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -23,16 +23,16 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 /** The really running app on a temporary database, plus small HTTP and STOMP clients. */
-final class TestApp implements AutoCloseable {
+public final class TestApp implements AutoCloseable {
 
-    static final String PASSWORD = "Known-Pass-123!";
+    public static final String PASSWORD = "Known-Pass-123!";
     private static final String ORIGIN = "http://localhost:5173";
 
     private final HttpClient http = HttpClient.newHttpClient();
-    final ConfigurableApplicationContext ctx;
+    public final ConfigurableApplicationContext ctx;
     private final String hostAndPort;
 
-    TestApp(Path dir) {
+    public TestApp(Path dir) {
         ctx = new SpringApplicationBuilder(WatchtowerApplication.class)
                 .run(
                         "--spring.profiles.active=test",
@@ -52,7 +52,7 @@ final class TestApp implements AutoCloseable {
         return ctx.getBean(BCryptPasswordEncoder.class).encode(PASSWORD);
     }
 
-    UUID createUser(String username, String role, boolean mustChangePassword) {
+    public UUID createUser(String username, String role, boolean mustChangePassword) {
         User u = new User();
         u.setUsername(username);
         u.setFullName(username);
@@ -64,7 +64,7 @@ final class TestApp implements AutoCloseable {
     }
 
     /** Returns the session cookie. */
-    String login(String username) throws Exception {
+    public String login(String username) throws Exception {
         HttpResponse<String> res = send(
                 "POST",
                 "/api/v1/auth/login",
@@ -75,12 +75,12 @@ final class TestApp implements AutoCloseable {
     }
 
     /** As the web app sends it. */
-    HttpResponse<String> send(String method, String path, String cookie, String json) throws Exception {
+    public HttpResponse<String> send(String method, String path, String cookie, String json) throws Exception {
         return send(builder(method, path, cookie, json).header("X-BPL-CSRF", "1"));
     }
 
     /** As another origin's form or no-preflight fetch would send it. */
-    HttpResponse<String> sendWithoutCsrfHeader(String method, String path, String cookie) throws Exception {
+    public HttpResponse<String> sendWithoutCsrfHeader(String method, String path, String cookie) throws Exception {
         return send(builder(method, path, cookie, null));
     }
 
@@ -98,7 +98,7 @@ final class TestApp implements AutoCloseable {
         return b;
     }
 
-    CompletableFuture<Stomp> openSocket(String cookie) {
+    public CompletableFuture<Stomp> openSocket(String cookie) {
         Stomp stomp = new Stomp();
         return http.newWebSocketBuilder()
                 .header("Cookie", cookie)
@@ -111,7 +111,7 @@ final class TestApp implements AutoCloseable {
     }
 
     /** A connected STOMP client. */
-    Stomp stomp(String cookie) throws Exception {
+    public Stomp stomp(String cookie) throws Exception {
         Stomp s = openSocket(cookie).get(5, TimeUnit.SECONDS);
         s.send("CONNECT\naccept-version:1.2\nhost:localhost\n\n");
         s.await("CONNECTED");
@@ -123,24 +123,24 @@ final class TestApp implements AutoCloseable {
         ctx.close();
     }
 
-    static final class Stomp implements WebSocket.Listener {
-        final BlockingQueue<String> frames = new LinkedBlockingQueue<>();
-        final CompletableFuture<Void> closed = new CompletableFuture<>();
+    public static final class Stomp implements WebSocket.Listener {
+        public final BlockingQueue<String> frames = new LinkedBlockingQueue<>();
+        public final CompletableFuture<Void> closed = new CompletableFuture<>();
         private final StringBuilder partial = new StringBuilder();
         private WebSocket socket;
 
-        void send(String frame) throws Exception {
+        public void send(String frame) throws Exception {
             socket.sendText(frame + "\0", true).get(5, TimeUnit.SECONDS);
         }
 
         /** Subscribes and returns once the broker has processed it. */
-        void subscribe(String destination) throws Exception {
+        public void subscribe(String destination) throws Exception {
             send("SUBSCRIBE\nid:sub-0\ndestination:" + destination + "\n\n");
             // The simple broker sends no receipt for SUBSCRIBE.
             Thread.sleep(400);
         }
 
-        String await(String command) throws InterruptedException {
+        public String await(String command) throws InterruptedException {
             String frame = frames.poll(5, TimeUnit.SECONDS);
             if (frame == null || !frame.startsWith(command)) {
                 throw new AssertionError("Expected " + command + " but got " + frame);

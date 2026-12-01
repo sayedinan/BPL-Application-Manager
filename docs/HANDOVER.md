@@ -14,8 +14,8 @@ Cleaning the code in stages without intended behaviour changes:
 
 | Stage | State |
 |---|---|
-| 1. Safety net and handover basics | Done, waiting for the owner to review |
-| 2. Backend, one package at a time | Not started |
+| 1. Safety net and handover basics | Done, accepted by the owner |
+| 2. Backend, one package at a time | Batch 2A in progress ([plan](superpowers/plans/2026-12-01-clean-code-stage-2a.md)); batch 2B not planned yet |
 | 3. Frontend, one page at a time | Not started |
 | 4. Final check, including a real beginner following the guides | Not started |
 
