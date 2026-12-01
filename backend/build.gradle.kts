@@ -1,6 +1,7 @@
 plugins {
     java
     jacoco
+    id("com.diffplug.spotless") version "8.12.0"
     id("org.springframework.boot") version "3.5.16"
     id("io.spring.dependency-management") version "1.1.7"
 }
@@ -116,5 +117,15 @@ tasks.jacocoTestReport {
     reports {
         xml.required.set(true)
         html.required.set(true)
+    }
+}
+
+// Java layout: ./gradlew spotlessApply fixes it, spotlessCheck verifies it.
+// Java sources only: Flyway migrations must never be reformatted.
+spotless {
+    java {
+        target("src/**/*.java")
+        palantirJavaFormat("2.103.0")
+        removeUnusedImports()
     }
 }
