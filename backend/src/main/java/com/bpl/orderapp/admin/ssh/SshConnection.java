@@ -8,9 +8,11 @@ import org.springframework.stereotype.Component;
 /**
  * SSH sign-in and running scripts on the servers of applications.
  *
- * <p><strong>The host key rule:</strong> every connection needs the fingerprint saved for the server,
- * and the server's key is compared with it <em>before</em> the password is sent. A server that is not
- * the saved one never sees the password.
+ * <p><strong>The host key rule:</strong> every sign-in needs an expected fingerprint, and the server's
+ * key is compared with it <em>before</em> the password is sent. A server that is not the expected one
+ * never sees the password. The expected fingerprint is the saved one, except while an application is
+ * being set up: then it is the one the person confirmed in Test Connection. Reading a server's key (the
+ * first step of that test) sends no password at all.
  *
  * <p>Connections are kept and reused, one for each server, user, fingerprint and "purpose". Log reading
  * has its own purpose, so dropping a broken log connection cannot cut off a start or stop script.

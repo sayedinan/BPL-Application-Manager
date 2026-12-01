@@ -1,12 +1,13 @@
 /**
- * WebSocket transport — STOMP-over-native-WebSocket configuration for live
- * log streaming and audit-log push.
+ * The live connection between the server and the browser: STOMP over a WebSocket at {@code /ws},
+ * signed in with the session cookie.
  *
- * <p>Endpoint {@code /ws}, session-cookie auth, topics
- * {@code /topic/application-logs/{id}} and {@code /topic/audit-log}, and
- * per-user / per-application / global connection limits are all defined in
- * SPEC §5. This package owns the broker/transport wiring only; payload
- * production lives in the {@code application}, {@code log}, and
- * {@code audit} packages.
+ * <p>Topics: {@code /topic/application-logs/{id}}, {@code /topic/audit-log},
+ * {@code /topic/application-health/{id}} and {@code /topic/application-status/{id}}. Who may follow
+ * which one is decided in {@code TopicAccess}, and the limits on connections (per user, per
+ * application, in total) are enforced in {@code WebSocketAccessInterceptor}. {@code BrowserClosedLogout}
+ * signs out people who closed the browser. {@code WebSocketBroadcast} sends the messages. The
+ * messages themselves come from the {@code log}, {@code audit}, {@code health} and {@code status}
+ * packages.
  */
 package com.bpl.orderapp.admin.websocket;

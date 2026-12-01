@@ -26,8 +26,9 @@ import org.springframework.session.FindByIndexNameSessionRepository;
  * drop and deletes the sessions left behind. A reconnect cancels the wait, so it always counts from the
  * latest drop.
  *
- * <p>Kept: "remember me" sessions, which are meant to outlive the browser (they expire after 30 idle
- * days or on sign-out), expired sessions, and sessions used after the drop, because that browser is
+ * <p>Kept: "remember me" sessions, which are meant to outlive the browser (they end by sign-out, after
+ * 30 idle days, at the 90-day limit that applies to every session, or when the password, the name or
+ * the role changes), expired sessions, and sessions used after the drop, because that browser is
  * evidently still there. Memory only: a restart forgets pending checks.
  */
 final class BrowserClosedLogout {

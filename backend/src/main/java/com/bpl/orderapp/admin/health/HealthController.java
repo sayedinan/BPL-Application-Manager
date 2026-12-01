@@ -43,7 +43,7 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * REST endpoints for application health (HEALTH-MONITORING.md).
  *
- * <p>Reading health (latest and history) follows the same rule as the
+ * <p>Reading health (latest, history and uptime) follows the same rule as the
  * application list: LIST_APPLICATIONS plus the per-application check, so
  * a USER only sees applications they are assigned to. Reading or
  * changing the health configuration, and testing a configuration, are
@@ -137,7 +137,8 @@ public class HealthController {
 
     /**
      * Calendar-based availability bars in the caller's timezone.
-     * range=day   -> 24 hourly bars for today (00:00 to 23:59:59)
+     * range=day   -> 24 hourly bars for today (00:00 to 23:59:59). On a day when the clocks change,
+     *                the 24 bars do not match the real hours exactly.
      * range=week  -> 7 daily bars, today and the 6 days before
      * range=month -> 30 daily bars, today and the 29 days before
      * Bars that have not started yet come back with future=true.
