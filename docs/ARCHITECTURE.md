@@ -168,7 +168,8 @@ with source `EXTERNAL`, and alerts are sent.
 ## Application logs
 
 `LogPollingOrchestrator` runs the log script every 5 seconds **only while** the
-application is online **and** someone is subscribed to its log topic. `LogDedup`
+application is online **and** someone is subscribed to its log topic.
+`LogLineStore` keeps the lines. `LogDedup`
 picks out the new lines. At most 500 lines per application are kept. The same
 failure is recorded once rather than on every poll.
 

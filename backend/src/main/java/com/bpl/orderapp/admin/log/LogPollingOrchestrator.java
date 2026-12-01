@@ -8,8 +8,6 @@ import com.bpl.orderapp.admin.status.ApplicationStatusStreakRepository;
 import com.bpl.orderapp.admin.websocket.WebSocketSubscriptionRepository;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Arrays;
-import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
 import org.slf4j.Logger;
@@ -19,32 +17,27 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.stereotype.Component;
 
 /**
- * Runs log_script on an interval, only while the application is
- * online AND at least one viewer has its log topic open.
+ * Reads application logs over SSH: runs each application's log script every few seconds.
  *
- * <p>Per STATUS-REDESIGN.md §5, "online" is no longer a stored column
- * this class can query at boot — start/stop of this poller is now
- * driven entirely by {@link com.bpl.orderapp.admin.status.StatusPollingOrchestrator},
- * which calls {@link #startPolling}/{@link #stopPolling} whenever it
- * detects an online/offline transition (including the very first
- * check after a backend restart, which naturally resumes polling for
- * anything already online — no separate boot-time query needed here
- * anymore).
+ * <p>It polls an application only while that application is online <em>and</em> at least one person has
+ * its log open, so no SSH work is done that nobody sees. Two things start and stop it: viewers opening
+ * and leaving a log ({@link #onViewerEvent}), and {@code StatusPollingOrchestrator} when an application
+ * goes online or offline. After a restart, the first status check starts it again where needed.
+ *
+ * <p>This class decides when to poll and reports failures. {@link LogLineStore} keeps the lines.
  */
 @Component
 public class LogPollingOrchestrator {
 
     private static final Logger log = LoggerFactory.getLogger(LogPollingOrchestrator.class);
-    private static final int MAX_RETAINED_LINES = 500;
     private static final int LOG_POLL_INTERVAL_SECONDS = 5;
     private static final int LOG_SCRIPT_TIMEOUT_MS = 15000;
-    private static final String FAILURE_PREFIX = "[ERROR] Log poll failed: ";
 
+    /** The failure last written to each application's log, so the same one is not repeated. */
     private final ConcurrentHashMap<Long, String> lastFailure = new ConcurrentHashMap<>();
 
     private final SshCredentialCipher cipher;
     private final SshConnection sshConnection;
-    private final WebSocketBroadcast broadcast;
     private final ThreadPoolTaskScheduler scheduler;
 
     @jakarta.annotation.PreDestroy
@@ -54,7 +47,7 @@ public class LogPollingOrchestrator {
 
     private final ApplicationRepository applicationRepository;
     private final ApplicationStatusStreakRepository streakRepository;
-    private final ApplicationLogLineRepository logLineRepository;
+    private final LogLineStore lineStore;
     private final WebSocketSubscriptionRepository subscriptionRepository;
 
     private final ConcurrentHashMap<Long, ScheduledFuture<?>> activePollers = new ConcurrentHashMap<>();
@@ -62,17 +55,15 @@ public class LogPollingOrchestrator {
     public LogPollingOrchestrator(
             SshCredentialCipher cipher,
             SshConnection sshConnection,
-            WebSocketBroadcast broadcast,
             ApplicationRepository applicationRepository,
             ApplicationStatusStreakRepository streakRepository,
-            ApplicationLogLineRepository logLineRepository,
+            LogLineStore lineStore,
             WebSocketSubscriptionRepository subscriptionRepository) {
         this.subscriptionRepository = subscriptionRepository;
-        this.logLineRepository = logLineRepository;
+        this.lineStore = lineStore;
         this.streakRepository = streakRepository;
         this.cipher = cipher;
         this.sshConnection = sshConnection;
-        this.broadcast = broadcast;
         this.applicationRepository = applicationRepository;
         this.scheduler = new ThreadPoolTaskScheduler();
         this.scheduler.setPoolSize(4);
@@ -151,20 +142,25 @@ public class LogPollingOrchestrator {
             result = sshConnection.runScriptWithTimeout(session, logScript, LOG_SCRIPT_TIMEOUT_MS);
         } catch (Exception e) {
             log.warn("Log poll failed for application id={}: {}", applicationId, e.getMessage());
+            // The connection may be broken: drop it so the next poll opens a new one.
             sshConnection.invalidateCache(host, user, fingerprint, SshConnection.LOG_PURPOSE);
             recordFailure(applicationId, String.valueOf(e.getMessage()));
             return;
         }
 
-        // Output is kept even when the script fails. A command like "tail -f" always
-        // times out, so a timeout counts as a failure only if no full line arrived.
-        boolean timedOut = result.exitCode == -1;
+        storeResult(applicationId, result);
+    }
+
+    // Output is kept even when the script fails. A command like "tail -f" always
+    // times out, so a timeout counts as a failure only if no full line arrived.
+    private void storeResult(Long applicationId, SshConnection.SshResult result) {
+        boolean timedOut = result.exitCode == -1; // SshConnection reports a timeout as -1
         String output = result.stdout;
         if (timedOut) {
             output = output.substring(0, output.lastIndexOf('\n') + 1); // drop a half-written line
         }
-        for (String line : extractNewLines(applicationId, output)) {
-            appendAndBroadcast(applicationId, line);
+        for (String line : lineStore.linesNotYetStored(applicationId, output)) {
+            lineStore.append(applicationId, line);
         }
         if (result.exitCode == 0 || (timedOut && !output.isBlank())) {
             lastFailure.remove(applicationId);
@@ -180,33 +176,9 @@ public class LogPollingOrchestrator {
     // Recorded once per failure: the same one every few seconds would push the
     // real log out of the retained lines.
     private void recordFailure(Long applicationId, String reason) {
-        String failure = FAILURE_PREFIX + reason;
+        String failure = LogLineStore.FAILURE_PREFIX + reason;
         if (!failure.equals(lastFailure.put(applicationId, failure))) {
-            appendAndBroadcast(applicationId, failure);
+            lineStore.append(applicationId, failure);
         }
-    }
-
-    private List<String> extractNewLines(Long applicationId, String rawOutput) {
-        String[] batch = rawOutput.split("\n");
-        int end = batch.length;
-        while (end > 0 && batch[end - 1].isBlank()) end--;
-
-        // The poller's own error lines are not part of the remote log.
-        List<String> stored = logLineRepository.findByApplicationIdOrderByLineNumberAsc(applicationId).stream()
-                .map(ApplicationLogLine::getContent)
-                .filter(content -> !content.startsWith(FAILURE_PREFIX))
-                .toList();
-        return LogDedup.newLines(Arrays.asList(Arrays.copyOf(batch, end)), stored);
-    }
-
-    private void appendAndBroadcast(Long applicationId, String content) {
-        long nextLineNumber = logLineRepository
-                .findFirstByApplicationIdOrderByLineNumberDesc(applicationId)
-                .map(last -> last.getLineNumber() + 1)
-                .orElse(1L);
-        Instant now = Instant.now();
-        logLineRepository.save(new ApplicationLogLine(applicationId, nextLineNumber, content, now));
-        logLineRepository.deleteUpToLine(applicationId, nextLineNumber - MAX_RETAINED_LINES);
-        broadcast.broadcast(applicationId, content, nextLineNumber, now.toString());
     }
 }
