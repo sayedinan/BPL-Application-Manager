@@ -10,3 +10,4 @@ Problems are recorded here and fixed separately, with the owner's agreement.
 | 4 | `SysAdminSeeder.java` | The class comment says the first password is printed to stdout; the code writes it to a file and never logs it | Reading the code; confirmed by the local run |
 | 5 | `SysAdminSeeder.java` | Comment text is mis-encoded (shows `Â§` and similar) | Text search |
 | 6 | Dashboard, Admin role | With no applications, an Admin is told to "Ask an admin to assign you the applications", although Admins see all applications | Walkthrough, screenshot 11 |
+| 7 | Backend, dev profile | On a fresh clone it does not start: the folder for `./data/bpl.db` is not created. `run.sh` and `run.bat` say the database file is created on first run and do not mention the folder. The README has a manual step as a workaround | Fresh clone, `gradlew bootRun`: `path to './data/bpl.db' ... does not exist` |

@@ -20,9 +20,19 @@ being cleaned up; see `docs/superpowers/specs/` for that plan.
 | Git | any recent | |
 | Docker | only to build or deploy the containers | |
 
-You do not install a database. SQLite creates its file on the first start.
+You do not install a database. SQLite creates its file on the first start, but
+**not the folder it goes in**.
 
 ## Run it on your computer
+
+**Once, on a new copy of the project,** create the database folder. This command
+works in PowerShell and in a Linux or macOS shell:
+
+```
+mkdir backend/data
+```
+
+Without it the backend stops with `path to './data/bpl.db': ... does not exist`.
 
 You need two terminals, both starting in the project folder.
 
@@ -70,8 +80,8 @@ with it. The app then makes you choose a new password. The backend deletes that
 file at its next start after the password has been changed.
 
 The local database is `backend/data/bpl.db`. To start again from nothing, stop
-the backend and delete the `backend/data` folder. **This is for your local copy
-only.**
+the backend, delete the `backend/data` folder and create it again, empty. **This
+is for your local copy only.**
 
 > **Be careful with real systems.** Adding an application makes the backend
 > connect to that server, and Start and Stop run scripts on it. Use only a
@@ -172,7 +182,8 @@ writing this README; only building the three images was checked.
 | `ssh.cipher.key must be at least 32 characters` | Use a longer key |
 | Port 8080 already in use | Stop that program if it is yours. Otherwise set `SERVER_PORT` to a free port and change both proxy targets in `frontend/vite.config.ts` to match. Do not commit that change |
 | The page loads but requests fail | Check that the backend is running and the proxy port matches |
-| No password file | The database already has a Sys.Admin. For a local copy only, delete `backend/data` and restart |
+| `path to './data/bpl.db': ... does not exist` | Create the `backend/data` folder |
+| No password file | The database already has a Sys.Admin. For a local copy only, delete `backend/data`, create it again and restart |
 | The first Gradle run is slow or fails offline | It downloads Gradle, libraries and possibly Java 25 |
 
 ## Where to read next
