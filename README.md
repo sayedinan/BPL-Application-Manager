@@ -1,0 +1,187 @@
+# Watchtower
+
+A web app for starting, stopping and monitoring applications that run on other
+servers. It connects to them over SSH, checks their health, shows their logs,
+keeps an audit log, and can send email and SMS alerts. Access depends on the
+user's role: Sys.Admin, Admin or User.
+
+Parts: a Java / Spring Boot backend (`backend/`), a React / TypeScript frontend
+(`frontend/`), a single SQLite database file, and Caddy in front in production.
+
+**New to the project?** Run it locally with the steps below. The repository is
+being cleaned up; see `docs/superpowers/specs/` for that plan.
+
+## What you need
+
+| Tool | Version | Notes |
+|---|---|---|
+| JDK | 17 or newer to start Gradle | The code compiles with Java 25. If you do not have it, Gradle downloads it on the first run (internet needed) |
+| Node.js and npm | Node 22 (used by Docker and CI) | Node 24 also worked in local checks on Windows |
+| Git | any recent | |
+| Docker | only to build or deploy the containers | |
+
+You do not install a database. SQLite creates its file on the first start.
+
+## Run it on your computer
+
+You need two terminals, both starting in the project folder.
+
+### 1. Backend
+
+The backend needs `SSH_CIPHER_KEY`, a secret of **at least 32 characters** that
+encrypts the SSH passwords stored in the database. For local work, make one up
+and **keep using the same one**: with a different key, SSH passwords already
+saved in your local database cannot be decrypted.
+
+Windows PowerShell:
+
+```powershell
+cd backend
+$env:SSH_CIPHER_KEY = 'local-dev-only-key-change-me-0123456789'
+.\gradlew.bat bootRun
+```
+
+Linux or macOS:
+
+```bash
+cd backend
+SSH_CIPHER_KEY='local-dev-only-key-change-me-0123456789' ./gradlew bootRun
+```
+
+It is ready when the log shows `Started WatchtowerApplication`. It listens on
+port 8080. The command keeps running; stop it with `Ctrl+C`.
+
+### 2. Frontend
+
+```
+cd frontend
+npm ci
+npm run dev
+```
+
+Open <http://localhost:5173>. The development server forwards `/api` and `/ws`
+to the backend on port 8080.
+
+### 3. First sign-in
+
+On the first start with an empty database, the backend creates the user `admin`
+and writes its password to `backend/data/initial-admin-password.txt`. Sign in
+with it. The app then makes you choose a new password. The backend deletes that
+file at its next start after the password has been changed.
+
+The local database is `backend/data/bpl.db`. To start again from nothing, stop
+the backend and delete the `backend/data` folder. **This is for your local copy
+only.**
+
+> **Be careful with real systems.** Adding an application makes the backend
+> connect to that server, and Start and Stop run scripts on it. Use only a
+> test server that you are allowed to use. Leave mail and SMS settings unset
+> locally so that no messages are sent.
+
+## Settings
+
+Set these as environment variables. Never commit real values.
+
+| Variable | Needed | If unset |
+|---|---|---|
+| `SSH_CIPHER_KEY` | always, 32+ characters | The backend does not start. Tests also refuse to run |
+| `DB_PATH` | required in production | Local default is `./data/bpl.db` |
+| `CORS_ORIGIN` | production | The address users open in the browser. Local default is `http://localhost:5173` |
+| `SERVER_PORT` | no | Local default 8080; Compose sets 8080 |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | no | No email is sent. See the health check note below |
+| `SMS_USER_ID`, `SMS_PASSWORD`, `SMS_BASE_URL` | no | SMS is not configured |
+| `ADMIN_PASSWORD_FILE` | no, read by the production profile | `/data/initial-admin-password.txt` |
+| `BACKUP_DIR` | no, read by the production profile | `/backups` |
+
+Defaults and other options are in `backend/src/main/resources/application*.yml`.
+`docker-compose.yml` also sets `SERVER_SSL_ENABLED` and
+`RATE_LIMIT_TRUST_FORWARDED_FOR`; read the comments there before changing them.
+
+**Health check note:** in a local run with no mail settings,
+`/actuator/health` returned `DOWN` (HTTP 503) even though the app worked. This
+is a known issue, listed in `docs/refactor/FOUND-BUGS.md`.
+
+## Tests and checks
+
+Backend (set `SSH_CIPHER_KEY` first; use a test-only value):
+
+```powershell
+# Windows PowerShell
+cd backend
+$env:SSH_CIPHER_KEY = 'test-only-32-char-key-set-by-CI-not-committed'
+.\gradlew.bat test
+```
+
+```bash
+# Linux or macOS
+cd backend
+SSH_CIPHER_KEY='test-only-32-char-key-set-by-CI-not-committed' ./gradlew test
+```
+
+Gradle skips tests when nothing changed. Add `--rerun` to force them. For a
+coverage report run `test jacocoTestReport` instead of `test`; open
+`backend/build/reports/jacoco/test/html/index.html`.
+
+Frontend, in `frontend/`:
+
+| Command | Checks |
+|---|---|
+| `npm test` | tests |
+| `npm run lint` | code rules |
+| `npm run typecheck` | TypeScript types |
+| `npm run build` | production build |
+| `npm run test:coverage` | tests with a coverage report in `frontend/coverage/` |
+
+`.gitlab-ci.yml` runs tests and checks on GitLab, plus dependency and secret
+scans. It does not run on GitHub.
+
+After changing a backend dependency, run `./gradlew dependencies --write-locks`
+and commit `backend/gradle.lockfile`.
+
+## Deploy
+
+Production runs with Docker Compose: Caddy (HTTPS on port 8443), the frontend
+(nginx) and the backend.
+
+**Before you deploy, read [DB-OPERATIONS.md](DB-OPERATIONS.md)** for first
+install, backups, restore and the first admin password. It says that some of its
+Docker steps have not been run.
+
+1. On a new server only, create the data volumes (`DB-OPERATIONS.md`, First install).
+2. Put the TLS certificate and key where Compose expects them: `caddy_certs/server.crt`
+   and `caddy_certs/server.key`. Do not commit them.
+3. Provide `SSH_CIPHER_KEY` and `CORS_ORIGIN` to Compose, for example in a `.env`
+   file that is not committed. Mail and SMS settings are optional.
+4. `docker compose up -d --build`
+
+**Never delete the data volumes**; they hold the database and backups. Keep the
+production `SSH_CIPHER_KEY` safe and unchanged, or saved SSH passwords cannot
+be decrypted.
+
+These deploy steps come from the repository's files. They were **not run** while
+writing this README; only building the three images was checked.
+
+> **Open security item:** `caddy_certs/server.key` is currently tracked in Git.
+> If it is a real key, replace it. See `docs/HANDOVER.md`.
+
+## When something goes wrong
+
+| You see | Do this |
+|---|---|
+| `SSH_CIPHER_KEY is not set` when testing | Set it as shown above |
+| `ssh.cipher.key must be at least 32 characters` | Use a longer key |
+| Port 8080 already in use | Stop that program if it is yours. Otherwise set `SERVER_PORT` to a free port and change both proxy targets in `frontend/vite.config.ts` to match. Do not commit that change |
+| The page loads but requests fail | Check that the backend is running and the proxy port matches |
+| No password file | The database already has a Sys.Admin. For a local copy only, delete `backend/data` and restart |
+| The first Gradle run is slow or fails offline | It downloads Gradle, libraries and possibly Java 25 |
+
+## Where to read next
+
+| File | What it is |
+|---|---|
+| `docs/LEARNING-GUIDE.md` | Start here if you are new to Spring or React |
+| `docs/ARCHITECTURE.md` | Where things live and how requests flow |
+| `docs/DECISIONS.md` | Why things are built this way |
+| `docs/HANDOVER.md` | Current state and what to avoid |
+| `DB-OPERATIONS.md` | Running the database in production |
+| `SPEC.md`, `HEALTH-MONITORING.md`, `STATUS-REDESIGN.md`, `SQLITE-MIGRATION-PLAN.md` | Design documents. Check the status line at the top; the code is the final authority |
