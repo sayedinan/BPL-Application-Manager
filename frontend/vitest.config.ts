@@ -12,6 +12,12 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // npm run test:coverage. Counts every source file, including untested ones.
+    coverage: {
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/**/*.d.ts'],
+      reporter: ['text', 'html'],
+    },
     globals: false,
     // The auth/401 redirect behavior is implemented in terms of
     // window.location.assign. jsdom provides a working
