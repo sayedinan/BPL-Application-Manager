@@ -1,0 +1,33 @@
+# Basic editor settings. Formatters have the final say:
+# Prettier for the frontend, Spotless (Palantir) for Java.
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{java,kts}]
+indent_size = 4
+max_line_length = 120
+
+[*.{ts,tsx,js,css,json,yml,yaml,html}]
+indent_size = 2
+
+[*.{ts,tsx}]
+max_line_length = 120
+
+# Matches .gitattributes: these must keep Linux line endings.
+[{gradlew,*.sh}]
+end_of_line = lf
+
+# Two trailing spaces mean a line break in Markdown.
+[*.md]
+trim_trailing_whitespace = false
+
+# Flyway stores a checksum of each migration: editors must not touch them.
+[backend/src/main/resources/db/**.sql]
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+indent_style = unset

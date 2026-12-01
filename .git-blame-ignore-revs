@@ -1,0 +1,2 @@
+# Bulk formatting commits, skipped by git blame. To use this file once per clone:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
