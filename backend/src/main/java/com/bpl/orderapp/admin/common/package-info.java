@@ -1,10 +1,6 @@
 /**
- * Cross-cutting types shared across feature packages.
- *
- * <p>Owns the RFC 7807 {@code ProblemDetail} error envelope and the error
- * code constants from SPEC §4.2 ({@code ACCESS_DENIED},
- * {@code APPLICATION_ALREADY_RUNNING}, etc.), plus any shared DTOs and
- * exception types. Keeping these here avoids circular dependencies between
- * feature packages.
+ * Things several features share: error responses ({@link GlobalExceptionHandler}, {@link ErrorCode} and
+ * shared exceptions), encryption of stored secrets, protection against repeated requests, database
+ * value converters, SQLite lock detection and the list of roles.
  */
 package com.bpl.orderapp.admin.common;

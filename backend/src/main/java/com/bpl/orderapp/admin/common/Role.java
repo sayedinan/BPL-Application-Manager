@@ -1,12 +1,10 @@
 package com.bpl.orderapp.admin.common;
 
 /**
- * The three RBAC tiers, per SPEC §1 / §2.
+ * The three roles (SPEC sections 1 and 2). What each may do is defined in {@code security/Rbac}.
  *
- * <p>The string values are the same as the {@code role} column
- * in the {@code users} table (also used as the CHECK-constraint
- * values per SPEC §3.1). Persisted to / read from the DB as
- * these exact strings; don't rename a value without a migration.
+ * <p>These names are stored as text in {@code users.role}. The database does not check them, so this
+ * enum is the only guard. Do not rename a value without migrating the stored rows.
  */
 public enum Role {
     SYS_ADMIN,

@@ -1,29 +1,19 @@
 package com.bpl.orderapp.admin.common;
 
 /**
- * Locked error code constants from SPEC §4.2.
- *
- * <p>This is the application-side mirror of the SPEC's error code
- * table. Adding a new code requires updating both the SPEC and
- * this class. Server-raised codes (currently only
- * {@code INVALID_CREDENTIALS} and {@code VALIDATION_FAILED}) are
- * mapped to HTTP responses in {@link GlobalExceptionHandler};
- * client-raised codes (e.g. {@code DUPLICATE_NAME} on a 409
- * from a unique-constraint violation) will be mapped when the
- * corresponding endpoints exist.
+ * The {@code code} values of error responses (SPEC section 4.2 lists most of them). The browser
+ * compares these strings, so never change an existing value. Some are used by controllers and not by
+ * {@link GlobalExceptionHandler}.
  */
 public final class ErrorCode {
 
-    private ErrorCode() {
-        // utility class
-    }
+    private ErrorCode() {}
 
     public static final String INVALID_CREDENTIALS = "INVALID_CREDENTIALS";
     public static final String ACCESS_DENIED = "ACCESS_DENIED";
     public static final String VALIDATION_FAILED = "VALIDATION_FAILED";
     public static final String SHELLCHECK_FAILED = "SHELLCHECK_FAILED";
     public static final String APPLICATION_ALREADY_RUNNING = "APPLICATION_ALREADY_RUNNING";
-    public static final String APPLICATION_ALREADY_STOPPED = "APPLICATION_ALREADY_STOPPED";
     public static final String SSH_CONNECTION_FAILED = "SSH_CONNECTION_FAILED";
     public static final String SSH_AUTH_FAILED = "SSH_AUTH_FAILED";
     public static final String SSH_COMMAND_FAILED = "SSH_COMMAND_FAILED";
@@ -41,4 +31,9 @@ public final class ErrorCode {
     public static final String DATABASE_BUSY = "DATABASE_BUSY";
     // Too many requests or password attempts; the response carries Retry-After.
     public static final String RATE_LIMITED = "RATE_LIMITED";
+    public static final String APPLICATION_BUSY = "APPLICATION_BUSY";
+    public static final String LAST_SYS_ADMIN = "LAST_SYS_ADMIN";
+    public static final String DATA_CONFLICT = "DATA_CONFLICT";
+    public static final String INTERNAL_ERROR = "INTERNAL_ERROR";
+    public static final String NOT_FOUND = "NOT_FOUND";
 }
