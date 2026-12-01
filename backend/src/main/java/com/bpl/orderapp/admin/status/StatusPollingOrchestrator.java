@@ -12,8 +12,6 @@ import com.bpl.orderapp.admin.notification.Notifier;
 import jakarta.annotation.PostConstruct;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -28,17 +26,21 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Always-on, two-way status reconciliation poller.
+ * Decides whether each application is online, and reacts when that changes.
  *
- * <p>Per STATUS-REDESIGN.md: online/offline is derived live from each
- * application's health endpoint (HEALTH-MONITORING.md), polled on a
- * hardcoded interval. No SSH status_script or user-configurable interval.
+ * <p>Status is measured, never remembered from the last Start or Stop button. Every application is
+ * checked every 3 seconds, whatever its last state, because it can change without the dashboard: it can
+ * crash, or someone can start it in a terminal. {@link HealthCheckService} decides what a health answer
+ * means and when the health endpoint is really due.
  *
- * <p>Unlike the log poller, this runs continuously for every
- * application regardless of last-known state — two-way reconciliation
- * requires it, since it must catch both "thought online, actually
- * dead" and "thought offline, actually running" (started manually
- * outside the app).
+ * <p>On a change, in this order: save the history row and current state together; tell browsers; audit
+ * (not for the very first reading); alert if it happened outside the dashboard; start or stop log
+ * polling.
+ *
+ * <p>During a start or stop the controller calls, in order, {@link #expectAction}, {@link #pauseFor},
+ * runs the script, {@link #resumeFor}, then waits using {@link #checkNow}. It ends with
+ * {@link #clearExpectedAction}, or {@link #awaitLateResult} if the new state never showed up. See
+ * {@link DashboardActions}. Alerts for repeated switching are limited by {@link FlapDetector}.
  */
 @Component
 public class StatusPollingOrchestrator {
@@ -74,18 +76,7 @@ public class StatusPollingOrchestrator {
     private final ApplicationStatusTransitionRepository transitionRepository;
     private final ApplicationMaintenanceRepository maintenanceRepository;
 
-    // Flap detection for external transitions only (web-app-triggered
-    // start/stop are deliberate one-off actions, never flapping).
-    // 3+ transitions within FLAP_WINDOW marks an application as
-    // flapping and suppresses its emails; audit_logs still records
-    // every single transition regardless — only the email is
-    // suppressed. Flapping is considered resolved once a transition
-    // occurs at least FLAP_QUIET_PERIOD after the previous one.
-    private static final int FLAP_TRANSITION_THRESHOLD = 3;
-    private static final Duration FLAP_WINDOW = Duration.ofMinutes(2);
-    private static final Duration FLAP_QUIET_PERIOD = Duration.ofSeconds(60);
-    private final Map<Long, Deque<Instant>> transitionHistory = new ConcurrentHashMap<>();
-    private final Set<Long> currentlyFlapping = ConcurrentHashMap.newKeySet();
+    private final FlapDetector flapDetector = new FlapDetector();
 
     private final ConcurrentHashMap<Long, ScheduledFuture<?>> activePollers = new ConcurrentHashMap<>();
 
@@ -169,20 +160,11 @@ public class StatusPollingOrchestrator {
         actionInProgress.remove(applicationId);
     }
 
-    // Who clicked Start/Stop in this web app, so the resulting online/offline
-    // flip can be audited with their name. Set before the script runs, cleared
-    // by ApplicationController once confirmation finishes (success, failure or
-    // timeout) - deliberately outlives pauseFor/resumeFor, because the flip is
-    // detected AFTER the script ends.
-    // lateUntil is set once the caller gave up waiting; until then it is null.
-    private record PendingAction(String username, String role, boolean expectedOnline, Instant lateUntil) {}
-    /** How long after giving up a matching flip still counts as that start/stop. */
-    private static final Duration LATE_RESULT_WINDOW = Duration.ofMinutes(5);
+    private final DashboardActions dashboardActions = new DashboardActions();
 
-    private final ConcurrentHashMap<Long, PendingAction> pendingActions = new ConcurrentHashMap<>();
-
+    /** Call before running a start or stop script: the change that follows is then credited to this user. */
     public void expectAction(Long applicationId, String username, String role, boolean expectedOnline) {
-        pendingActions.put(applicationId, new PendingAction(username, role, expectedOnline, null));
+        dashboardActions.expect(applicationId, username, role, expectedOnline);
     }
 
     /**
@@ -191,17 +173,12 @@ public class StatusPollingOrchestrator {
      * dashboard" alert.
      */
     public void awaitLateResult(Long applicationId) {
-        pendingActions.computeIfPresent(
-                applicationId,
-                (id, p) -> new PendingAction(
-                        p.username(),
-                        p.role(),
-                        p.expectedOnline(),
-                        Instant.now().plus(LATE_RESULT_WINDOW)));
+        dashboardActions.awaitLateResult(applicationId, Instant.now());
     }
 
+    /** Call when the start or stop is finished: confirmed, or its script failed. */
     public void clearExpectedAction(Long applicationId) {
-        pendingActions.remove(applicationId);
+        dashboardActions.clear(applicationId);
     }
 
     // One audit row per detected flip. If a web-app action for this
@@ -214,15 +191,12 @@ public class StatusPollingOrchestrator {
             if (name == null) {
                 return; // application was deleted while the poller was running
             }
-            PendingAction pending = pendingActions.get(applicationId);
-            if (pending != null && pending.lateUntil() != null && Instant.now().isAfter(pending.lateUntil())) {
-                pendingActions.remove(applicationId, pending);
-                pending = null;
+            DashboardActions.Cause cause = dashboardActions.explain(applicationId, observedOnline, Instant.now());
+            if (cause.source() == DashboardActions.Source.DASHBOARD) {
+                return; // START_/STOP_APPLICATION already records who did it
             }
-            boolean viaWebApp = pending != null && pending.expectedOnline() == observedOnline;
-            if (viaWebApp && pending.lateUntil() != null) {
+            if (cause.source() == DashboardActions.Source.DASHBOARD_DELAYED) {
                 // Only a FAILURE row exists for this action, so record that it took effect.
-                pendingActions.remove(applicationId, pending);
                 auditWriter.write(
                         observedOnline ? "APPLICATION_ONLINE" : "APPLICATION_OFFLINE",
                         "system",
@@ -230,18 +204,15 @@ public class StatusPollingOrchestrator {
                         applicationId,
                         name,
                         null,
-                        java.util.Map.of(
+                        Map.of(
                                 "source",
                                 "DASHBOARD_DELAYED",
                                 "requestedBy",
-                                pending.username(),
+                                cause.requestedBy(),
                                 "detectedBy",
                                 detectedBy),
                         "SUCCESS");
                 return;
-            }
-            if (viaWebApp) {
-                return; // START_/STOP_APPLICATION already records who did it
             }
             java.util.Map<String, Object> detail = new java.util.HashMap<>();
             detail.put("source", "EXTERNAL");
@@ -260,14 +231,9 @@ public class StatusPollingOrchestrator {
                     detail,
                     "SUCCESS");
 
-            // Notification module: this branch only runs for
-            // externally-detected transitions (the "!viaWebApp" check
-            // above already filtered out dashboard-triggered ones —
-            // those are handled separately in ApplicationController,
-            // right after their own START_/STOP_APPLICATION audit
-            // write). During a maintenance window the flip is recorded
-            // above but the alert is held back; MaintenanceService sends it
-            // if the application is still offline when the window closes.
+            // Only changes made outside the dashboard reach this point; the controller sends alerts for
+            // its own starts and stops. During maintenance the alert is held back: MaintenanceService
+            // sends it if the application is still offline when the window closes.
             if (inMaintenance) {
                 log.info("Application id={} is in a maintenance window, alert held back", applicationId);
                 return;
@@ -318,10 +284,6 @@ public class StatusPollingOrchestrator {
         runCheck(applicationId, false);
     }
 
-    // Runs status_script, determines online/offline, and reconciles
-    // against the streak pointer — recording a transition + broadcasting
-    // only when the value actually changed. Returns the freshly-observed
-    // value either way.
     // One check at a time per application, from the health request to the stored
     // result: otherwise two checks could record the same flip, or apply out of order.
     private final ConcurrentHashMap<Long, ReentrantLock> checkLocks = new ConcurrentHashMap<>();
@@ -409,44 +371,16 @@ public class StatusPollingOrchestrator {
             return; // neither email nor SMS configured — module inactive
         }
 
-        Instant now = Instant.now();
-        Deque<Instant> history = transitionHistory.computeIfAbsent(applicationId, k -> new ArrayDeque<>());
-        boolean wasFlapping = currentlyFlapping.contains(applicationId);
-        Instant previousTransition = history.peekLast();
-
-        history.addLast(now);
-        while (!history.isEmpty() && Duration.between(history.peekFirst(), now).compareTo(FLAP_WINDOW) > 0) {
-            history.pollFirst();
-        }
-
-        if (history.size() >= FLAP_TRANSITION_THRESHOLD) {
-            currentlyFlapping.add(applicationId);
-            log.warn(
-                    "Application id={} is flapping ({} transitions in the last {}) — suppressing email (audit log still records this transition)",
-                    applicationId,
-                    history.size(),
-                    FLAP_WINDOW);
+        FlapDetector.Verdict verdict = flapDetector.record(applicationId, Instant.now());
+        if (!verdict.alert()) {
             return;
-        }
-
-        String flapNote = null;
-        if (wasFlapping) {
-            boolean stabilized = previousTransition != null
-                    && Duration.between(previousTransition, now).compareTo(FLAP_QUIET_PERIOD) >= 0;
-            if (!stabilized) {
-                return; // still inside a flap burst, just below the count threshold this instant
-            }
-            currentlyFlapping.remove(applicationId);
-            flapNote = "(This application was flapping between online/offline states recently "
-                    + "— this reflects its current, now-stabilized state. See the Audit Log for the "
-                    + "full transition history during that period.)";
         }
 
         LifecycleEventType eventType =
                 observedOnline ? LifecycleEventType.EXTERNAL_ONLINE : LifecycleEventType.EXTERNAL_OFFLINE;
         for (Notifier notifier : notifiers) {
             try {
-                notifier.notifyLifecycleEvent(applicationId, applicationName, eventType, null, null, flapNote);
+                notifier.notifyLifecycleEvent(applicationId, applicationName, eventType, null, null, verdict.note());
             } catch (Exception e) {
                 log.warn(
                         "Notification dispatch failed ({}) for application id={}",
