@@ -1,4 +1,4 @@
-import { Row, Section } from '@/health/HealthPanel';
+import { Row, Section } from '@/health/HealthSection';
 import { formatDate, formatWhen } from './format';
 import type { ApplicationSummary, AppStats } from './types';
 

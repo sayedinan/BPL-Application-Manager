@@ -1,6 +1,6 @@
 import { Badge } from '@/components/ui/Badge';
 import { LoadingBlock } from '@/components/ui/Spinner';
-import { Row, Section } from '@/health/HealthPanel';
+import { Row, Section } from '@/health/HealthSection';
 import { UptimeBar } from '@/health/UptimeBar';
 import { formatDuration, formatWhen } from './format';
 import type { AppStats } from './types';

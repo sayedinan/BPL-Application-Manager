@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { DayStrip } from '@/health/DayStrip';
-import { describeHealth, maintenanceActive, timeAgo } from '@/health/HealthBadge';
+import { describeHealth, maintenanceActive, timeAgo } from '@/health/healthState';
 import type { HealthLatest } from '@/health/types';
 import { stateBadge, type AppState } from '@/lib/appState';
 import { formatUptime } from '@/lib/duration';

@@ -1,86 +1,25 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/api/client';
 import { API } from '@/api/endpoints';
 import { Alert } from '@/components/ui/Alert';
-import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { LoadingBlock } from '@/components/ui/Spinner';
-import { HealthBadge, timeAgo } from './HealthBadge';
-import { Sparkline } from './Sparkline';
-import { RangeButtons } from './RangeButtons';
-import type { HealthHistory, HealthStatus } from './types';
-import type { HealthLiveData, HealthSample } from './useHealthLive';
-
-type RangeKey = 'live' | 'day' | 'week' | 'month';
-const RANGES: { key: RangeKey; label: string; hours: number }[] = [
-  { key: 'live', label: 'Live', hours: 0 },
-  { key: 'day', label: '1 day', hours: 24 },
-  { key: 'week', label: '7 days', hours: 168 },
-  { key: 'month', label: '1 month', hours: 720 },
-];
-// Long ranges change slowly and cost the server more to compute, so they
-// refresh less often.
-function historyRefreshMs(hours: number): number {
-  if (hours <= 1) return 30000;
-  if (hours <= 24) return 60000;
-  return 300000;
-}
-
-function statusTone(status: HealthStatus): BadgeTone {
-  if (status === 'UP') return 'online';
-  if (status === 'DEGRADED') return 'pending';
-  if (status === 'DOWN') return 'error';
-  return 'offline';
-}
-
-function formatDuration(totalSeconds: number): string {
-  const t = Math.max(0, Math.floor(totalSeconds));
-  const d = Math.floor(t / 86400);
-  const h = Math.floor((t % 86400) / 3600);
-  const m = Math.floor((t % 3600) / 60);
-  const s = t % 60;
-  return `${d}d ${h}h ${m}m ${s}s`;
-}
-
-function formatWhen(iso: string | null | undefined): string {
-  return iso ? new Date(iso).toLocaleString() : '—';
-}
-
-// Links come from the monitored application, so only plain web links are
-// made clickable.
-function safeHref(url: string | undefined): string | null {
-  return url && /^https?:\/\//i.test(url) ? url : null;
-}
-
-/** Card with a gray header strip and a darker inset body, like the Dashboard and Logs cards. */
-export function Section({
-  title,
-  aside,
-  children,
-}: {
-  title: string;
-  /** Small text at the right end of the header strip. */
-  aside?: ReactNode;
-  children: ReactNode;
-}): JSX.Element {
-  return (
-    <section className="overflow-hidden rounded-xl border border-rule bg-panel shadow-card dark:shadow-card-dark">
-      <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-3">
-        <h3 className="text-sm font-semibold text-ink">{title}</h3>
-        {aside && <span className="text-xs text-muted">{aside}</span>}
-      </div>
-      <div className="bg-panel p-4 transition-theme">{children}</div>
-    </section>
-  );
-}
-
-export function Row({ label, children }: { label: string; children: ReactNode }): JSX.Element {
-  return (
-    <div className="flex items-start justify-between gap-4 py-1.5 text-sm first:pt-0 last:pb-0">
-      <dt className="shrink-0 text-muted">{label}</dt>
-      <dd className="min-w-0 break-words text-right font-medium text-ink">{children}</dd>
-    </div>
-  );
-}
+import { Row, Section } from './HealthSection';
+import {
+  AboutCard,
+  CertificateCard,
+  ConnectedSystemsCard,
+  ResourcesCard,
+  TechnicalDetails,
+  TrafficCard,
+  type OpenMetrics,
+} from './HealthCards';
+import { HealthBadge } from './HealthBadge';
+import { timeAgo } from './healthState';
+import { HistoryToggle } from './HistoryToggle';
+import { MetricHistory, type MetricKey } from './MetricHistory';
+import { formatDuration, historyRefreshMs } from './panelFormat';
+import type { HealthHistory } from './types';
+import type { HealthLiveData } from './useHealthLive';
 
 /** Green pulsing dot while readings arrive live; gray "Polling" when the connection is down. */
 function LiveIndicator({ live }: { live: boolean }): JSX.Element {
@@ -97,272 +36,6 @@ function LiveIndicator({ live }: { live: boolean }): JSX.Element {
   );
 }
 
-function Gauge({
-  label,
-  percent,
-  detail,
-  toggle,
-}: {
-  label: string;
-  percent: number | null | undefined;
-  detail?: string;
-  /** Optional button shown right after the label (opens the history graph). */
-  toggle?: ReactNode;
-}): JSX.Element | null {
-  if (percent == null) return null;
-  const color = percent >= 90 ? 'bg-danger' : percent >= 70 ? 'bg-warn' : 'bg-ok';
-  const width = Math.min(100, Math.max(0, percent));
-  return (
-    <div>
-      <div className="mb-1 flex justify-between gap-2 text-xs">
-        <span className="inline-flex items-center gap-1 font-medium text-ink">
-          {label}
-          {toggle}
-        </span>
-        <span className="text-muted">
-          {detail ? `${detail} · ` : ''}
-          {percent.toFixed(1)}%
-        </span>
-      </div>
-      <div
-        className="h-2 overflow-hidden rounded-full bg-rule"
-        role="progressbar"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(width)}
-      >
-        <div className={`h-full rounded-full ${color}`} style={{ width: `${width}%` }} />
-      </div>
-    </div>
-  );
-}
-
-/**
- * One line chart of a metric over the selected range, drawn from the history
- * buckets. Red marks show buckets that had failed checks. Returns nothing when
- * the application reported no value for the metric in this range, so an
- * application without (say) a disk figure shows no empty chart for it.
- */
-function HistoryChart({
-  label,
-  points,
-  pick,
-  unit,
-  fixedMax,
-  decimals = 0,
-}: {
-  label: string;
-  points: HealthHistory['points'];
-  pick: (point: HealthHistory['points'][number]) => number | null | undefined;
-  unit: string;
-  /** Top of the scale; leave out to scale to the largest value (use 100 for percentages). */
-  fixedMax?: number;
-  decimals?: number;
-}): JSX.Element | null {
-  const values = points.map((p) => pick(p) ?? null);
-  const present = values.filter((v): v is number => v !== null);
-  if (points.length < 2 || present.length === 0) return null;
-
-  const peak = Math.max(...present);
-  const max = fixedMax ?? Math.max(1, peak);
-  const width = 300;
-  const height = 60;
-  const x = (i: number) => (i / (points.length - 1)) * width;
-  const y = (v: number) => height - 4 - (Math.min(v, max) / max) * (height - 8);
-
-  // A bucket without a value leaves a gap in the line instead of a drop to zero.
-  let path = '';
-  let penDown = false;
-  values.forEach((v, i) => {
-    if (v === null) {
-      penDown = false;
-      return;
-    }
-    path += `${penDown ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)} `;
-    penDown = true;
-  });
-  const latest = [...present].pop() as number;
-
-  return (
-    <div>
-      <div className="mb-1 flex justify-between gap-2 text-xs">
-        <span className="font-medium text-ink">{label}</span>
-        <span className="text-muted">
-          latest {latest.toFixed(decimals)}
-          {unit} · peak {peak.toFixed(decimals)}
-          {unit}
-        </span>
-      </div>
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        preserveAspectRatio="none"
-        className="h-16 w-full rounded bg-rule/60"
-        role="img"
-        aria-label={`${label} over the selected period`}
-      >
-        {points.map((p, i) =>
-          p.failedChecks > 0 ? (
-            <line
-              key={p.t}
-              x1={x(i)}
-              x2={x(i)}
-              y1={0}
-              y2={height}
-              className="stroke-danger"
-              strokeWidth={2}
-              opacity={0.5}
-              vectorEffect="non-scaling-stroke"
-            />
-          ) : null,
-        )}
-        <path
-          d={path}
-          fill="none"
-          className="stroke-accent"
-          strokeWidth={1.5}
-          strokeLinejoin="round"
-          vectorEffect="non-scaling-stroke"
-        />
-      </svg>
-    </div>
-  );
-}
-
-type MetricKey = 'response' | 'cpu' | 'memory' | 'disk';
-const METRICS: Record<
-  MetricKey,
-  {
-    label: string;
-    unit: string;
-    decimals: number;
-    fixedMax?: number;
-    pick: (p: HealthHistory['points'][number]) => number | null | undefined;
-    live: (s: HealthSample) => number | null;
-  }
-> = {
-  response: {
-    label: 'Response time',
-    unit: ' ms',
-    decimals: 0,
-    pick: (p) => p.avgResponseMs,
-    live: (s) => s.responseMs,
-  },
-  cpu: { label: 'CPU', unit: '%', decimals: 1, fixedMax: 100, pick: (p) => p.avgCpuPercent, live: (s) => s.cpu },
-  memory: {
-    label: 'Memory',
-    unit: '%',
-    decimals: 1,
-    fixedMax: 100,
-    pick: (p) => p.avgMemoryPercent,
-    live: (s) => s.memory,
-  },
-  disk: { label: 'Disk', unit: '%', decimals: 1, fixedMax: 100, pick: (p) => p.avgDiskPercent, live: (s) => s.disk },
-};
-
-/** Small chevron that opens or closes a metric's history graph. */
-function HistoryToggle({ open, onClick, label }: { open: boolean; onClick: () => void; label: string }): JSX.Element {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-expanded={open}
-      aria-label={`${open ? 'Hide' : 'Show'} ${label} history`}
-      title={`${open ? 'Hide' : 'Show'} history`}
-      className="inline-flex h-7 w-7 items-center justify-center rounded text-muted hover:bg-rule/60"
-    >
-      <svg
-        viewBox="0 0 20 20"
-        fill="currentColor"
-        className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`}
-        aria-hidden="true"
-      >
-        <path
-          fillRule="evenodd"
-          d="M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
-          clipRule="evenodd"
-        />
-      </svg>
-    </button>
-  );
-}
-
-/**
- * The history graph of one metric, with its own range selector (1 day by
- * default). It only exists while opened, so it only loads data then.
- */
-function MetricHistory({
-  applicationId,
-  metric,
-  samples,
-}: {
-  applicationId: number;
-  metric: MetricKey;
-  samples: HealthSample[];
-}): JSX.Element {
-  const m = METRICS[metric];
-  const [range, setRange] = useState<RangeKey>('day');
-  const hours = RANGES.find((r) => r.key === range)?.hours ?? 24;
-  const [history, setHistory] = useState<HealthHistory | null>(null);
-
-  useEffect(() => {
-    if (range === 'live') return;
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const h = await api.get<HealthHistory>(API.APPLICATIONS.HEALTH_HISTORY(applicationId, hours));
-        if (!cancelled) setHistory(h);
-      } catch {
-        // keep the previous graph; connection problems show in the live part
-      }
-    };
-    void load();
-    const timer = setInterval(() => void load(), historyRefreshMs(hours));
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-    };
-  }, [applicationId, hours, range]);
-
-  return (
-    <div className="space-y-3">
-      <RangeButtons options={RANGES} value={range} onChange={setRange} />
-      {range === 'live' ? (
-        samples.length >= 2 ? (
-          <>
-            <Sparkline
-              label={m.label}
-              values={samples.map(m.live)}
-              unit={m.unit}
-              fixedMax={m.fixedMax}
-              decimals={m.decimals}
-            />
-            <p className="text-xs text-muted">Last {samples.length} checks, since you opened this page</p>
-          </>
-        ) : (
-          <p className="text-xs text-muted">Collecting readings… graph appears after two checks.</p>
-        )
-      ) : history && history.hours === hours && history.points.length >= 2 ? (
-        <>
-          <HistoryChart
-            label={m.label}
-            points={history.points}
-            pick={m.pick}
-            unit={m.unit}
-            fixedMax={m.fixedMax}
-            decimals={m.decimals}
-          />
-          <p className="text-xs text-muted">{formatWhen(history.points[0].t)} to now · red marks show failed checks</p>
-        </>
-      ) : history && history.hours === hours ? (
-        <p className="text-xs text-muted">Not enough data yet.</p>
-      ) : (
-        <LoadingBlock label="Loading history…" className="py-4" />
-      )}
-    </div>
-  );
-}
-
 /**
  * All the health information for one application, as a stack of cards.
  * The live readings are handed in (the page owns them, because its header
@@ -371,7 +44,7 @@ function MetricHistory({
 export function HealthPanel({ applicationId, data }: { applicationId: number; data: HealthLiveData }): JSX.Element {
   // The Availability row always covers the last day.
   const hours = 24;
-  const [open, setOpen] = useState<Record<MetricKey, boolean>>({
+  const [open, setOpen] = useState<OpenMetrics>({
     response: false,
     cpu: false,
     memory: false,
@@ -414,8 +87,6 @@ export function HealthPanel({ applicationId, data }: { applicationId: number; da
   const startedAtMs = snap?.startedAt ? new Date(snap.startedAt).getTime() : null;
   const uptimeSeconds = startedAtMs !== null ? Math.max(0, (Date.now() - startedAtMs) / 1000) : null;
   const days = latest?.sslDaysRemaining ?? null;
-  const certTone: BadgeTone =
-    days === null ? 'neutral' : days < 0 || days <= 14 ? 'error' : days <= 30 ? 'pending' : 'online';
 
   return (
     <div className="space-y-4">
@@ -472,149 +143,24 @@ export function HealthPanel({ applicationId, data }: { applicationId: number; da
           </Section>
 
           {(resources?.cpu || resources?.memory || resources?.disk) && (
-            <Section title="Resources">
-              <div className="space-y-4">
-                <div>
-                  <Gauge
-                    label="CPU"
-                    percent={resources?.cpu?.systemPercent ?? resources?.cpu?.processPercent}
-                    toggle={<HistoryToggle open={open.cpu} onClick={() => toggle('cpu')} label="CPU" />}
-                  />
-                  {open.cpu && (
-                    <div className="pt-3">
-                      <MetricHistory applicationId={applicationId} metric="cpu" samples={samples} />
-                    </div>
-                  )}
-                </div>
-                <div>
-                  <Gauge
-                    label="Memory"
-                    percent={resources?.memory?.usedPercent}
-                    detail={
-                      resources?.memory?.usedMb !== undefined && resources.memory.limitMb !== undefined
-                        ? `${Math.round(resources.memory.usedMb)} of ${Math.round(resources.memory.limitMb)} MB`
-                        : undefined
-                    }
-                    toggle={<HistoryToggle open={open.memory} onClick={() => toggle('memory')} label="memory" />}
-                  />
-                  {open.memory && (
-                    <div className="pt-3">
-                      <MetricHistory applicationId={applicationId} metric="memory" samples={samples} />
-                    </div>
-                  )}
-                </div>
-                <div>
-                  <Gauge
-                    label="Disk"
-                    percent={resources?.disk?.usedPercent}
-                    detail={
-                      resources?.disk?.freeGb !== undefined
-                        ? `${resources.disk.freeGb.toFixed(1)} GB free${resources.disk.path ? ` on ${resources.disk.path}` : ''}${
-                            resources.disk.minFreeGb !== undefined ? ` (minimum ${resources.disk.minFreeGb} GB)` : ''
-                          }`
-                        : undefined
-                    }
-                    toggle={<HistoryToggle open={open.disk} onClick={() => toggle('disk')} label="disk" />}
-                  />
-                  {open.disk && (
-                    <div className="pt-3">
-                      <MetricHistory applicationId={applicationId} metric="disk" samples={samples} />
-                    </div>
-                  )}
-                </div>
-              </div>
-            </Section>
+            <ResourcesCard
+              resources={resources}
+              open={open}
+              toggle={toggle}
+              applicationId={applicationId}
+              samples={samples}
+            />
           )}
 
-          {snap?.checks && snap.checks.length > 0 && (
-            <Section title="Connected systems">
-              <ul className="divide-y divide-rule">
-                {snap.checks.map((c) => (
-                  <li
-                    key={c.name}
-                    className="flex items-center justify-between gap-3 py-2 text-sm first:pt-0 last:pb-0"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-medium text-ink">{c.name}</p>
-                      {c.message && <p className="text-xs text-muted">{c.message}</p>}
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      {c.latencyMs !== undefined && (
-                        <span className="text-xs text-muted">{Math.round(c.latencyMs)} ms</span>
-                      )}
-                      <Badge tone={statusTone(c.status)}>{c.status}</Badge>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </Section>
-          )}
+          {snap?.checks && snap.checks.length > 0 && <ConnectedSystemsCard checks={snap.checks} />}
 
-          {traffic && (
-            <Section title="Traffic">
-              <dl>
-                {traffic.requestCount !== undefined && (
-                  <Row label="Requests">
-                    {traffic.requestCount.toLocaleString()}
-                    {traffic.windowMinutes ? ` in the last ${traffic.windowMinutes} min` : ''}
-                  </Row>
-                )}
-                {traffic.errorCount !== undefined && <Row label="Errors">{traffic.errorCount.toLocaleString()}</Row>}
-                {errorRate !== null && <Row label="Error rate">{errorRate.toFixed(1)}%</Row>}
-                {traffic.avgLatencyMs !== undefined && (
-                  <Row label="Average latency">{Math.round(traffic.avgLatencyMs)} ms</Row>
-                )}
-              </dl>
-            </Section>
-          )}
+          {traffic && <TrafficCard traffic={traffic} errorRate={errorRate} />}
 
-          {latest.sslNotAfter && (
-            <Section title="Security certificate">
-              <dl>
-                <Row label="Expires">{formatWhen(latest.sslNotAfter)}</Row>
-                {days !== null && (
-                  <Row label="Time left">
-                    <Badge tone={certTone}>{days < 0 ? 'Expired' : `${days} days`}</Badge>
-                  </Row>
-                )}
-              </dl>
-            </Section>
-          )}
+          {latest.sslNotAfter && <CertificateCard expires={latest.sslNotAfter} days={days} />}
 
-          {snap?.app && (
-            <Section title="About this application">
-              <dl>
-                {snap.app.description && <Row label="Description">{snap.app.description}</Row>}
-                {snap.app.environment && <Row label="Environment">{snap.app.environment}</Row>}
-                {snap.app.version && <Row label="Version">{snap.app.version}</Row>}
-                {snap.build?.deployedAt && <Row label="Last deployed">{formatWhen(snap.build.deployedAt)}</Row>}
-                {snap.app.owner && <Row label="Owner">{snap.app.owner}</Row>}
-                {snap.app.contact && <Row label="Contact">{snap.app.contact}</Row>}
-                {(['app', 'docs', 'runbook'] as const).map((key) => {
-                  const href = safeHref(snap.app?.links?.[key]);
-                  return href ? (
-                    <Row key={key} label={key === 'app' ? 'Application' : key === 'docs' ? 'Documentation' : 'Runbook'}>
-                      <a href={href} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
-                        Open
-                      </a>
-                    </Row>
-                  ) : null;
-                })}
-              </dl>
-            </Section>
-          )}
+          {snap?.app && <AboutCard app={snap.app} build={snap.build} />}
 
-          <details className="overflow-hidden rounded-xl border border-rule bg-panel text-sm shadow-card dark:shadow-card-dark">
-            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-ink">Technical details</summary>
-            <dl className="border-t border-rule bg-panel p-4">
-              <Row label="HTTP status">{latest.httpStatus ?? '—'}</Row>
-              <Row label="Failed checks in a row">{latest.consecutiveFailures ?? 0}</Row>
-              <Row label="Reported at">{formatWhen(snap?.timestamp)}</Row>
-              <Row label="Contract version">{snap?.schemaVersion ?? '—'}</Row>
-              {snap?.build?.commit && <Row label="Commit">{snap.build.commit}</Row>}
-              {snap?.build?.branch && <Row label="Branch">{snap.build.branch}</Row>}
-            </dl>
-          </details>
+          <TechnicalDetails latest={latest} snap={snap} />
         </>
       )}
     </div>

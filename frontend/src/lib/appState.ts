@@ -1,5 +1,5 @@
 import type { BadgeTone } from '@/components/ui/Badge';
-import { healthIsStale, maintenanceActive } from '@/health/HealthBadge';
+import { healthIsStale, maintenanceActive } from '@/health/healthState';
 import type { HealthLatest } from '@/health/types';
 
 export type AppState = 'offline' | 'degraded' | 'maintenance' | 'healthy';

@@ -18,8 +18,8 @@ vi.mock('@/health/useHealthLive', () => ({ useHealthLive: () => ({ latest }) }))
 vi.mock('@/health/UptimeBar', () => ({
   UptimeBar: ({ applicationId }: { applicationId: number }) => <p>uptime bar {applicationId}</p>,
 }));
-vi.mock('@/health/HealthPanel', () => ({
-  HealthPanel: () => <p>health panel</p>,
+vi.mock('@/health/HealthPanel', () => ({ HealthPanel: () => <p>health panel</p> }));
+vi.mock('@/health/HealthSection', () => ({
   Section: ({ title, children }: { title: string; children: React.ReactNode }) => (
     <section aria-label={title}>{children}</section>
   ),
