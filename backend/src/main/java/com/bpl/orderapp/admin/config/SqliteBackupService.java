@@ -27,7 +27,7 @@ import org.springframework.stereotype.Component;
  *
  * <p>Deliberately NOT transactional: VACUUM cannot run inside a transaction, so it
  * uses a plain autocommit connection. Backups on the same disk do not survive disk
- * or host loss; copy them off the host (see db/migration README / runbook).
+ * or host loss; copy them off the host (see DB-OPERATIONS.md).
  */
 @Component
 public class SqliteBackupService {

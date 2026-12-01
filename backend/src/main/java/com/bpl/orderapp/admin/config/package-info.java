@@ -1,10 +1,5 @@
 /**
- * Spring {@code @Configuration} classes — CORS, Jasypt, async executors,
- * Bucket4j rate-limit setup, and any other infrastructure beans that are
- * not specific to a single feature.
- *
- * <p>Feature-specific configuration lives inside its feature package
- * (e.g. WebSocket broker config is in {@code com.bpl.orderapp.admin.websocket}).
- * This package is reserved for the truly cross-cutting infrastructure.
+ * Setup that does not belong to one feature: the SQLite error translation, password hashing and the
+ * nightly database backup. Setup for one feature lives in that feature's package.
  */
 package com.bpl.orderapp.admin.config;
