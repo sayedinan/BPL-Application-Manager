@@ -15,14 +15,10 @@ import com.bpl.orderapp.admin.user.UserRepository;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
-import java.net.URI;
 import java.time.DateTimeException;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -67,14 +63,8 @@ public class HealthController {
 
     private static final Logger log = LoggerFactory.getLogger(HealthController.class);
 
-    private static final int DEFAULT_INTERVAL_SECONDS = 10;
-    private static final int MIN_INTERVAL_SECONDS = 3;
-    private static final int MAX_INTERVAL_SECONDS = 300;
-    private static final int MAX_URL_LENGTH = 2048;
-    private static final int MAX_API_KEY_LENGTH = 512;
     private static final int MIN_HISTORY_HOURS = 1;
     private static final int MAX_HISTORY_HOURS = 720;
-    private static final int HISTORY_TARGET_POINTS = 240;
 
     private final SshCredentialCipher cipher;
     private final AuditWriter auditWriter;
@@ -86,7 +76,7 @@ public class HealthController {
     private final ApplicationRepository applicationRepository;
     private final ApplicationHealthConfigRepository configRepository;
     private final ApplicationHealthLatestRepository latestRepository;
-    private final ApplicationHealthHistoryRepository historyRepository;
+    private final HealthStatistics healthStatistics;
 
     public HealthController(
             SshCredentialCipher cipher,
@@ -100,7 +90,7 @@ public class HealthController {
             ApplicationHealthConfigRepository configRepository,
             ApplicationHealthLatestRepository latestRepository,
             ApplicationHealthHistoryRepository historyRepository) {
-        this.historyRepository = historyRepository;
+        this.healthStatistics = new HealthStatistics(historyRepository);
         this.latestRepository = latestRepository;
         this.configRepository = configRepository;
         this.cipher = cipher;
@@ -135,49 +125,14 @@ public class HealthController {
     }
 
     @GetMapping("/history")
-    public ResponseEntity<Map<String, Object>> history(
+    public ResponseEntity<HistoryResponse> history(
             @PathVariable Long id, @RequestParam(defaultValue = "24") int hours) {
         requireApplicationAccess(currentCaller(), id);
         if (hours < MIN_HISTORY_HOURS || hours > MAX_HISTORY_HOURS) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "hours must be between " + MIN_HISTORY_HOURS + " and " + MAX_HISTORY_HOURS);
         }
-        // About 240 points whatever the window, but never finer than one minute.
-        int bucketSeconds = Math.max(60, (hours * 3600 / HISTORY_TARGET_POINTS) / 60 * 60);
-        Instant since = Instant.now().minusSeconds(hours * 3600L);
-
-        List<Object[]> rows = historyRepository.findBuckets(id, since, bucketSeconds);
-
-        List<Map<String, Object>> points = new ArrayList<>();
-        long totalChecks = 0;
-        long totalFailed = 0;
-        for (Object[] row : rows) {
-            long checks = ((Number) row[1]).longValue();
-            long failed = ((Number) row[2]).longValue();
-            totalChecks += checks;
-            totalFailed += failed;
-            Map<String, Object> point = new LinkedHashMap<>();
-            point.put("t", Instant.ofEpochSecond(((Number) row[0]).longValue()).toString());
-            point.put("checks", checks);
-            point.put("failedChecks", failed);
-            point.put("avgResponseMs", row[3] == null ? null : Math.round(((Number) row[3]).doubleValue()));
-            point.put("avgCpuPercent", oneDecimal(row[4]));
-            point.put("avgMemoryPercent", oneDecimal(row[5]));
-            point.put("avgDiskPercent", oneDecimal(row[6]));
-            points.add(point);
-        }
-
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("hours", hours);
-        body.put("bucketSeconds", bucketSeconds);
-        body.put("checks", totalChecks);
-        body.put("failedChecks", totalFailed);
-        // Share of checks that succeeded; null when there is no data yet.
-        body.put(
-                "availabilityPercent",
-                totalChecks == 0 ? null : Math.round(1000.0 * (totalChecks - totalFailed) / totalChecks) / 10.0);
-        body.put("points", points);
-        return ResponseEntity.ok(body);
+        return ResponseEntity.ok(healthStatistics.history(id, hours, Instant.now()));
     }
 
     /**
@@ -190,100 +145,22 @@ public class HealthController {
      * back to the server zone.
      */
     @GetMapping("/uptime")
-    public ResponseEntity<Map<String, Object>> uptime(
+    public ResponseEntity<UptimeResponse> uptime(
             @PathVariable Long id,
             @RequestParam(defaultValue = "day") String range,
             @RequestParam(required = false) String tz) {
         requireApplicationAccess(currentCaller(), id);
 
-        boolean hourly;
-        int count;
-        switch (range) {
-            case "day" -> {
-                hourly = true;
-                count = 24;
-            }
-            case "week" -> {
-                hourly = false;
-                count = 7;
-            }
-            case "month" -> {
-                hourly = false;
-                count = 30;
-            }
-            default -> throw badRequest("range must be day, week or month");
-        }
+        UptimeRange period = UptimeRange.from(range);
+        return ResponseEntity.ok(healthStatistics.uptime(id, period, zoneOrDefault(tz), Instant.now()));
+    }
 
-        ZoneId zone;
+    private static ZoneId zoneOrDefault(String tz) {
         try {
-            zone = (tz == null || tz.isBlank()) ? ZoneId.systemDefault() : ZoneId.of(tz.trim());
+            return (tz == null || tz.isBlank()) ? ZoneId.systemDefault() : ZoneId.of(tz.trim());
         } catch (DateTimeException e) {
-            zone = ZoneId.systemDefault();
+            return ZoneId.systemDefault();
         }
-
-        Instant now = Instant.now();
-        LocalDate today = now.atZone(zone).toLocalDate();
-
-        List<Map<String, Object>> bars = new ArrayList<>();
-        long totalChecks = 0;
-        long totalFailed = 0;
-        for (int i = 0; i < count; i++) {
-            Instant start;
-            Instant end;
-            if (hourly) {
-                ZonedDateTime s = today.atStartOfDay(zone).plusHours(i);
-                start = s.toInstant();
-                end = s.plusHours(1).toInstant();
-            } else {
-                LocalDate day = today.minusDays(count - 1L - i);
-                start = day.atStartOfDay(zone).toInstant();
-                end = day.plusDays(1).atStartOfDay(zone).toInstant();
-            }
-            boolean future = start.isAfter(now);
-            int sliceCount = hourly ? 12 : 24;
-            long sliceSeconds = (end.getEpochSecond() - start.getEpochSecond()) / sliceCount;
-            long[] sliceChecks = new long[sliceCount];
-            long[] sliceFailed = new long[sliceCount];
-            if (!future) {
-                List<Object[]> rows =
-                        historyRepository.findUptimeSlices(id, start, end, start.getEpochSecond(), sliceSeconds);
-                for (Object[] row : rows) {
-                    int slot = Math.max(0, Math.min(sliceCount - 1, ((Number) row[0]).intValue()));
-                    sliceChecks[slot] += ((Number) row[1]).longValue();
-                    sliceFailed[slot] += ((Number) row[2]).longValue();
-                }
-            }
-            long checks = 0;
-            long failed = 0;
-            List<List<Long>> slices = new ArrayList<>();
-            for (int k = 0; k < sliceCount; k++) {
-                checks += sliceChecks[k];
-                failed += sliceFailed[k];
-                slices.add(List.of(sliceChecks[k], sliceFailed[k]));
-            }
-            totalChecks += checks;
-            totalFailed += failed;
-
-            Map<String, Object> bar = new LinkedHashMap<>();
-            bar.put("start", start.toString());
-            bar.put("end", end.toString());
-            bar.put("checks", checks);
-            bar.put("failedChecks", failed);
-            bar.put("future", future);
-            bar.put("slices", slices);
-            bars.add(bar);
-        }
-
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("range", range);
-        body.put("timeZone", zone.getId());
-        body.put("checks", totalChecks);
-        body.put("failedChecks", totalFailed);
-        body.put(
-                "availabilityPercent",
-                totalChecks == 0 ? null : Math.round(1000.0 * (totalChecks - totalFailed) / totalChecks) / 10.0);
-        body.put("bars", bars);
-        return ResponseEntity.ok(body);
     }
 
     // ------------------------------------------------------------------
@@ -322,16 +199,16 @@ public class HealthController {
         if (!enabled) {
             requireOffline(id);
         }
-        String url = validateUrl(req.url());
-        String pin = validatePin(req.tlsPinSha256(), url);
-        int interval = validateInterval(req.pollIntervalSeconds());
+        String url = HealthConfigRules.validateUrl(req.url());
+        String pin = HealthConfigRules.validatePin(req.tlsPinSha256(), url);
+        int interval = HealthConfigRules.validateInterval(req.pollIntervalSeconds());
 
         // null = keep the stored key, "" = remove it, anything else = replace it.
         boolean keyProvided = req.apiKey() != null;
         String encryptedKey = null;
         String keyAction = "unchanged";
         if (keyProvided) {
-            String key = validateApiKey(req.apiKey());
+            String key = HealthConfigRules.validateApiKey(req.apiKey());
             encryptedKey = key.isEmpty() ? null : cipher.encrypt(key);
             keyAction = key.isEmpty() ? "removed" : "set";
         }
@@ -340,7 +217,7 @@ public class HealthController {
         // only touched when the request carried one (null = keep, "" = remove).
         ApplicationHealthConfig config = configRepository.findById(id).orElseGet(() -> new ApplicationHealthConfig(id));
         if (!keyProvided) {
-            requireSameOriginForSavedKey(config, url);
+            HealthConfigRules.requireSameOriginForSavedKey(config, url);
         }
         config.apply(enabled, url, pin, interval);
         if (keyProvided) {
@@ -400,22 +277,22 @@ public class HealthController {
         requireAction(currentCaller(), Action.UPDATE_APPLICATION);
         String appName = applicationName(id);
 
-        String url = validateUrl(req.url());
-        String pin = validatePin(req.tlsPinSha256(), url);
+        String url = HealthConfigRules.validateUrl(req.url());
+        String pin = HealthConfigRules.validatePin(req.tlsPinSha256(), url);
 
         String apiKey;
         if (req.apiKey() == null) {
             apiKey = configRepository
                     .findById(id)
                     .map(saved -> {
-                        requireSameOriginForSavedKey(saved, url);
+                        HealthConfigRules.requireSameOriginForSavedKey(saved, url);
                         return saved;
                     })
                     .map(ApplicationHealthConfig::getApiKeyEnc)
                     .map(cipher::decrypt)
                     .orElse(null);
         } else {
-            apiKey = validateApiKey(req.apiKey());
+            apiKey = HealthConfigRules.validateApiKey(req.apiKey());
         }
 
         HealthCheckService.TestResult result = healthCheckService.test(url, apiKey, pin, appName);
@@ -436,10 +313,6 @@ public class HealthController {
         return ResponseEntity.ok(body);
     }
 
-    // ------------------------------------------------------------------
-    // Validation. Each returns the cleaned value or throws a 400.
-    // ------------------------------------------------------------------
-
     /**
      * Online/Offline only changes through health checks. Without them an online
      * application would stay online for good, and so could not be stopped, edited
@@ -450,97 +323,6 @@ public class HealthController {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Stop the application before turning off or removing health monitoring.");
         }
-    }
-
-    /**
-     * The saved key is write-only. Sending it somewhere new would hand it to
-     * whoever runs that address, so another origin needs the key typed again.
-     */
-    private static void requireSameOriginForSavedKey(ApplicationHealthConfig saved, String url) {
-        if (saved.getApiKeyEnc() != null && !origin(saved.getUrl()).equals(origin(url))) {
-            throw badRequest(
-                    "The URL's scheme, host or port changed. Enter the API key again, " + "or remove the saved key.");
-        }
-    }
-
-    private static String origin(String url) {
-        URI uri = URI.create(url);
-        String scheme = uri.getScheme().toLowerCase(Locale.ROOT);
-        int port = uri.getPort() != -1 ? uri.getPort() : (scheme.equals("https") ? 443 : 80);
-        return scheme + "://" + uri.getHost().toLowerCase(Locale.ROOT) + ":" + port;
-    }
-
-    private static String validateUrl(String raw) {
-        String url = raw == null ? "" : raw.trim();
-        if (url.isEmpty() || url.length() > MAX_URL_LENGTH) {
-            throw badRequest("url is required (at most " + MAX_URL_LENGTH + " characters)");
-        }
-        URI uri;
-        try {
-            uri = URI.create(url);
-        } catch (IllegalArgumentException e) {
-            throw badRequest("url is not a valid URL");
-        }
-        String scheme = uri.getScheme();
-        boolean schemeOk = scheme != null && (scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"));
-        if (!schemeOk || uri.getHost() == null) {
-            throw badRequest("url must start with http:// or https:// and include a host");
-        }
-        if (uri.getPort() != -1 && (uri.getPort() < 1 || uri.getPort() > 65535)) {
-            throw badRequest("url has an invalid port (use 1 to 65535)");
-        }
-        if (uri.getUserInfo() != null) {
-            throw badRequest("url must not contain a user name or password; use the API key field");
-        }
-        return url;
-    }
-
-    // Accepts the usual openssl style (upper case, with colons) and
-    // stores lower-case hex without separators, as the column requires.
-    private static String validatePin(String raw, String url) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        String pin = raw.replace(":", "").replaceAll("\\s", "").toLowerCase(Locale.ROOT);
-        if (!pin.matches("[0-9a-f]{64}")) {
-            throw badRequest("tlsPinSha256 must be a SHA-256 fingerprint (64 hex characters)");
-        }
-        if (!url.toLowerCase(Locale.ROOT).startsWith("https://")) {
-            throw badRequest("A certificate fingerprint can only be used with an https:// url");
-        }
-        return pin;
-    }
-
-    private static int validateInterval(Integer raw) {
-        int interval = raw == null ? DEFAULT_INTERVAL_SECONDS : raw;
-        if (interval < MIN_INTERVAL_SECONDS || interval > MAX_INTERVAL_SECONDS) {
-            throw badRequest(
-                    "pollIntervalSeconds must be between " + MIN_INTERVAL_SECONDS + " and " + MAX_INTERVAL_SECONDS);
-        }
-        return interval;
-    }
-
-    // Returns the trimmed key; an empty result means "no key".
-    private static String validateApiKey(String raw) {
-        String key = raw.trim();
-        if (key.length() > MAX_API_KEY_LENGTH) {
-            throw badRequest("apiKey must be at most " + MAX_API_KEY_LENGTH + " characters");
-        }
-        for (int i = 0; i < key.length(); i++) {
-            if (Character.isISOControl(key.charAt(i))) {
-                throw badRequest("apiKey must not contain control characters or line breaks");
-            }
-        }
-        return key;
-    }
-
-    // Null stays null, so a bucket without a reading draws as a gap in the chart.
-    private static Double oneDecimal(Object value) {
-        return value == null ? null : Math.round(((Number) value).doubleValue() * 10.0) / 10.0;
-    }
-
-    private static ResponseStatusException badRequest(String reason) {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST, reason);
     }
 
     // ------------------------------------------------------------------
