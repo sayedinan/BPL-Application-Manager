@@ -486,3 +486,231 @@ describe('Applications page: pressing Edit twice quickly', () => {
     expect(field('Name').value).toBe('');
   });
 });
+
+// Bugs #22 and #23: an answer that arrives after the form has changed or closed must not touch the form
+// that is open by then.
+describe('Applications page: answers that arrive late', () => {
+  /** The next request to Watchtower is held back until the test answers it. */
+  function holdNextPost() {
+    let ok: (v: object) => void = () => {};
+    let fail: (e: Error) => void = () => {};
+    vi.mocked(api.post).mockImplementationOnce(
+      () =>
+        new Promise((resolve, reject) => {
+          ok = resolve as (v: object) => void;
+          fail = reject;
+        }),
+    );
+    return {
+      ok: async (value: object = {}) => {
+        ok(value);
+        await flush();
+      },
+      fail: async (message: string) => {
+        fail(failure(message));
+        await flush();
+      },
+    };
+  }
+  const holdNextPut = () => {
+    let ok: () => void = () => {};
+    let fail: (e: Error) => void = () => {};
+    vi.mocked(api.put).mockImplementationOnce(
+      () =>
+        new Promise((resolve, reject) => {
+          ok = () => resolve(undefined as never);
+          fail = reject;
+        }),
+    );
+    return {
+      ok: async () => {
+        ok();
+        await flush();
+      },
+      fail: async (message: string) => {
+        fail(failure(message));
+        await flush();
+      },
+    };
+  };
+  const listLoads = () => vi.mocked(api.get).mock.calls.filter(([path]) => path === '/applications').length;
+  const needsTest = () => dialog().queryByText('Run Test Connection first.');
+
+  describe('the connection test', () => {
+    it('is ignored once the address was changed', async () => {
+      await openNew();
+      fill();
+      const test = holdNextPost();
+      await click('Test Connection', dialog());
+
+      type('Server IP', '192.0.2.50');
+      await test.ok({ status: 'CONFIRM_HOST_KEY', fingerprint: 'SHA256:old-server' });
+
+      expect(field('SSH Host Key Fingerprint').value).toBe('');
+      expect(needsTest()).toBeTruthy();
+      expect(dialog().getByRole('button', { name: 'Test Connection' })).toBeTruthy();
+    });
+
+    it('is ignored once the password was changed', async () => {
+      await openNew();
+      fill();
+      const test = holdNextPost();
+      await click('Test Connection', dialog());
+
+      type('SSH Password', 'another');
+      await test.ok({ status: 'OK', fingerprint: 'SHA256:abc' });
+
+      expect(dialog().queryByText('Verified — fingerprint captured')).toBeNull();
+      expect(submitButton().disabled).toBe(true);
+    });
+
+    it('is ignored once the username was changed', async () => {
+      await openNew();
+      fill();
+      const test = holdNextPost();
+      await click('Test Connection', dialog());
+
+      type('SSH Username', 'someone-else');
+      await test.ok({ status: 'OK', fingerprint: 'SHA256:abc' });
+
+      expect(dialog().queryByText('Verified — fingerprint captured')).toBeNull();
+      expect(needsTest()).toBeTruthy();
+    });
+
+    it('counts the second test after a change, not the first', async () => {
+      await openNew();
+      fill();
+      const first = holdNextPost();
+      await click('Test Connection', dialog());
+      type('SSH Username', 'someone-else');
+      const second = holdNextPost();
+      await click('Test Connection', dialog());
+
+      await second.ok({ status: 'CONFIRM_HOST_KEY', fingerprint: 'SHA256:second' });
+      await first.ok({ status: 'CONFIRM_HOST_KEY', fingerprint: 'SHA256:first' });
+
+      expect(field('SSH Host Key Fingerprint').value).toBe('SHA256:second');
+    });
+
+    it('is ignored once the form was closed, and the next form starts untested', async () => {
+      await openNew();
+      fill();
+      const test = holdNextPost();
+      await click('Test Connection', dialog());
+      await click('Close', dialog());
+
+      await test.ok({ status: 'CONFIRM_HOST_KEY', fingerprint: 'SHA256:old-server' });
+      await click('+ Add Application');
+
+      expect(field('SSH Host Key Fingerprint').value).toBe('');
+      expect(needsTest()).toBeTruthy();
+    });
+
+    it('does not show the failure of a form that was closed', async () => {
+      await openNew();
+      fill();
+      const test = holdNextPost();
+      await click('Test Connection', dialog());
+      await click('Close', dialog());
+
+      await test.fail('Connection refused');
+      await click('+ Add Application');
+
+      expect(dialog().queryByText('Connection refused')).toBeNull();
+      expect(needsTest()).toBeTruthy();
+    });
+
+    it('is ignored once an application was opened for editing', async () => {
+      await openNew();
+      fill();
+      const test = holdNextPost();
+      await click('Test Connection', dialog());
+      await click('Close', dialog());
+      await click('Edit Orders');
+
+      await test.ok({ status: 'CONFIRM_HOST_KEY', fingerprint: 'SHA256:old-server' });
+
+      expect(field('SSH Host Key Fingerprint').value).toBe('');
+      expect(needsTest()).toBeTruthy();
+    });
+  });
+
+  describe('a save', () => {
+    async function submitCreate() {
+      await openNew();
+      fill();
+      await verify();
+      const save = holdNextPost();
+      await press(submitButton());
+      return save;
+    }
+
+    it('that finishes after the form was closed leaves the next form alone, but reloads the list', async () => {
+      const save = await submitCreate();
+      await click('Close', dialog());
+      await click('+ Add Application');
+      type('Name', 'Second form');
+      const before = listLoads();
+
+      await save.ok();
+
+      expect(dialog().getByText('New Application')).toBeTruthy();
+      expect(field('Name').value).toBe('Second form');
+      expect(listLoads()).toBe(before + 1);
+    });
+
+    it('that fails after the form was closed does not show its error in the next form', async () => {
+      const save = await submitCreate();
+      await click('Close', dialog());
+      await click('+ Add Application');
+
+      await save.fail('Name already taken');
+
+      expect(dialog().queryByText('Name already taken')).toBeNull();
+    });
+
+    it('still closes its own form and reloads the list when nothing changed meanwhile', async () => {
+      const save = await submitCreate();
+      const before = listLoads();
+
+      await save.ok();
+
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(listLoads()).toBe(before + 1);
+    });
+
+    it('of an edit, finishing after Cancel, leaves the form opened next alone', async () => {
+      await show();
+      await click('Edit Orders');
+      type('SSH Password', 'again');
+      await verify();
+      const save = holdNextPut();
+      await press(submitButton());
+      await click('Cancel', dialog());
+      await click('Edit Orders');
+      type('Name', 'Second look');
+      const before = listLoads();
+
+      await save.ok();
+
+      expect(dialog().getByText('Edit Application')).toBeTruthy();
+      expect(field('Name').value).toBe('Second look');
+      expect(listLoads()).toBe(before + 1);
+    });
+
+    it('of an edit, failing after Cancel, does not show its error in the form opened next', async () => {
+      await show();
+      await click('Edit Orders');
+      type('SSH Password', 'again');
+      await verify();
+      const save = holdNextPut();
+      await press(submitButton());
+      await click('Cancel', dialog());
+      await click('Edit Orders');
+
+      await save.fail('Application is online');
+
+      expect(dialog().queryByText('Application is online')).toBeNull();
+    });
+  });
+});

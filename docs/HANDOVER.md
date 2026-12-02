@@ -240,7 +240,7 @@ not finished: more features will be added. The same method works for them:
    replacing the TLS key. See "Open security item" above.
 
 Found problems go in [refactor/FOUND-BUGS.md](refactor/FOUND-BUGS.md) first, and are
-fixed separately, with the owner's agreement, because a fix changes behaviour. Still
-recorded and not fixed: the older items there, for example #22 (a late connection-test
-answer is applied to a form that has since changed) and #23 (a late save closes the form
-that is open by then).
+fixed separately, with the owner's agreement, because a fix changes behaviour. Fixed so
+far: #8, #21, #22 and #23. The others are still recorded and not fixed. Note for the
+Applications form: its late answers (Edit, connection test, save) are guarded by counters
+in `useApplicationForm.ts`; a new request that answers into a form must do the same.
