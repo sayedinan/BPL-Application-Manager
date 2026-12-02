@@ -9,10 +9,14 @@ import java.util.List;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /** Sign-in, sign-out and password change against the running app: sessions and audit entries. */
+@ExtendWith(OutputCaptureExtension.class)
 class AuthSessionAndAuditTest {
 
     private static final String LOGIN = "/api/v1/auth/login";
@@ -74,6 +78,20 @@ class AuthSessionAndAuditTest {
                         "LOGIN|audited|USER|true|FAILURE|{}",
                         "LOGIN|audited|USER|true|SUCCESS|{}",
                         "LOGOUT|audited|USER|false|SUCCESS|{}");
+    }
+
+    /** A session id works like a password while the session lives, so logs must not hold one. */
+    @Test
+    void signingOutDoesNotWriteTheSessionIdToTheLog(CapturedOutput output) throws Exception {
+        app.createUser("quiet", "USER", false);
+        String cookie = app.login("quiet");
+        // The cookie holds the session id, encoded in Base64.
+        String sessionId = new String(java.util.Base64.getDecoder().decode(cookie.substring("SESSION=".length())));
+
+        app.send("POST", LOGOUT, cookie, null);
+
+        assertThat(output.getAll()).contains("Logout");
+        assertThat(output.getAll()).doesNotContain(sessionId);
     }
 
     @Test

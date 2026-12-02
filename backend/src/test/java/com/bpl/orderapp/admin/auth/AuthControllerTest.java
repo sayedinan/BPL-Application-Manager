@@ -351,6 +351,37 @@ class AuthControllerTest {
     }
 
     @Test
+    void changePassword_whenEndingOtherSessionsFails_stillSucceeds_andAuditsThatTheyWereNotEnded() throws Exception {
+        when(userRepository.findByUsername("admin"))
+                .thenReturn(Optional.of(testUser(ADMIN_ID, "admin", "SYS_ADMIN", TEST_HASH, true)));
+        when(encoder.matches(TEST_PASSWORD, TEST_HASH)).thenReturn(true);
+        when(encoder.encode(NEW_PASSWORD)).thenReturn("new-bcrypt-hash");
+        when(sessionRepository.findByPrincipalName("admin")).thenThrow(new IllegalStateException("database is locked"));
+
+        mvc.perform(post("/api/v1/auth/change-password")
+                        .with(asPrincipal("admin"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(
+                                new ChangePasswordRequest("admin", TEST_PASSWORD, NEW_PASSWORD))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mustChangePassword").value(false));
+
+        // The new password is saved, and the audit entry says that the other sessions are still open.
+        verify(userRepository).save(any(User.class));
+        verify(auditWriter)
+                .write(
+                        eq("CHANGE_PASSWORD"),
+                        eq("admin"),
+                        eq("SYS_ADMIN"),
+                        eq(null),
+                        eq(null),
+                        eq(ADMIN_ID),
+                        eq(java.util.Map.of("otherSessionsEnded", false)),
+                        eq("SUCCESS"),
+                        any());
+    }
+
+    @Test
     void changePassword_ignoresBodyUsername_actsOnSessionPrincipalOnly() throws Exception {
         // Logged in as "admin" but the body names "victim": the victim's
         // account must never be looked up (no password oracle / reset).

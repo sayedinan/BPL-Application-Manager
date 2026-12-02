@@ -7,11 +7,15 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 
+@ExtendWith(OutputCaptureExtension.class)
 class AbsoluteSessionLifetimeFilterTest {
 
     private static MockHttpSession run(Duration sessionAge, boolean withSession) throws Exception {
@@ -34,6 +38,15 @@ class AbsoluteSessionLifetimeFilterTest {
     @Test
     void sessionOlderThanTheCap_isInvalidated_evenIfRecentlyUsed() throws Exception {
         assertThat(run(Duration.ofDays(91), true).isInvalid()).isTrue();
+    }
+
+    /** A session id works like a password while the session lives, so logs must not hold one. */
+    @Test
+    void anExpiredSessionIsLoggedWithoutItsId(CapturedOutput output) throws Exception {
+        MockHttpSession session = run(Duration.ofDays(91), true);
+
+        assertThat(output.getAll()).contains("absolute lifetime");
+        assertThat(output.getAll()).doesNotContain(session.getId());
     }
 
     @Test

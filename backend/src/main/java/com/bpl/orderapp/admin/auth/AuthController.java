@@ -168,9 +168,18 @@ public class AuthController {
         userRepository.save(user);
         log.info("Change-password succeeded for user '{}'", username);
 
-        endOtherSessions(username, httpRequest);
-
-        audit("CHANGE_PASSWORD", username, role, id, "SUCCESS", httpRequest, "CHANGE_PASSWORD (user id=" + id + ")");
+        // The new password is saved, so this request succeeded even if the other sessions cannot be ended
+        // now. The audit entry says so, so that an Admin can see that they are still open.
+        boolean otherSessionsEnded = endOtherSessions(username, httpRequest);
+        audit(
+                "CHANGE_PASSWORD",
+                username,
+                role,
+                id,
+                "SUCCESS",
+                httpRequest,
+                "CHANGE_PASSWORD (user id=" + id + ")",
+                otherSessionsEnded ? Map.of() : Map.of("otherSessionsEnded", false));
         return ResponseEntity.ok(new LoginResponse(id, username, role, false));
     }
 
@@ -209,13 +218,21 @@ public class AuthController {
      * Signs out every other device, for example a stolen or forgotten "remember me" session. The live
      * connections are all closed, including this tab's, which then reconnects on the session that was
      * kept.
+     *
+     * @return false if that failed: the password is already changed, so the request still succeeds
      */
-    private void endOtherSessions(String username, HttpServletRequest httpRequest) {
-        HttpSession currentSession = httpRequest.getSession(false);
-        String keepSessionId = currentSession != null ? currentSession.getId() : null;
-        new ArrayList<>(sessionRepository.findByPrincipalName(username).keySet())
-                .stream().filter(sid -> !sid.equals(keepSessionId)).forEach(sessionRepository::deleteById);
-        liveSockets.closeForUser(username);
+    private boolean endOtherSessions(String username, HttpServletRequest httpRequest) {
+        try {
+            HttpSession currentSession = httpRequest.getSession(false);
+            String keepSessionId = currentSession != null ? currentSession.getId() : null;
+            new ArrayList<>(sessionRepository.findByPrincipalName(username).keySet())
+                    .stream().filter(sid -> !sid.equals(keepSessionId)).forEach(sessionRepository::deleteById);
+            liveSockets.closeForUser(username);
+            return true;
+        } catch (RuntimeException e) {
+            log.error("Could not end the other sessions of user '{}' after a password change", username, e);
+            return false;
+        }
     }
 
     /**
@@ -273,7 +290,8 @@ public class AuthController {
 
         HttpSession session = httpRequest.getSession(false);
         if (session != null) {
-            log.info("Logout: invalidating session id={}", session.getId());
+            // The session id is not logged: while the session lives, it works like a password.
+            log.info("Logout: invalidating the session");
             String sessionId = session.getId();
             session.invalidate();
             liveSockets.closeForHttpSession(sessionId);
@@ -314,8 +332,20 @@ public class AuthController {
             String result,
             HttpServletRequest httpRequest,
             String what) {
+        audit(action, actor, actorRole, targetUserId, result, httpRequest, what, Map.of());
+    }
+
+    private void audit(
+            String action,
+            String actor,
+            String actorRole,
+            UUID targetUserId,
+            String result,
+            HttpServletRequest httpRequest,
+            String what,
+            Map<String, Object> detail) {
         try {
-            auditWriter.write(action, actor, actorRole, null, null, targetUserId, Map.of(), result, httpRequest);
+            auditWriter.write(action, actor, actorRole, null, null, targetUserId, detail, result, httpRequest);
         } catch (Exception e) {
             log.warn("Audit write failed for {}", what, e);
         }
