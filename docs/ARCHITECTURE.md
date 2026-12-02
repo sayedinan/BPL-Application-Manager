@@ -1,7 +1,6 @@
 # Architecture
 
-Where things live and how the main flows work. Written from the code on
-2026-12-01. Backend paths below are inside
+Where things live and how the main flows work. Backend paths below are inside
 `backend/src/main/java/com/bpl/orderapp/admin/`; frontend paths are inside
 `frontend/src/`. To set up and run, see the [README](../README.md).
 

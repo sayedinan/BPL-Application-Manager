@@ -22,7 +22,7 @@ public class WebSocketBroadcast {
 
     public static record LogLineMessage(long lineNumber, String content, String capturedAt) {}
 
-    // STATUS-REDESIGN.md §2/§5: one topic per application, so a viewer can
+    // docs/ARCHITECTURE.md: one topic per application, so a viewer can
     // only follow the applications they are allowed to see
     // (WebSocketAccessInterceptor checks that on subscribe). Before this it
     // was one global topic that every logged-in user could read. Fired only

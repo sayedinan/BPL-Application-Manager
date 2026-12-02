@@ -1,7 +1,7 @@
 # Learning guide
 
 For a new developer who can read basic Java and JavaScript but may not know
-Spring, React, TypeScript or this project. First version, 2026-12-01.
+Spring, React, TypeScript or this project.
 
 Read it in order, with the code open. To find a name, use your editor's
 "search in all files".

@@ -219,4 +219,4 @@ writing this README; only building the three images was checked.
 | `docs/DECISIONS.md` | Why things are built this way |
 | `docs/HANDOVER.md` | Current state and what to avoid |
 | `docs/DB-OPERATIONS.md` | Running the database in production |
-| `docs/design/` | Design documents (`SPEC.md`, `STATUS-REDESIGN.md`, `HEALTH-MONITORING.md`) | Design documents. Check the status line at the top; the code is the final authority |
+| `docs/design/` | Design documents (`SPEC.md`, `HEALTH-MONITORING.md`). Check the status line at the top; the code is the final authority |

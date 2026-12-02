@@ -1,9 +1,9 @@
 # BPL Order Application Admin — Specification
 
-> **Document status (checked 2026-12-01):** **partly outdated.** The stored RUNNING/STOPPED/ERROR status in sections 3 and 6 no longer matches the code, maintenance windows are not covered, and the product is now called Watchtower. Not every section was checked. For current behaviour see [docs/ARCHITECTURE.md](../ARCHITECTURE.md); the code is the final authority.
+> **Status:** the original specification, partly superseded. The stored RUNNING/STOPPED/ERROR status in sections 3 and 6 is replaced by measured online/offline status, and maintenance windows are not covered. For current behaviour see [ARCHITECTURE.md](../ARCHITECTURE.md); the code is the final authority.
 
 **Version:** 1.1
-**Status:** Locked for Implementation
+**Status:** Original specification (superseded in part, see above)
 **Last Updated:** 2026-09-07
 
 ---

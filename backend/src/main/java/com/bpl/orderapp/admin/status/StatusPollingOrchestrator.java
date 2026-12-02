@@ -49,7 +49,7 @@ public class StatusPollingOrchestrator {
 
     private static final Logger log = LoggerFactory.getLogger(StatusPollingOrchestrator.class);
 
-    // Hardcoded per STATUS-REDESIGN.md §2 — health endpoint polling interval.
+    // Hardcoded per docs/ARCHITECTURE.md — health endpoint polling interval.
     private static final int STATUS_POLL_INTERVAL_SECONDS = 3;
 
     // Health checks wait on the network (up to ~11 s each when an application
@@ -127,7 +127,7 @@ public class StatusPollingOrchestrator {
     }
 
     // Every application gets a poller, always — the "always-on" half of
-    // two-way reconciliation (STATUS-REDESIGN.md §2), unlike the log
+    // two-way reconciliation (docs/ARCHITECTURE.md), unlike the log
     // poller which only runs while online.
     @PostConstruct
     public void startPollersForAllApplications() {
@@ -370,7 +370,7 @@ public class StatusPollingOrchestrator {
         }
 
         // The log poller's on/off switch is now driven by this derived
-        // signal, not a stored status column (STATUS-REDESIGN.md §5).
+        // signal, not a stored status column (docs/ARCHITECTURE.md).
         // This also naturally handles boot-time resume: a just-started
         // poller's first check on an already-online application reports
         // online != previousOnline(false, the ensureStreakRow default),
