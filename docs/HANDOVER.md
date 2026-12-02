@@ -9,8 +9,7 @@ New here? Read the [README](../README.md), then the [learning guide](LEARNING-GU
 - The code has been cleaned in stages without changing behaviour: first the safety net and the
   handover documents, then the backend one package at a time, then the frontend one page at a time.
   Every batch was reviewed by someone other than its author.
-- All problems found during the cleanup are fixed or decided; the decisions are in
-  [DECISIONS.md](DECISIONS.md).
+- All problems found during the cleanup are fixed or decided.
 - The project is not finished. More features will be added, using the method below.
 
 ## Known gaps
@@ -48,11 +47,11 @@ New here? Read the [README](../README.md), then the [learning guide](LEARNING-GU
    reason in a short comment.
 4. Have the change reviewed by someone who did not write it, and fix what is found.
 5. Update the documents that the change touches: the architecture note and learning guide (names
-   and flows), [DECISIONS.md](DECISIONS.md) for a real decision, and this file.
+   and flows), and this file.
 6. Ask before deploying, merging, rewriting history or replacing the TLS key.
 
 A problem you find along the way is recorded and fixed separately, because a fix changes behaviour;
-the decision goes in [DECISIONS.md](DECISIONS.md). The Applications form guards its late answers
+say why in the commit message. The Applications form guards its late answers
 (Edit, connection test, save) with counters in `useApplicationForm.ts`; a new request that answers
 into a form must do the same.
 

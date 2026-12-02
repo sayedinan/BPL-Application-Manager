@@ -226,4 +226,4 @@ The database blocks changes to existing audit rows with triggers.
 
 `ApplicationController`, `AuthController` and `HealthController` are large and do
 more than handle requests. Cleaning them is part of the refactor. Problems found
-so far were fixed, as recorded in [DECISIONS.md](DECISIONS.md).
+so far were fixed.
