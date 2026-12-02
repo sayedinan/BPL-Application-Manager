@@ -210,7 +210,7 @@ Setup problems are in the
 | `403` with `PASSWORD_CHANGE_REQUIRED` | Change the password first |
 | Another `403` | Role or assignment: `Rbac.java`, `AccessGuard.java` |
 | `429` | Rate limit: the `ratelimit` folder |
-| `503` with `DATABASE_BUSY` | A database write waited too long: `DB-OPERATIONS.md`, Monitoring |
+| `503` with `DATABASE_BUSY` | A database write waited too long: `DB-OPERATIONS.md` (in `docs/`), Monitoring |
 | An error with a `code` | Look it up in `ErrorCode.java`, then search for where it is used; responses are built mostly in `GlobalExceptionHandler.java` |
 | A server crash | The backend terminal. Start at the first `ERROR`, then its `Caused by` lines |
 | A frontend failure | The browser's developer tools: Console and Network |

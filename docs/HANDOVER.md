@@ -7,35 +7,26 @@ The branch is on GitHub (`origin`). It has not been merged into `db_change` or
 New here? Read the [README](../README.md), then the
 [learning guide](LEARNING-GUIDE.md).
 
-## The work in progress
+## State of the project
 
-Cleaning the code in stages without intended behaviour changes:
-[design](superpowers/specs/2026-12-01-clean-code-refactor-design.md),
-[stage 1 plan](superpowers/plans/2026-12-01-clean-code-stage-1.md).
+The code was cleaned in stages without intended behaviour changes: safety net and handover basics,
+the backend one package at a time, then the frontend one page at a time. Each batch was reviewed
+independently. The working notes of that refactor (plans, baseline, walkthrough, bug record) are not
+kept in the repository.
 
 | Stage | State |
 |---|---|
-| 1. Safety net and handover basics | Done, accepted by the owner |
-| 2. Backend, one package at a time | Done. Each batch was independently reviewed. Plans: [2A](superpowers/plans/2026-12-01-clean-code-stage-2a.md), [2B-1](superpowers/plans/2026-12-01-clean-code-stage-2b1.md), [2B-2](superpowers/plans/2026-12-01-clean-code-stage-2b2.md), [2B-3](superpowers/plans/2026-12-01-clean-code-stage-2b3.md). [Coverage](refactor/baseline.md#after-stage-2b-3-2026-12-02-end-of-the-backend) |
-| 3. Frontend, one page at a time | Done; the last batch (3E) is waiting for its review. [Coverage](refactor/baseline.md#after-stage-3-the-frontend-2026-12-02), [walkthrough](refactor/walkthrough.md#after-the-refactor-2026-12-02) |
+| 1. Safety net and handover basics | Done |
+| 2. Backend | Done |
+| 3. Frontend | Done |
 | 4. Final check, including a real beginner following the guides | Not started |
 
-No behaviour change is intended. Stage 2A restructured backend code under tests;
-see [coverage before and after](refactor/baseline.md#after-stage-2a-2026-12-01).
-
-## Done in stage 1
-
-- [Baseline](refactor/baseline.md): tests, builds, coverage, Docker image builds.
-- [Walkthrough](refactor/walkthrough.md) of the screens on an empty database.
-- README, [architecture](ARCHITECTURE.md), [decisions](DECISIONS.md), learning
-  guide, this note, corrected folder READMEs, status lines on older documents.
-- Coverage tools: JaCoCo and `npm run test:coverage`.
-- Formatting applied and checked in `.gitlab-ci.yml` ([commands](../README.md#formatting)).
-  Branches made before the formatting commits will have conflicts.
+Coverage tools: JaCoCo and `npm run test:coverage`. Formatting is checked in `.gitlab-ci.yml`
+([commands](../README.md#formatting)); branches made before the formatting commits will have conflicts.
 
 ## Known problems
 
-See [refactor/FOUND-BUGS.md](refactor/FOUND-BUGS.md). Look first at:
+The 30 problems found during the refactor are fixed or decided (see [DECISIONS.md](DECISIONS.md)):
 
 - As of 2026-12-02, all recorded bugs are fixed or decided. #13 and #20 are left as they are by the
   owner's decision, #25 and #3 were fixed (DECISIONS 24 and 26), and #27 is not a bug.
@@ -268,8 +259,7 @@ not finished: more features will be added. The same method works for them:
 6. Push the branch. Ask the owner before deploying, merging, rewriting history or
    replacing the TLS key. See "Open security item" above.
 
-Found problems go in [refactor/FOUND-BUGS.md](refactor/FOUND-BUGS.md) first, and are
-fixed separately, with the owner's agreement, because a fix changes behaviour. Fixed so
-far: #8, #21, #22 and #23. The others are still recorded and not fixed. Note for the
-Applications form: its late answers (Edit, connection test, save) are guarded by counters
-in `useApplicationForm.ts`; a new request that answers into a form must do the same.
+Found problems are fixed separately, with the owner's agreement, because a fix changes behaviour,
+and the decision goes in [DECISIONS.md](DECISIONS.md). Note for the Applications form: its late
+answers (Edit, connection test, save) are guarded by counters in `useApplicationForm.ts`; a new
+request that answers into a form must do the same.
