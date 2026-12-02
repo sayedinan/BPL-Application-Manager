@@ -235,6 +235,31 @@ describe('Users page: new user', () => {
     expect(screen.getByRole('button', { name: 'Copied ✓' })).toBeTruthy();
   });
 
+  it('does not say "Copied" when the clipboard is blocked and the fallback fails', async () => {
+    Object.assign(navigator, { clipboard: { writeText: vi.fn(() => Promise.reject(new Error('blocked'))) } });
+    document.execCommand = vi.fn(() => false);
+    await open();
+    fillNewUser();
+    await click('Create User', dialog());
+
+    await click('Copy password');
+
+    expect(screen.queryByRole('button', { name: 'Copied ✓' })).toBeNull();
+    expect(screen.getByText(/Could not copy/)).toBeTruthy();
+  });
+
+  it('says "Copied" when the fallback works', async () => {
+    Object.assign(navigator, { clipboard: { writeText: vi.fn(() => Promise.reject(new Error('blocked'))) } });
+    document.execCommand = vi.fn(() => true);
+    await open();
+    fillNewUser();
+    await click('Create User', dialog());
+
+    await click('Copy password');
+
+    expect(screen.getByRole('button', { name: 'Copied ✓' })).toBeTruthy();
+  });
+
   it('creates Admins at their own address', async () => {
     await open();
     fillNewUser();
@@ -422,6 +447,52 @@ describe('Users page: a dialog closed while sending', () => {
   });
 });
 
+describe('Users page: a late answer and a dialog opened since', () => {
+  function unanswered(request: typeof api.post | typeof api.put) {
+    let answer: () => void = () => {};
+    vi.mocked(request).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = () => resolve({ username: 'newbie', temporaryPassword: 'tmp-secret' } as never);
+        }),
+    );
+    return async () => {
+      answer();
+      await flush();
+    };
+  }
+
+  it('keeps a reopened new-user dialog open, with what was typed', async () => {
+    const answer = unanswered(api.post);
+    await show();
+    await click('+ Add User');
+    fillNewUser();
+    await click('Create User', dialog());
+    await click('Close', dialog());
+    await click('+ Add User');
+    type(/^Full name/, 'Second Person');
+
+    await answer();
+
+    expect((dialog().getByLabelText(/^Full name/) as HTMLInputElement).value).toBe('Second Person');
+    // The first account was created, and its password is still shown.
+    expect(screen.getByText('tmp-secret')).toBeTruthy();
+  });
+
+  it('keeps a dialog for another account open when an earlier save finishes', async () => {
+    const answer = unanswered(api.put);
+    await show();
+    await click('Edit alice');
+    await click('Save', dialog());
+    await click('Cancel', dialog());
+    await click('Edit dave');
+
+    await answer();
+
+    expect(dialog().getByText(/Edit "dave"/)).toBeTruthy();
+  });
+});
+
 describe('Users page: deleting', () => {
   it('asks first, then deletes and reloads', async () => {
     await show();
@@ -453,5 +524,31 @@ describe('Users page: deleting', () => {
     await click('Delete', dialog());
 
     expect(screen.getByText('Not allowed')).toBeTruthy();
+  });
+
+  it('keeps showing why a deletion failed when the list reloads', async () => {
+    vi.mocked(api.delete).mockRejectedValue(new ApiError('Not allowed', 403, null, null));
+    // Only the repeating reload is faked, so that the other waits in this test stay real.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    await show();
+    await click('Delete alice');
+    await click('Delete', dialog());
+
+    act(() => vi.advanceTimersByTime(15_000));
+    await flush();
+
+    expect(screen.getByText('Not allowed')).toBeTruthy();
+  });
+
+  it('clears the message of a failed deletion when the next one is tried', async () => {
+    vi.mocked(api.delete).mockRejectedValueOnce(new ApiError('Not allowed', 403, null, null));
+    await show();
+    await click('Delete alice');
+    await click('Delete', dialog());
+
+    await click('Delete dave');
+    await click('Delete', dialog());
+
+    expect(screen.queryByText('Not allowed')).toBeNull();
   });
 });
