@@ -50,6 +50,18 @@ still in use or already replaced is **not known**. If it is real and in use,
 replace it first. Deleting the file does not remove it from past commits.
 Changing Git history needs the owner's decision.
 
+## Staging deployment, 2026-12-02 (frontend, third time: the fixes for bugs #22 and #23)
+
+Commit `ac0baf7` replaced `df682bf`, again only the frontend container, with
+`watchtower-frontend:rollback-df682bf` kept. Healthy after 50 seconds; `/`, `/login` and
+the health address answered 200; backend not restarted, no errors. In a browser (looking
+only; Test Connection was not pressed, because it would contact a real server): Edit
+shows the application's own values and asks for a connection test first, the next New form
+is empty, the group dialog opens, the Dashboard and sign-out work. The late-answer cases
+themselves are covered by unit tests, because the server answers too fast to click them.
+To roll back: retag `rollback-df682bf` as `latest` and run
+`docker compose up -d --no-deps frontend` in the repository folder on the server.
+
 ## Staging deployment, 2026-12-02 (frontend, second time: the fix for bug #21)
 
 Commit `df682bf` replaced `d561803`, again only the frontend container, with
@@ -161,8 +173,8 @@ without a review after each, stopping only when a decision is needed.
 
 1. The owner looks over staging; Claude has viewed the main pages.
 2. Stage 4, the final check. Stages 1 to 3 are done and every batch was reviewed.
-   Staging's frontend has the fix for found bug #21 (see the deployment note
-   above; the backend still runs `92b9cd7`, whose code is the same apart from
+   Staging's frontend has the fixes for found bugs #21, #22 and #23 (see the
+   deployment notes above; the backend still runs `92b9cd7`, whose code is the same apart from
    comments). What is left: the small review items below, and a real beginner
    following the guides, which Claude cannot do.
 
