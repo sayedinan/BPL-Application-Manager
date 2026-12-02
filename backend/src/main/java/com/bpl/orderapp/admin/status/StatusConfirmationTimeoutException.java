@@ -3,7 +3,7 @@ package com.bpl.orderapp.admin.status;
 /**
  * Thrown when a start/stop script exits successfully but the status
  * poller never confirms the expected online/offline flip within the
- * timeout window (STATUS-REDESIGN.md §3 — 30s after start, 15s after
+ * timeout window (docs/ARCHITECTURE.md — 30s after start, 15s after
  * stop). Maps to HTTP 504 with {@code STATUS_CONFIRMATION_TIMEOUT}
  * via {@link com.bpl.orderapp.admin.common.GlobalExceptionHandler}.
  *

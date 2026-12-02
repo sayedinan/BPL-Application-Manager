@@ -304,7 +304,7 @@ public class ApplicationController {
         messages.applyTo(newApp);
         Long newId = applicationRepository.save(newApp).getId();
 
-        // Immediate first reading (STATUS-REDESIGN.md §4) rather than
+        // Immediate first reading (docs/ARCHITECTURE.md) rather than
         // sitting offline until the next scheduled tick.
         statusPollingOrchestrator.startPolling(newId);
         statusPollingOrchestrator.checkNow(newId);

@@ -1,10 +1,10 @@
 # HEALTH-MONITORING.md
 
-> **Document status (checked 2026-12-01):** **partly outdated.** The `status_script` fallback in D3 is not in the current poller. The work listed as out of scope for step 2 has since been built. `HEALTH_CONTRACT.md` is not in the repository (see `ContractParser.java` for the accepted JSON), and the V20 migration has been replaced by the SQLite baseline. Not every section was checked.
+> **Status:** design record, partly superseded. The `status_script` fallback in D3 is not in the current poller, and the accepted JSON is defined by `ContractParser.java`. The code is the final authority.
 
 Source of truth for the application health-monitoring feature.
 Migrations V20+ and the `com.bpl.orderapp.admin.health` package cite this file.
-Companion docs (same folder): `SPEC.md`, `STATUS-REDESIGN.md`, `HEALTH_CONTRACT.md` (the JSON each app returns).
+Companion docs (same folder): `SPEC.md`, `HEALTH_CONTRACT.md` (the JSON each app returns).
 
 ## 1. Purpose
 
