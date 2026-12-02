@@ -216,7 +216,6 @@ writing this README; only building the three images was checked.
 |---|---|
 | `docs/LEARNING-GUIDE.md` | Start here if you are new to Spring or React |
 | `docs/ARCHITECTURE.md` | Where things live and how requests flow |
-| `docs/DECISIONS.md` | Why things are built this way |
 | `docs/HANDOVER.md` | Current state and what to avoid |
 | `docs/DB-OPERATIONS.md` | Running the database in production |
 | `docs/design/` | Design documents (`SPEC.md`, `HEALTH-MONITORING.md`). Check the status line at the top; the code is the final authority |
