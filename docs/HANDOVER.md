@@ -50,6 +50,19 @@ still in use or already replaced is **not known**. If it is real and in use,
 replace it first. Deleting the file does not remove it from past commits.
 Changing Git history needs the owner's decision.
 
+## Staging deployment, 2026-12-02 (frontend, second time: the fix for bug #21)
+
+Commit `df682bf` replaced `d561803`, again only the frontend container, with
+`watchtower-frontend:rollback-d561803` kept. Healthy after 50 seconds; `/`, `/login`
+and the health address answered 200; backend not restarted, no errors. In a browser
+(looking only): Edit shows the application's own values, with the password and
+fingerprint boxes empty and Save disabled until a connection test; after Cancel the next
+"New Application" form is empty; the Dashboard works; sign-out works. The race itself
+(pressing Edit on two applications at once) cannot be clicked on the live site, because
+the server answers within milliseconds and the open form covers the buttons; the unit tests
+control the timing and cover it. To roll back: retag `rollback-d561803` as `latest` and
+run `docker compose up -d --no-deps frontend`.
+
 ## Staging deployment, 2026-12-02 (frontend)
 
 Commit `d561803` (the whole frontend cleanup, plus comment fixes in the backend) is on
