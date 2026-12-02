@@ -312,6 +312,63 @@ describe('Log viewer: application logs', () => {
   });
 });
 
+describe('Log viewer: lines that arrive while the history loads', () => {
+  /** Holds back the answer for the stored lines until `release` is called. */
+  function holdHistory(path: string) {
+    let release: (rows: unknown) => void = () => {};
+    const normal = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation((requested: string) =>
+      requested === path ? new Promise((resolve) => (release = resolve)) : normal(requested),
+    );
+    return (rows: unknown) => act(async () => release(rows));
+  }
+
+  it('keeps a live line that came before the stored lines, and does not repeat one that is in both', async () => {
+    const release = holdHistory('/applications/1/logs');
+    await show('USER');
+    connect();
+    live({ lineNumber: 2, content: 'second line' });
+    live({ lineNumber: 3, content: 'third line' });
+
+    await release([
+      { line_number: 1, content: 'first line', captured_at: '2026-03-01T11:00:00Z' },
+      { line_number: 2, content: 'second line', captured_at: '2026-03-01T11:00:01Z' },
+    ]);
+
+    expect(logOutput().trim().split('\n')).toEqual(['first line', 'second line', 'third line']);
+  });
+
+  it('keeps a live audit entry that came before the stored entries, once', async () => {
+    const release = holdHistory('/audit-logs?page=0&size=500');
+    await show('SYS_ADMIN');
+    connect();
+    live(entry(4, { actorUsername: 'dave' }));
+    live(entry(3, { actorUsername: 'carol' }));
+
+    await release({ items: [entry(3, { actorUsername: 'carol' }), entry(2, { actorUsername: 'bob' })], total: 2 });
+
+    expect(entries().match(/dave/g)).toHaveLength(1);
+    expect(entries().match(/carol/g)).toHaveLength(1);
+    expect(entries()).toContain('bob');
+  });
+});
+
+describe('Log viewer: Reconnect now', () => {
+  it('loads the stored lines again, so that lines missed while it was down appear', async () => {
+    await show('USER');
+    for (let i = 0; i < 10; i++) act(() => client().onWebSocketClose?.());
+    appLines = [
+      { line_number: 1, content: 'first line', captured_at: '2026-03-01T11:00:00Z' },
+      { line_number: 2, content: 'missed line', captured_at: '2026-03-01T11:00:05Z' },
+    ];
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reconnect now' }));
+    await flush();
+
+    expect(logOutput().trim().split('\n')).toEqual(['first line', 'missed line']);
+  });
+});
+
 describe('Log viewer: following the newest line', () => {
   const box = () => screen.getByLabelText('Application log output');
   const scrollTo = (top: number) => {

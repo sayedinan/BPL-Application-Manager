@@ -32,30 +32,54 @@ export function useLogFeed(
   const onSelectionChangeRef = useRef(onSelectionChange);
   onSelectionChangeRef.current = onSelectionChange;
 
-  // History is fetched once per selection (never per incoming message).
+  // What came in live while the history was still loading, so that the history does not wipe it out.
+  const liveWhileLoading = useRef<{ lines: { number: number | null; content: string }[]; rows: AuditLogRow[] }>({
+    lines: [],
+    rows: [],
+  });
+  const historyPending = useRef(false);
+  const loadedSelection = useRef('');
+
+  // History is fetched once per selection (never per incoming message), and again on "Reconnect now",
+  // to fill in what was missed while the connection was down.
   useEffect(() => {
     if (source === 'application' && selectedAppId === null) return;
     let cancelled = false;
-    setLines([]);
-    setAuditRows([]);
-    setAuditTotal(0);
-    setHistoryError(null);
-    setHistoryLoading(true);
-    onSelectionChangeRef.current();
+    const selection = `${source}:${selectedAppId}`;
+    const sameSelection = loadedSelection.current === selection;
+    loadedSelection.current = selection;
+    liveWhileLoading.current = { lines: [], rows: [] };
+    historyPending.current = true;
+    if (!sameSelection) {
+      setLines([]);
+      setAuditRows([]);
+      setAuditTotal(0);
+      setHistoryError(null);
+      setHistoryLoading(true);
+      onSelectionChangeRef.current();
+    }
 
     async function loadHistory() {
       try {
         if (source === 'application') {
           const rows = await api.get<LogLineRow[]>(API.APPLICATIONS.LOGS(selectedAppId as number));
-          if (!cancelled) setLines(latestLines(rows.map((r) => r.content)));
+          if (!cancelled) {
+            const newest = Math.max(0, ...rows.map((r) => r.line_number));
+            const liveLater = liveWhileLoading.current.lines.filter((l) => l.number === null || l.number > newest);
+            setLines(latestLines([...rows.map((r) => r.content), ...liveLater.map((l) => l.content)]));
+          }
         } else {
           const res = await api.get<{ items: AuditLogRow[]; total?: number }>(
             `${API.AUDIT_LOGS}?page=0&size=${AUDIT_PAGE_SIZE}`,
           );
           if (!cancelled) {
             // Server returns newest first; the viewer reads oldest to newest and follows the bottom.
-            setAuditRows(res.items.slice().reverse());
-            setAuditTotal(res.total ?? res.items.length);
+            const stored = res.items.slice().reverse();
+            const liveLater = liveWhileLoading.current.rows.filter(
+              (row) => row.id == null || !stored.some((s) => s.id === row.id),
+            );
+            setAuditRows([...stored, ...liveLater].slice(-AUDIT_PAGE_SIZE));
+            setAuditTotal((res.total ?? res.items.length) + liveLater.length);
           }
         }
       } catch (err) {
@@ -63,7 +87,11 @@ export function useLogFeed(
           setHistoryError(err instanceof ApiError ? err.message : 'Failed to load log history.');
         }
       } finally {
-        if (!cancelled) setHistoryLoading(false);
+        if (!cancelled) {
+          historyPending.current = false;
+          liveWhileLoading.current = { lines: [], rows: [] };
+          setHistoryLoading(false);
+        }
       }
     }
 
@@ -71,7 +99,7 @@ export function useLogFeed(
     return () => {
       cancelled = true;
     };
-  }, [source, selectedAppId]);
+  }, [source, selectedAppId, connectionNonce]);
 
   // One topic at a time: the cleanup deactivates the old client before the next
   // effect run subscribes to the new topic.
@@ -98,16 +126,22 @@ export function useLogFeed(
       setReconnectAttempt(0);
       client.subscribe(topic, (msg) => {
         if (source === 'application') {
+          let content = msg.body;
+          let number: number | null = null;
           try {
-            const content = JSON.parse(msg.body).content;
-            setLines((prev) => latestLines([...prev, content]));
+            const message = JSON.parse(msg.body);
+            content = message.content;
+            number = typeof message.lineNumber === 'number' ? message.lineNumber : null;
           } catch {
-            setLines((prev) => latestLines([...prev, msg.body]));
+            // Not JSON: the text itself is the line.
           }
+          if (historyPending.current) liveWhileLoading.current.lines.push({ number, content });
+          setLines((prev) => latestLines([...prev, content]));
           return;
         }
         try {
           const row = JSON.parse(msg.body) as AuditLogRow;
+          if (historyPending.current) liveWhileLoading.current.rows.push(row);
           // A row can arrive both in the history fetch and live; keep one copy.
           setAuditRows((prev) =>
             row.id != null && prev.some((r) => r.id === row.id) ? prev : [...prev, row].slice(-AUDIT_PAGE_SIZE),
