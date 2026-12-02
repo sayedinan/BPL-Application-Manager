@@ -96,12 +96,13 @@ Set these as environment variables. Never commit real values.
 |---|---|---|
 | `SSH_CIPHER_KEY` | always, 32+ characters | The backend does not start. Tests also refuse to run |
 | `DB_PATH` | required in production | Local default is `./data/bpl.db` |
-| `CORS_ORIGIN` | production | The address users open in the browser. Local default is `http://localhost:5173` |
+| `CORS_ORIGIN` | production (Compose needs it) | The address users open in the browser, such as `https://host:8443`. It is also the only page address the live connection accepts. A local run without it accepts only `http://localhost:5173`, so open the frontend on that port |
 | `SERVER_PORT` | no | Local default 8080; Compose sets 8080 |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | no | No email is sent, **and no SMS either** (next row). See the health check note below |
 | `SMS_USER_ID`, `SMS_PASSWORD`, `SMS_BASE_URL` | no | No SMS is sent. **SMS also needs `MAIL_USERNAME`:** with SMS settings alone, no SMS alert is sent. `docker-compose.yml` does not pass `SMS_BASE_URL` to the container |
-| `ADMIN_PASSWORD_FILE` | no, read by the production profile | `/data/initial-admin-password.txt` |
-| `BACKUP_DIR` | no, read by the production profile | `/backups` |
+| `SPRING_PROFILES_ACTIVE` | Compose sets `prod` | Not set locally: the backend then runs the `dev` settings (a local SQLite file, no secure cookie) |
+| `ADMIN_PASSWORD_FILE` | no, read by the production profile | `/data/initial-admin-password.txt`. Compose does not pass it, so this default is used; it is inside the data volume |
+| `BACKUP_DIR` | no, read by the production profile | `/backups`. Compose does not pass it, so this default is used; it is the backup volume. A backup runs every night at 03:15 in the **container's** time zone (Compose sets none, so normally UTC) and is kept 14 days |
 
 Defaults and other options are in `backend/src/main/resources/application*.yml`.
 `docker-compose.yml` also sets `SERVER_SSL_ENABLED` and

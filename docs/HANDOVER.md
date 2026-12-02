@@ -180,9 +180,10 @@ Left for the final check. None needs a change in how the app behaves.
   audit write was attempted; the 60-second flap gap and the 120-second logout
   delay are not tested at their limits; the SSH hang test could fail on a very
   slow machine.
-- From stage 1: README wording on test keys, `CORS_ORIGIN`, unexplained settings
-  and the backup time zone; step 9 of start and stop in the architecture note;
-  outdated `run.sh` and `run.bat`; a wrong screenshot number in the walkthrough.
+- From stage 1: done on 2026-12-02 (the settings table in the README, step 9 of start
+  and stop in the architecture note, `run.sh` and `run.bat`). Still open: whether
+  the README sentence about tests refusing a missing `SSH_CIPHER_KEY` should say
+  that the app also refuses a key shorter than 32 characters.
 - From 2A: one live-feed test waits a fixed 400 ms.
 - From 3D: no test for a stale history answer when the source is switched
   quickly; `arrangeApplications` has no unit test of its own; `rows` is returned
@@ -218,10 +219,28 @@ Left for the final check. None needs a change in how the app behaves.
   not check hourly bars or future bars; the test named "never the settings" does
   not try to change them.
 
-## How to continue
+## How to continue, and how to add features
 
-Order: the final check (stage 4).
-Each batch: tests of current behaviour first, refactor, all checks, one
-independent review (on Sonnet, as the owner asked), documents, push. Ask the owner before fixing a found bug,
-deploying again, merging, rewriting history or replacing the TLS key. See "Open
-security item" above.
+The cleanup (stages 1 to 3) is finished, and every batch was reviewed. The project is
+not finished: more features will be added. The same method works for them:
+
+1. Read the [README](../README.md), the [architecture note](ARCHITECTURE.md) and the
+   [learning guide](LEARNING-GUIDE.md), then the code of the area.
+2. Write a test first that shows the new behaviour (or, for a change, the current one),
+   and see it fail for the right reason. Backend: `cd backend && ./gradlew spotlessApply
+   test` with `SSH_CIPHER_KEY` set. Frontend: `npm run format:check`, `lint`,
+   `typecheck`, `test`, `build`.
+3. Make the change in small steps. Keep one class or file to one job, and say the
+   non-obvious reason in a short comment.
+4. Have the change reviewed by someone who did not write it, and fix what is found.
+5. Update the documents that the change touches: the architecture note and learning
+   guide (names and flows), [DECISIONS.md](DECISIONS.md) for a real decision, and this
+   file.
+6. Push the branch. Ask the owner before deploying, merging, rewriting history or
+   replacing the TLS key. See "Open security item" above.
+
+Found problems go in [refactor/FOUND-BUGS.md](refactor/FOUND-BUGS.md) first, and are
+fixed separately, with the owner's agreement, because a fix changes behaviour. Still
+recorded and not fixed: the older items there, for example #22 (a late connection-test
+answer is applied to a form that has since changed) and #23 (a late save closes the form
+that is open by then).
