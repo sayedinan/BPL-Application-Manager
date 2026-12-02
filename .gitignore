@@ -19,7 +19,7 @@ coverage/
 .DS_Store
 Thumbs.db
 
-# Ignore local Claude configuration containing secrets
+# Ignore local tool configuration that may contain secrets
 .claude/settings.local.json
 .claude/*.local.json
 

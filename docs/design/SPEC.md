@@ -1,6 +1,6 @@
 # BPL Order Application Admin — Specification
 
-> **Document status (checked 2026-12-01):** **partly outdated.** The stored RUNNING/STOPPED/ERROR status in sections 3 and 6 no longer matches the code, maintenance windows are not covered, and the product is now called Watchtower. Not every section was checked. For current behaviour see [docs/ARCHITECTURE.md](ARCHITECTURE.md); the code is the final authority.
+> **Document status (checked 2026-12-01):** **partly outdated.** The stored RUNNING/STOPPED/ERROR status in sections 3 and 6 no longer matches the code, maintenance windows are not covered, and the product is now called Watchtower. Not every section was checked. For current behaviour see [docs/ARCHITECTURE.md](../ARCHITECTURE.md); the code is the final authority.
 
 **Version:** 1.1
 **Status:** Locked for Implementation
@@ -44,7 +44,7 @@ A web-based administration tool for managing BPL (and future PCL) order applicat
 > and is kept for the data-model reasoning only; types differ in SQLite: timestamps are `INTEGER` epoch
 > milliseconds, UUIDs and IPs are `TEXT`, booleans are `INTEGER` 0/1, JSON is `TEXT` guarded by
 > `json_valid()`, ids are `INTEGER PRIMARY KEY AUTOINCREMENT` (never reused). Enum values (`users.role`,
-> `audit_logs.action_type`) have no DB `CHECK`; Java enforces them. See `DB-OPERATIONS.md` (in this folder).
+> `audit_logs.action_type`) have no DB `CHECK`; Java enforces them. See `docs/DB-OPERATIONS.md`.
 
 ### 3.1 Tables
 
@@ -447,7 +447,6 @@ All limits are enforced by the backend (Bucket4j, in memory); the stock Caddy im
 
 ```
 BPL-Order-Application-Admin/
-├── .claude/                 # Claude Code config (hooks, skills, agents)
 ├── backend/                 # Spring Boot 3.5 + Java 25 + Gradle
 │   ├── src/main/java/...    # Application code
 │   ├── src/main/resources/  # application.yml, db/migration/
