@@ -41,8 +41,7 @@ See [refactor/FOUND-BUGS.md](refactor/FOUND-BUGS.md). Look first at:
   **#3** (the health check reports `DOWN` when mail is not configured), **#13** (days with 23 or 25
   hours get 24 bars; changes the response shape), **#20** (one temporary password at a time, no reset
   screen) and **#25** (the password must be typed again to save an application). #27 is not a bug.
-- The fixes of #1, #2, #6, #7, #9-#12, #14-#19, #24, #26, #28-#30 are pushed but not yet deployed
-  to staging.
+- The fixes of #1, #2, #6, #7, #9-#12, #14-#19, #24, #26, #28-#30 are deployed to staging (below).
 
 ## Open security item
 
@@ -52,6 +51,23 @@ history, and lets the secret scan fail until then. Whether the key is real,
 still in use or already replaced is **not known**. If it is real and in use,
 replace it first. Deleting the file does not remove it from past commits.
 Changing Git history needs the owner's decision.
+
+## Staging deployment, 2026-12-02 (backend and frontend, all bug fixes)
+
+Commit `7f69d51` replaced `ac0baf7`. Both the backend and the frontend changed; no schema change.
+
+- **Before:** rollback tags `rollback-ac0baf7` on the backend and frontend images; the database
+  was backed up with SQLite's online backup to `predeploy-ac0baf7.db` (integrity check ok, in
+  the backup volume and in `~/inan/backups`).
+- **Options:** frontend only (not enough: backend bugs were fixed too) or both. Chose both, with
+  `docker compose up -d` after a successful build.
+- **Checked:** health 200 within about 25 seconds; `/` and `/login` 200; `/api/v1/auth/me` 401
+  without sign-in; no errors in the backend log for 3 minutes; other apps on the server untouched.
+  In a browser (view-only, as the test account): dashboard, applications, logs and users pages
+  loaded with no console errors and no failed requests.
+- **Not checked:** start, stop, saving, maintenance windows (bug 10), email and SMS.
+- **To roll back:** check out `ac0baf7`, tag the `rollback-ac0baf7` images as `latest`, run
+  `docker compose up -d --no-build`. Do not restore the database.
 
 ## Staging deployment, 2026-12-02 (frontend, third time: the fixes for bugs #22 and #23)
 
