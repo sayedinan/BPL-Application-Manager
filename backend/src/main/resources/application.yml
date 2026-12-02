@@ -57,6 +57,10 @@ management:
   endpoint:
     health:
       show-details: never
+  health:
+    # Mail is optional, so an unset mail account must not make a monitor see the whole app as down.
+    mail:
+      enabled: false
 
 logging:
   level:
