@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '@/api/client';
 import { API } from '@/api/endpoints';
 import { Alert } from '@/components/ui/Alert';
@@ -57,19 +57,24 @@ export function HealthPanel({ applicationId, data }: { applicationId: number; da
 
   // The long-range chart is not pushed: its points cover minutes to hours,
   // so a refresh every minute is plenty.
-  const loadHistory = useCallback(async () => {
-    try {
-      setHistory(await api.get<HealthHistory>(API.APPLICATIONS.HEALTH_HISTORY(applicationId, hours)));
-    } catch {
-      // keep the previous chart; connection problems show in the live part
-    }
-  }, [applicationId, hours]);
-
   useEffect(() => {
+    // Set when the application changes or the panel closes: an answer after that is for another one.
+    let stale = false;
+    async function loadHistory() {
+      try {
+        const loaded = await api.get<HealthHistory>(API.APPLICATIONS.HEALTH_HISTORY(applicationId, hours));
+        if (!stale) setHistory(loaded);
+      } catch {
+        // keep the previous chart; connection problems show in the live part
+      }
+    }
     void loadHistory();
     const timer = setInterval(() => void loadHistory(), historyRefreshMs(hours));
-    return () => clearInterval(timer);
-  }, [loadHistory, hours]);
+    return () => {
+      stale = true;
+      clearInterval(timer);
+    };
+  }, [applicationId, hours]);
 
   // Keeps "checked 8s ago" and the uptime counter moving between readings.
   useEffect(() => {

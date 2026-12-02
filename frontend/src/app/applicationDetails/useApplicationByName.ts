@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/api/client';
 import { API } from '@/api/endpoints';
 import { findAppByName } from '@/lib/appRoute';
@@ -16,24 +16,30 @@ export function useApplicationByName(name: string | undefined) {
   const [app, setApp] = useState<ApplicationSummary | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
 
-  const loadApp = useCallback(async () => {
-    try {
-      const list = await api.get<ApplicationSummary[]>(API.APPLICATIONS.LIST);
-      setApp(findAppByName(list, name) ?? null);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to load the application.');
-    }
-  }, [name]);
-
   useEffect(() => {
     // Navigating from one application to another: drop the old one's data
     // so it never flashes under the new name.
     setApp(undefined);
+    // Set when the name changes or the page closes: an answer that arrives after that is for another page.
+    let stale = false;
+    async function loadApp() {
+      try {
+        const list = await api.get<ApplicationSummary[]>(API.APPLICATIONS.LIST);
+        if (stale) return;
+        setApp(findAppByName(list, name) ?? null);
+        setError(null);
+      } catch (err) {
+        if (stale) return;
+        setError(err instanceof ApiError ? err.message : 'Failed to load the application.');
+      }
+    }
     void loadApp();
     const timer = setInterval(() => void loadApp(), REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [loadApp]);
+    return () => {
+      stale = true;
+      clearInterval(timer);
+    };
+  }, [name]);
 
   return { app, error };
 }
