@@ -8,7 +8,8 @@ import type { ApplicationFormController } from './useApplicationForm';
 
 /** The New Application and Edit Application dialog. Its state lives in `useApplicationForm`. */
 export function ApplicationForm({ controller }: { controller: ApplicationFormController }): JSX.Element {
-  const { values: form, updateField, testStatus, isEditing } = controller;
+  const { values: form, updateField, testStatus, isEditing, keepsStoredConnection } = controller;
+  const canSave = testStatus === 'verified' || keepsStoredConnection;
 
   return (
     <Modal widthClass="max-w-xl" onClose={controller.close}>
@@ -54,8 +55,9 @@ export function ApplicationForm({ controller }: { controller: ApplicationFormCon
                 type="password"
                 value={form.sshPassword}
                 onChange={(e) => updateField('sshPassword', e.target.value)}
+                placeholder={keepsStoredConnection ? 'Leave empty to keep the saved password' : undefined}
                 className={inputClass}
-                required
+                required={!keepsStoredConnection}
               />
             </label>
           </div>
@@ -112,7 +114,7 @@ export function ApplicationForm({ controller }: { controller: ApplicationFormCon
           {controller.error && <Alert className="mb-4">{controller.error}</Alert>}
 
           <div className="flex gap-2">
-            <Button type="submit" loading={controller.submitting} disabled={testStatus !== 'verified'}>
+            <Button type="submit" loading={controller.submitting} disabled={!canSave}>
               {controller.submitting
                 ? isEditing
                   ? 'Saving…'
@@ -121,9 +123,7 @@ export function ApplicationForm({ controller }: { controller: ApplicationFormCon
                   ? 'Save Changes'
                   : 'Create Application'}
             </Button>
-            {testStatus !== 'verified' && (
-              <span className="self-center text-xs text-muted">Run Test Connection first.</span>
-            )}
+            {!canSave && <span className="self-center text-xs text-muted">Run Test Connection first.</span>}
             {isEditing && (
               <Button type="button" variant="secondary" onClick={controller.cancelEdit}>
                 Cancel

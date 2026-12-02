@@ -32,6 +32,9 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
   const testRequest = useRef(0);
   const [testStatus, setTestStatus] = useState<TestStatus>('untested');
   const [testMessage, setTestMessage] = useState<string | null>(null);
+  // The address and username stored for the application being edited. While the form still has both and
+  // no new password, the server keeps the stored connection, so there is nothing new to test.
+  const [stored, setStored] = useState<{ serverIp: string; sshUsername: string } | null>(null);
 
   function showWarning(result: SaveResult) {
     if (result?.warning) toast.push('error', result.warning);
@@ -113,6 +116,7 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
     try {
       const detail = await api.get<Record<string, unknown>>(API.APPLICATIONS.DETAIL(app.id));
       if (thisRequest !== editRequest.current) return;
+      setStored({ serverIp: String(detail.serverIp ?? ''), sshUsername: String(detail.sshUsername ?? '') });
       setForm({
         name: String(detail.name ?? ''),
         serverIp: String(detail.serverIp ?? ''),
@@ -145,6 +149,7 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
     editRequest.current++; // an answer still on its way is no longer wanted
     setLoadingEdit(false);
     setEditingId(null);
+    setStored(null);
     setForm(EMPTY_FORM);
     setFormError(null);
     setTestStatus('untested');
@@ -194,7 +199,15 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
     setShowForm(false);
   }
 
+  const keepsStoredConnection =
+    editingId !== null &&
+    stored !== null &&
+    form.serverIp === stored.serverIp &&
+    form.sshUsername === stored.sshUsername &&
+    form.sshPassword === '';
+
   return {
+    keepsStoredConnection,
     isOpen: showForm || (editingId !== null && !loadingEdit),
     isEditing: editingId !== null,
     values: form,
