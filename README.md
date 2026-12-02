@@ -154,9 +154,9 @@ the check fails.
 The backend uses Palantir Java Format, the frontend Prettier with
 120-character lines. Database migration files are never formatted.
 
-The first formatting of the whole code base is listed in
-`.git-blame-ignore-revs`, so that `git blame` can show who really wrote a
-line. Turn this on once in each clone:
+The two commits that formatted the whole code base changed no behaviour. They are listed in
+`.git-blame-ignore-revs`, so that `git blame` shows who really wrote each line instead of
+pointing at them. Turn this on once in each clone:
 
 ```
 git config blame.ignoreRevsFile .git-blame-ignore-revs
@@ -219,4 +219,4 @@ writing this README; only building the three images was checked.
 | `docs/DECISIONS.md` | Why things are built this way |
 | `docs/HANDOVER.md` | Current state and what to avoid |
 | `docs/DB-OPERATIONS.md` | Running the database in production |
-| `docs/SPEC.md`, `docs/HEALTH-MONITORING.md`, `docs/STATUS-REDESIGN.md` | Design documents. Check the status line at the top; the code is the final authority |
+| `docs/design/` | Design documents (`SPEC.md`, `STATUS-REDESIGN.md`, `HEALTH-MONITORING.md`) | Design documents. Check the status line at the top; the code is the final authority |

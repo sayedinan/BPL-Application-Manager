@@ -1,4 +1,5 @@
-# Bulk formatting commits, skipped by git blame. To use this file once per clone:
+# Commits that only reformatted code (no behaviour change). `git blame` skips them, so each line
+# shows the commit that really wrote it. Turn this on once per clone:
 #   git config blame.ignoreRevsFile .git-blame-ignore-revs
 
 # style: format the frontend with Prettier
