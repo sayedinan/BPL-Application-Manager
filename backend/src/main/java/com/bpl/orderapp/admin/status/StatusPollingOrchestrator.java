@@ -78,6 +78,9 @@ public class StatusPollingOrchestrator {
     private final ApplicationStatusTransitionRepository transitionRepository;
     private final ApplicationMaintenanceRepository maintenanceRepository;
     private final AuditLogReader auditLogReader;
+    // When the held-back alert of each application was sent. Kept in memory: after a restart a second
+    // window on the same offline stretch could send it once more.
+    private final Map<Long, Instant> heldBackAlertSentAt = new ConcurrentHashMap<>();
 
     private final FlapDetector flapDetector = new FlapDetector();
 
@@ -277,9 +280,13 @@ public class StatusPollingOrchestrator {
                 .findById(applicationId)
                 .map(ApplicationStatusStreak::getStreakStartedAt)
                 .orElse(Instant.EPOCH);
-        if (!auditLogReader.offlineAlertWasHeldBack(applicationId, offlineSince)) {
+        // Not again for the same change: a later window on the same offline stretch must stay quiet.
+        Instant alreadyAlerted = heldBackAlertSentAt.getOrDefault(applicationId, Instant.EPOCH);
+        Instant since = offlineSince.isAfter(alreadyAlerted) ? offlineSince : alreadyAlerted;
+        if (!auditLogReader.offlineAlertWasHeldBack(applicationId, since)) {
             return;
         }
+        heldBackAlertSentAt.put(applicationId, Instant.now());
         applicationRepository
                 .findNameById(applicationId)
                 .ifPresent(appName -> notifyExternalTransition(applicationId, appName, false));

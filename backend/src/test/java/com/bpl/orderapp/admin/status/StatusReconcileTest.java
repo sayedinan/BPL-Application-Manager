@@ -273,6 +273,20 @@ class StatusReconcileTest {
     }
 
     @Test
+    void aSecondWindowOnTheSameOfflineStretchDoesNotAlertAgain() {
+        // The held-back change is found only when looking from the start of the offline stretch.
+        when(auditReader.offlineAlertWasHeldBack(ID, START)).thenReturn(true);
+        secondsFromStart = 300; // the first window closes five minutes in
+        poller.notifyIfStillOffline(ID);
+        assertThat(alertCount()).isEqualTo(1);
+
+        secondsFromStart = 600; // a second window closes ten minutes later
+        poller.notifyIfStillOffline(ID);
+
+        assertThat(alertCount()).isEqualTo(1);
+    }
+
+    @Test
     void afterMaintenanceNoAlertIsSentIfItCameBackOnline() {
         when(auditReader.offlineAlertWasHeldBack(ID, START)).thenReturn(true);
         stored = new ApplicationStatusStreak(ID, true, START);
