@@ -2,7 +2,7 @@
 //
 // The page calls this, not the form itself, so that closing the form while a request is running does not
 // forget that it is running.
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { api, ApiError } from '@/api/client';
 import { API } from '@/api/endpoints';
 import { useToast } from '@/components/ui/Toast';
@@ -21,6 +21,9 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
   /** The application being edited, or null for a new one. */
   const [editingId, setEditingId] = useState<number | null>(null);
   const [loadingEdit, setLoadingEdit] = useState(false);
+  // Counts the presses of Edit. Only the answer to the newest press may change the form: an older answer
+  // that arrives late, or one for a form that was closed in the meantime, is dropped.
+  const editRequest = useRef(0);
   const [testStatus, setTestStatus] = useState<TestStatus>('untested');
   const [testMessage, setTestMessage] = useState<string | null>(null);
 
@@ -83,8 +86,10 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
     setTestStatus('untested');
     setLoadingEdit(true);
     setEditingId(app.id);
+    const thisRequest = ++editRequest.current;
     try {
       const detail = await api.get<Record<string, unknown>>(API.APPLICATIONS.DETAIL(app.id));
+      if (thisRequest !== editRequest.current) return;
       setForm({
         name: String(detail.name ?? ''),
         serverIp: String(detail.serverIp ?? ''),
@@ -104,14 +109,17 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
         logScript: String(detail.logScript ?? ''),
       });
     } catch (err) {
+      if (thisRequest !== editRequest.current) return;
       onLoadError(err instanceof ApiError ? err.message : `Failed to load ${app.name} for editing.`);
       setEditingId(null);
     } finally {
-      setLoadingEdit(false);
+      if (thisRequest === editRequest.current) setLoadingEdit(false);
     }
   }
 
   function cancelEdit() {
+    editRequest.current++; // an answer still on its way is no longer wanted
+    setLoadingEdit(false);
     setEditingId(null);
     setForm(EMPTY_FORM);
     setFormError(null);

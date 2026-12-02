@@ -392,3 +392,97 @@ describe('Applications page: editing', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
+
+// Bug #21: pressing Edit on one application and then on another must never leave the first one's data in
+// the form that will be saved. Only the answer to the last press counts.
+describe('Applications page: pressing Edit twice quickly', () => {
+  const two = [
+    { id: 1, name: 'Orders', online: false, startedAt: null, groupName: null },
+    { id: 3, name: 'Shipping', online: false, startedAt: null, groupName: null },
+  ];
+  const answers: Record<number, { ok: (v: object) => void; fail: (e: Error) => void }> = {};
+
+  async function showTwo() {
+    vi.mocked(api.get).mockImplementation((path: string) => {
+      if (path === '/applications') return Promise.resolve(two as never);
+      const id = Number(path.split('/').pop());
+      return new Promise((ok, fail) => (answers[id] = { ok: ok as (v: object) => void, fail }));
+    });
+    await show();
+  }
+  const stored = (name: string) => ({ ...detail, name, serverIp: '192.0.2.77' });
+  const pressEdit = async (name: string) => {
+    fireEvent.click(screen.getByRole('button', { name: `Edit ${name}` }));
+    await flush();
+  };
+  const answer = async (id: number, body: object) => {
+    answers[id]!.ok(body);
+    await flush();
+  };
+
+  it('shows the application pressed last, even if the earlier answer arrives later', async () => {
+    await showTwo();
+    await pressEdit('Orders');
+    await pressEdit('Shipping');
+
+    await answer(3, stored('Shipping'));
+    await answer(1, stored('Orders'));
+
+    expect(field('Name').value).toBe('Shipping');
+  });
+
+  it('keeps the form of the application pressed last when the earlier one fails', async () => {
+    await showTwo();
+    await pressEdit('Orders');
+    await pressEdit('Shipping');
+    await answer(3, stored('Shipping'));
+
+    answers[1]!.fail(new Error('Gone'));
+    await flush();
+
+    expect(field('Name').value).toBe('Shipping');
+    expect(screen.queryByText('Failed to load Orders for editing.')).toBeNull();
+  });
+
+  it('saves to the application pressed last', async () => {
+    await showTwo();
+    await pressEdit('Orders');
+    await pressEdit('Shipping');
+    // The answer for the newest press comes first, the older one arrives late.
+    await answer(3, stored('Shipping'));
+    await answer(1, stored('Orders'));
+    type('SSH Password', 'again');
+    await verify();
+
+    await press(submitButton());
+
+    expect(vi.mocked(api.put).mock.calls[0]![0]).toBe('/applications/3');
+    expect(vi.mocked(api.put).mock.calls[0]![1]).toMatchObject({ name: 'Shipping' });
+  });
+
+  it('does not open an edit that was left behind for a new application', async () => {
+    await showTwo();
+    await pressEdit('Orders');
+
+    await click('+ Add Application');
+    await answer(1, stored('Orders'));
+
+    expect(dialog().getByText('New Application')).toBeTruthy();
+    expect(field('Name').value).toBe('');
+  });
+
+  it('does not open an edit once the list is shown again', async () => {
+    await showTwo();
+    await pressEdit('Orders');
+    await click('+ Add Application');
+    await click('Close', dialog());
+
+    await answer(1, stored('Orders'));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Edit Orders' })).toBeTruthy();
+    // The late answer must not wait to fill the next New form.
+    await click('+ Add Application');
+    expect(field('Name').value).toBe('');
+  });
+});
