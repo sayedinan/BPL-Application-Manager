@@ -37,9 +37,12 @@ see [coverage before and after](refactor/baseline.md#after-stage-2a-2026-12-01).
 
 See [refactor/FOUND-BUGS.md](refactor/FOUND-BUGS.md). Look first at:
 
-- **#7:** a fresh clone does not start until `backend/data` is created.
-- **#3:** the health check reports `DOWN` when mail is not configured (seen with
-  the local dev profile; production not tried).
+- As of 2026-12-02, all recorded bugs are fixed except four that need the owner's decision:
+  **#3** (the health check reports `DOWN` when mail is not configured), **#13** (days with 23 or 25
+  hours get 24 bars; changes the response shape), **#20** (one temporary password at a time, no reset
+  screen) and **#25** (the password must be typed again to save an application). #27 is not a bug.
+- The fixes of #1, #2, #6, #7, #9-#12, #14-#19, #24, #26, #28-#30 are pushed but not yet deployed
+  to staging.
 
 ## Open security item
 

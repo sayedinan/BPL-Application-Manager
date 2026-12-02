@@ -64,6 +64,7 @@ export function useLogFeed(
         if (source === 'application') {
           const rows = await api.get<LogLineRow[]>(API.APPLICATIONS.LOGS(selectedAppId as number));
           if (!cancelled) {
+            setHistoryError(null);
             const newest = Math.max(0, ...rows.map((r) => r.line_number));
             const liveLater = liveWhileLoading.current.lines.filter((l) => l.number === null || l.number > newest);
             setLines(latestLines([...rows.map((r) => r.content), ...liveLater.map((l) => l.content)]));
@@ -73,6 +74,7 @@ export function useLogFeed(
             `${API.AUDIT_LOGS}?page=0&size=${AUDIT_PAGE_SIZE}`,
           );
           if (!cancelled) {
+            setHistoryError(null);
             // Server returns newest first; the viewer reads oldest to newest and follows the bottom.
             const stored = res.items.slice().reverse();
             const liveLater = liveWhileLoading.current.rows.filter(
