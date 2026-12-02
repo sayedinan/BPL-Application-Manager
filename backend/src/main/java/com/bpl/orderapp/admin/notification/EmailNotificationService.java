@@ -101,13 +101,12 @@ public class EmailNotificationService implements Notifier {
 
         // A custom message replaces only the headline. The details table is always included, so the
         // custom text does not need to repeat those facts.
-        if (customMessage != null) {
-            headline = NotificationMessageTemplates.substitute(
-                    customMessage, appName, actorUsername, actorRole, timestamp);
-        }
+        String headlineHtml = customMessage != null
+                ? RichEmailText.render(customMessage, appName, actorUsername, actorRole, timestamp)
+                : EmailHtmlTemplate.escape(headline);
 
         String callToAction = urgent ? "Please investigate." : null;
-        String html = EmailHtmlTemplate.render(urgent, headline, detailRows, flapNote, callToAction);
+        String html = EmailHtmlTemplate.renderWithHtmlHeadline(urgent, headlineHtml, detailRows, flapNote, callToAction);
         sendToAll(recipients, subject, html);
     }
 

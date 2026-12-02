@@ -40,6 +40,12 @@ final class EmailHtmlTemplate {
      * @param callToAction a closing request in the accent colour, or {@code null}
      */
     static String render(boolean urgent, String headline, String detailRowsHtml, String flapNote, String callToAction) {
+        return renderWithHtmlHeadline(urgent, escape(headline), detailRowsHtml, flapNote, callToAction);
+    }
+
+    /** Like {@link #render}, but {@code headlineHtml} is already safe HTML, made with {@link RichEmailText}. */
+    static String renderWithHtmlHeadline(
+            boolean urgent, String headlineHtml, String detailRowsHtml, String flapNote, String callToAction) {
         String accent = urgent ? COLOR_URGENT : COLOR_ROUTINE;
         String badge = urgent ? "⚠️ ALERT" : "WATCHTOWER NOTIFICATION";
 
@@ -59,7 +65,7 @@ final class EmailHtmlTemplate {
         html.append("<p style=\"margin:0 0 16px 0;font-size:16px;color:")
                 .append(COLOR_TEXT)
                 .append(";font-weight:bold;\">")
-                .append(escape(headline))
+                .append(headlineHtml)
                 .append("</p>");
         html.append("<table style=\"font-size:14px;border-collapse:collapse;width:100%;\">")
                 .append(detailRowsHtml)
@@ -87,7 +93,7 @@ final class EmailHtmlTemplate {
         return html.toString();
     }
 
-    private static String escape(String value) {
+    static String escape(String value) {
         if (value == null) {
             return "";
         }
