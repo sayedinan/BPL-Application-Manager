@@ -371,6 +371,55 @@ describe('Applications page: editing', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  // Bug #25: the server keeps the stored password when none is sent, so nothing needs testing again
+  // while the address, the username and the password are left as they are.
+  describe('without retyping the password', () => {
+    const save = () => dialog().getByRole<HTMLButtonElement>('button', { name: /^Save/ });
+
+    it('saves changes that do not touch the connection, sending no password', async () => {
+      await openEdit();
+      type('Start Script', 'start v2');
+
+      expect(save().disabled).toBe(false);
+      await press(save());
+
+      expect(api.post).not.toHaveBeenCalled();
+      expect(api.put).toHaveBeenCalledWith(
+        '/applications/1',
+        expect.objectContaining({ startScript: 'start v2', sshPassword: undefined, sshHostKeyFingerprint: undefined }),
+      );
+    });
+
+    it('asks for a test again once the address is changed', async () => {
+      await openEdit();
+      type('Server IP', '192.0.2.77');
+
+      expect(save().disabled).toBe(true);
+    });
+
+    it('asks for a test again once the username is changed', async () => {
+      await openEdit();
+      type('SSH Username', 'someone-else');
+
+      expect(save().disabled).toBe(true);
+    });
+
+    it('asks for a test again once a password is typed', async () => {
+      await openEdit();
+      type('SSH Password', 'new-secret');
+
+      expect(save().disabled).toBe(true);
+    });
+
+    it('is allowed again when the address is put back and the password cleared', async () => {
+      await openEdit();
+      type('Server IP', '192.0.2.77');
+      type('Server IP', '192.0.2.5');
+
+      expect(save().disabled).toBe(false);
+    });
+  });
+
   it('can be cancelled, and then adding starts empty', async () => {
     await openEdit();
 
@@ -658,8 +707,10 @@ describe('Applications page: answers that arrive late', () => {
 
       await test.ok({ status: 'CONFIRM_HOST_KEY', fingerprint: 'SHA256:old-server' });
 
+      // The late answer was for the New form: the Edit form shows no result of it. (Saving without a test
+      // is allowed there for another reason: the connection is the stored one.)
       expect(field('SSH Host Key Fingerprint').value).toBe('');
-      expect(needsTest()).toBeTruthy();
+      expect(dialog().queryByText(/Verified/)).toBeNull();
     });
   });
 
