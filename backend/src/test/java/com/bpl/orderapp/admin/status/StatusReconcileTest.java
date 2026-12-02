@@ -15,6 +15,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.bpl.orderapp.admin.application.ApplicationRepository;
+import com.bpl.orderapp.admin.audit.AuditLogReader;
 import com.bpl.orderapp.admin.audit.AuditWriter;
 import com.bpl.orderapp.admin.health.HealthCheckService;
 import com.bpl.orderapp.admin.health.HealthDecision;
@@ -58,6 +59,7 @@ class StatusReconcileTest {
     private final ApplicationStatusStreakRepository streaks = mock(ApplicationStatusStreakRepository.class);
     private final ApplicationStatusTransitionRepository transitions = mock(ApplicationStatusTransitionRepository.class);
     private final ApplicationMaintenanceRepository maintenance = mock(ApplicationMaintenanceRepository.class);
+    private final AuditLogReader auditReader = mock(AuditLogReader.class);
 
     /** The stored current state; null while there is none yet. */
     private ApplicationStatusStreak stored;
@@ -88,6 +90,7 @@ class StatusReconcileTest {
                 streaks,
                 transitions,
                 maintenance,
+                auditReader,
                 mock(PlatformTransactionManager.class));
         stored = new ApplicationStatusStreak(ID, false, START);
 
@@ -261,15 +264,43 @@ class StatusReconcileTest {
     }
 
     @Test
-    void afterMaintenanceAnAlertIsSentOnlyIfStillOffline() {
-        poller.notifyIfStillOffline(ID);
-        verifyAlerted(notifier, LifecycleEventType.EXTERNAL_OFFLINE, null);
+    void afterMaintenanceAnAlertIsSentIfItWasHeldBackAndTheApplicationIsStillOffline() {
+        when(auditReader.offlineAlertWasHeldBack(ID, START)).thenReturn(true);
 
-        Mockito.clearInvocations(notifier);
+        poller.notifyIfStillOffline(ID);
+
+        verifyAlerted(notifier, LifecycleEventType.EXTERNAL_OFFLINE, null);
+    }
+
+    @Test
+    void afterMaintenanceNoAlertIsSentIfItCameBackOnline() {
+        when(auditReader.offlineAlertWasHeldBack(ID, START)).thenReturn(true);
         stored = new ApplicationStatusStreak(ID, true, START);
+
         poller.notifyIfStillOffline(ID);
 
         verifyNoInteractions(notifier);
+    }
+
+    /** It was already offline when the window opened, or someone stopped it from the dashboard. */
+    @Test
+    void afterMaintenanceNoAlertIsSentIfNothingWasHeldBack() {
+        when(auditReader.offlineAlertWasHeldBack(ID, START)).thenReturn(false);
+
+        poller.notifyIfStillOffline(ID);
+
+        verifyNoInteractions(notifier);
+    }
+
+    @Test
+    void theHeldBackAlertIsLookedForSinceTheCurrentOfflineStretchBegan() {
+        Instant offlineSince = START.plusSeconds(500);
+        stored = new ApplicationStatusStreak(ID, false, offlineSince);
+        when(auditReader.offlineAlertWasHeldBack(ID, offlineSince)).thenReturn(true);
+
+        poller.notifyIfStillOffline(ID);
+
+        verifyAlerted(notifier, LifecycleEventType.EXTERNAL_OFFLINE, null);
     }
 
     @Test

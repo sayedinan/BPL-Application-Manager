@@ -46,7 +46,8 @@ final class FlapDetector {
     }
 
     /** Counts one change of this application, which happened at {@code now}, and says what to do. */
-    Verdict record(Long applicationId, Instant now) {
+    // One at a time: the maintenance thread and a health-check thread can both count changes of one application.
+    synchronized Verdict record(Long applicationId, Instant now) {
         Deque<Instant> history = transitionHistory.computeIfAbsent(applicationId, k -> new ArrayDeque<>());
         boolean wasFlapping = currentlyFlapping.contains(applicationId);
         Instant previousTransition = history.peekLast();

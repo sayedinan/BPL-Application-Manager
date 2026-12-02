@@ -1,6 +1,7 @@
 package com.bpl.orderapp.admin.status;
 
 import com.bpl.orderapp.admin.application.ApplicationRepository;
+import com.bpl.orderapp.admin.audit.AuditLogReader;
 import com.bpl.orderapp.admin.audit.AuditWriter;
 import com.bpl.orderapp.admin.health.HealthCheckService;
 import com.bpl.orderapp.admin.health.HealthDecision;
@@ -76,6 +77,7 @@ public class StatusPollingOrchestrator {
     private final ApplicationStatusStreakRepository streakRepository;
     private final ApplicationStatusTransitionRepository transitionRepository;
     private final ApplicationMaintenanceRepository maintenanceRepository;
+    private final AuditLogReader auditLogReader;
 
     private final FlapDetector flapDetector = new FlapDetector();
 
@@ -99,8 +101,10 @@ public class StatusPollingOrchestrator {
             ApplicationStatusStreakRepository streakRepository,
             ApplicationStatusTransitionRepository transitionRepository,
             ApplicationMaintenanceRepository maintenanceRepository,
+            AuditLogReader auditLogReader,
             PlatformTransactionManager transactionManager) {
         this.transaction = new TransactionTemplate(transactionManager);
+        this.auditLogReader = auditLogReader;
         this.maintenanceRepository = maintenanceRepository;
         this.streakRepository = streakRepository;
         this.transitionRepository = transitionRepository;
@@ -265,6 +269,15 @@ public class StatusPollingOrchestrator {
      */
     public void notifyIfStillOffline(Long applicationId) {
         if (isOnline(applicationId)) {
+            return;
+        }
+        // Only an outside change to offline during the window had its alert held back. An application
+        // that was already offline, or stopped from the dashboard, has nothing to announce.
+        Instant offlineSince = streakRepository
+                .findById(applicationId)
+                .map(ApplicationStatusStreak::getStreakStartedAt)
+                .orElse(Instant.EPOCH);
+        if (!auditLogReader.offlineAlertWasHeldBack(applicationId, offlineSince)) {
             return;
         }
         applicationRepository
