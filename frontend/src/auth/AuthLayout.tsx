@@ -23,7 +23,10 @@ export function AuthLayout({ children }: { children: ReactNode }): JSX.Element {
         <div className="absolute right-4 top-4">
           <ThemeToggle />
         </div>
-        <Logo className="mb-6 h-28 w-28 lg:hidden" />
+        {/* Wrapper hides it: lg:hidden on the img itself loses to Logo's dark:block. */}
+        <div className="mb-6 lg:hidden">
+          <Logo className="h-28 w-28" />
+        </div>
         <div className="w-full max-w-sm animate-fade-in rounded-2xl border border-rule bg-panel p-6 shadow-hero dark:shadow-card-dark sm:p-8">
           {children}
         </div>
