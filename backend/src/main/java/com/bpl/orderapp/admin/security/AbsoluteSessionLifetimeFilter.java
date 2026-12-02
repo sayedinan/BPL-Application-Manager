@@ -47,10 +47,8 @@ public class AbsoluteSessionLifetimeFilter extends OncePerRequestFilter {
         if (session != null) {
             long ageMillis = clock.millis() - session.getCreationTime();
             if (ageMillis > MAX_SESSION_AGE.toMillis()) {
-                log.info(
-                        "Session {} exceeded the {}-day absolute lifetime; invalidating",
-                        session.getId(),
-                        MAX_SESSION_AGE.toDays());
+                // The session id is not logged: while the session lives, it works like a password.
+                log.info("A session exceeded the {}-day absolute lifetime; invalidating", MAX_SESSION_AGE.toDays());
                 session.invalidate();
             }
         }
