@@ -1,5 +1,5 @@
 // The Users page: loads the accounts and deletes them. The table and the dialogs are in `users/`.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '@/api/client';
 import { API } from '@/api/endpoints';
 import { useAuth } from '@/auth/AuthContext';
@@ -22,7 +22,9 @@ export function UsersPage(): JSX.Element {
   const [users, setUsers] = useState<User[]>([]);
   const [applications, setApplications] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // Kept apart: a reload that succeeds must not hide that a deletion failed.
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Which dialog is open, and for whom.
   const [showForm, setShowForm] = useState(false);
@@ -35,6 +37,11 @@ export function UsersPage(): JSX.Element {
   const [creating, setCreating] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
 
+  // Counts the dialogs opened so far. An answer that arrives late closes its own dialog only: not one
+  // that was opened since.
+  const formSession = useRef(0);
+  const editSession = useRef(0);
+
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [createdResult, setCreatedResult] = useState<CreatedUser | null>(null);
 
@@ -42,9 +49,9 @@ export function UsersPage(): JSX.Element {
     try {
       const list = await api.get<User[]>(API.USERS.LIST);
       setUsers(list);
-      setError(null);
+      setLoadError(null);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to load users.');
+      setLoadError(err instanceof ApiError ? err.message : 'Failed to load users.');
     } finally {
       setLoading(false);
     }
@@ -70,7 +77,7 @@ export function UsersPage(): JSX.Element {
     if (currentUser && user.id === currentUser.id) {
       // Defense in depth — the backend also rejects this
       // (SELF_DELETE_FORBIDDEN), but no point round-tripping.
-      setError('You cannot delete your own account.');
+      setActionError('You cannot delete your own account.');
       return;
     }
     setPendingDelete(user);
@@ -79,18 +86,21 @@ export function UsersPage(): JSX.Element {
   async function confirmDelete() {
     if (!pendingDelete) return;
     const user = pendingDelete;
+    setActionError(null);
     setDeletingId(user.id);
     try {
       await api.delete(API.USERS.DELETE(user.id));
       await loadUsers();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : `Failed to delete ${user.username}.`);
+      setActionError(err instanceof ApiError ? err.message : `Failed to delete ${user.username}.`);
     } finally {
       setDeletingId(null);
       setPendingDelete(null);
     }
   }
 
+  const thisFormSession = formSession.current;
+  const thisEditSession = editSession.current;
   const appNameById = new Map(applications.map((a) => [a.id, a.name]));
   // Looked up each time, so that the open dialog shows the latest reload of the list.
   const detailsUser = detailsUserId !== null ? (users.find((u) => u.id === detailsUserId) ?? null) : null;
@@ -100,10 +110,20 @@ export function UsersPage(): JSX.Element {
       <PageHeader
         title="Users"
         description="Manage accounts, roles, and application assignments."
-        actions={<Button onClick={() => setShowForm(true)}>+ Add User</Button>}
+        actions={
+          <Button
+            onClick={() => {
+              formSession.current += 1;
+              setShowForm(true);
+            }}
+          >
+            + Add User
+          </Button>
+        }
       />
 
-      {error && <Alert className="mb-4">{error}</Alert>}
+      {loadError && <Alert className="mb-4">{loadError}</Alert>}
+      {actionError && <Alert className="mb-4">{actionError}</Alert>}
 
       {createdResult && <CreatedPasswordCard result={createdResult} onDismiss={() => setCreatedResult(null)} />}
 
@@ -115,7 +135,7 @@ export function UsersPage(): JSX.Element {
           onClose={() => setShowForm(false)}
           onCreated={async (created) => {
             setCreatedResult(created);
-            setShowForm(false);
+            if (formSession.current === thisFormSession) setShowForm(false);
             await loadUsers();
           }}
         />
@@ -132,7 +152,10 @@ export function UsersPage(): JSX.Element {
           appNameById={appNameById}
           deletingId={deletingId}
           onView={(user) => setDetailsUserId(user.id)}
-          onEdit={setEditingUser}
+          onEdit={(user) => {
+            editSession.current += 1;
+            setEditingUser(user);
+          }}
           onDelete={handleDelete}
         />
       )}
@@ -165,7 +188,7 @@ export function UsersPage(): JSX.Element {
           onSavingChange={setSavingEdit}
           onClose={() => setEditingUser(null)}
           onSaved={async () => {
-            setEditingUser(null);
+            if (editSession.current === thisEditSession) setEditingUser(null);
             await loadUsers();
           }}
         />

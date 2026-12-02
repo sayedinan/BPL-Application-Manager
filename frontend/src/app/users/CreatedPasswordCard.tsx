@@ -7,6 +7,21 @@ export interface CreatedUser {
   temporaryPassword: string;
 }
 
+/** The older way to copy. Whether it worked is what it returns; browsers may refuse it too. */
+function copyWithTextArea(text: string): boolean {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  document.body.appendChild(ta);
+  try {
+    ta.select();
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    document.body.removeChild(ta);
+  }
+}
+
 /**
  * The temporary password of a new account. The server sends it only once, so it can be copied here and
  * cannot be shown again after this card is dismissed.
@@ -19,21 +34,19 @@ export function CreatedPasswordCard({
   onDismiss: () => void;
 }): JSX.Element {
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
 
   async function handleCopyTempPassword() {
+    let done = true;
     try {
       await navigator.clipboard.writeText(result.temporaryPassword);
     } catch {
       // Fallback if the clipboard API is blocked
-      const ta = document.createElement('textarea');
-      ta.value = result.temporaryPassword;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
+      done = copyWithTextArea(result.temporaryPassword);
     }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setCopyFailed(!done);
+    setCopied(done);
+    if (done) setTimeout(() => setCopied(false), 2000);
   }
 
   return (
@@ -53,6 +66,9 @@ export function CreatedPasswordCard({
           Dismiss
         </Button>
       </div>
+      {copyFailed && (
+        <p className="mt-2 text-sm text-danger">Could not copy. Select the password above and copy it by hand.</p>
+      )}
     </Card>
   );
 }
