@@ -148,10 +148,9 @@ without a review after each, stopping only when a decision is needed.
 
 1. The owner looks over staging; Claude has viewed the main pages.
 2. Stage 4, the final check. Stages 1 to 3 are done and every batch was reviewed.
-   Staging runs `d561803` (the frontend container was replaced; the backend still
-   runs `92b9cd7`, whose code is the same apart from comments). **Ask the owner
-   about found bug #21**: it can overwrite one application with another one's
-   settings. What is left: the small review items below, and a real beginner
+   Staging's frontend has the fix for found bug #21 (see the deployment note
+   above; the backend still runs `92b9cd7`, whose code is the same apart from
+   comments). What is left: the small review items below, and a real beginner
    following the guides, which Claude cannot do.
 
 ## Small review items still open
