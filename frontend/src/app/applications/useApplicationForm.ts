@@ -24,6 +24,12 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
   // Counts the presses of Edit. Only the answer to the newest press may change the form: an older answer
   // that arrives late, or one for a form that was closed in the meantime, is dropped.
   const editRequest = useRef(0);
+  // Counts the forms that have been opened or closed. A save started in one form must not close, reset or
+  // blame the form that is open when its answer arrives.
+  const formSession = useRef(0);
+  // Counts the connection tests, and changes when a test no longer fits the form: a new address,
+  // username or password, or another form. Only the answer to the newest test of the current form counts.
+  const testRequest = useRef(0);
   const [testStatus, setTestStatus] = useState<TestStatus>('untested');
   const [testMessage, setTestMessage] = useState<string | null>(null);
 
@@ -31,10 +37,17 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
     if (result?.warning) toast.push('error', result.warning);
   }
 
+  /** A different form is now (or no longer) open: answers still on their way belong to the old one. */
+  function startNewFormSession() {
+    formSession.current++;
+    testRequest.current++;
+  }
+
   function updateField<K extends keyof FormState>(key: K, value: FormState[K]) {
     // A fingerprint belongs to one server: a new address has to show its own.
     setForm((f) => ({ ...f, [key]: value, ...(key === 'serverIp' ? { sshHostKeyFingerprint: '' } : {}) }));
     if (key === 'serverIp' || key === 'sshUsername' || key === 'sshPassword') {
+      testRequest.current++; // a test of the old details says nothing about the new ones
       setTestStatus('untested');
     }
   }
@@ -47,15 +60,21 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
       return;
     }
     setSubmitting(true);
+    const session = formSession.current;
     try {
       const saved = await api.post<SaveResult>(API.APPLICATIONS.CREATE, { ...form });
       showWarning(saved);
-      setForm(EMPTY_FORM);
-      setShowForm(false);
-      setTestStatus('untested');
+      if (session === formSession.current) {
+        startNewFormSession();
+        setForm(EMPTY_FORM);
+        setShowForm(false);
+        setTestStatus('untested');
+      }
       await reloadList();
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : 'Failed to create application.');
+      if (session === formSession.current) {
+        setFormError(err instanceof ApiError ? err.message : 'Failed to create application.');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -64,6 +83,7 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
   async function handleTestConnection() {
     setTestStatus('testing');
     setTestMessage(null);
+    const thisTest = ++testRequest.current;
     try {
       const result = await api.post<{ status: string; fingerprint?: string }>(API.APPLICATIONS.TEST_CONNECTION, {
         serverIp: form.serverIp,
@@ -71,9 +91,11 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
         sshPassword: form.sshPassword,
         sshHostKeyFingerprint: form.sshHostKeyFingerprint || undefined,
       });
+      if (thisTest !== testRequest.current) return;
       if (result.fingerprint) updateField('sshHostKeyFingerprint', result.fingerprint);
       setTestStatus(result.status === 'CONFIRM_HOST_KEY' ? 'confirm' : 'verified');
     } catch (err) {
+      if (thisTest !== testRequest.current) return;
       setTestStatus('failed');
       setTestMessage(err instanceof ApiError ? err.message : 'Connection failed.');
     }
@@ -81,6 +103,7 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
 
   async function handleEditClick(app: ApplicationSummary) {
     if (app.online) return;
+    startNewFormSession();
     setFormError(null);
     setShowForm(false);
     setTestStatus('untested');
@@ -118,6 +141,7 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
   }
 
   function cancelEdit() {
+    startNewFormSession();
     editRequest.current++; // an answer still on its way is no longer wanted
     setLoadingEdit(false);
     setEditingId(null);
@@ -135,6 +159,7 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
       return;
     }
     setSubmitting(true);
+    const session = formSession.current;
     try {
       const saved = await api.put<SaveResult>(API.APPLICATIONS.UPDATE(editingId), {
         ...form,
@@ -144,12 +169,14 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
         sshHostKeyFingerprint: form.sshHostKeyFingerprint || undefined,
       });
       showWarning(saved);
-      cancelEdit();
+      if (session === formSession.current) cancelEdit();
       await reloadList();
     } catch (err) {
-      setFormError(
-        err instanceof ApiError ? err.message : 'Failed to update application. It may no longer be offline.',
-      );
+      if (session === formSession.current) {
+        setFormError(
+          err instanceof ApiError ? err.message : 'Failed to update application. It may no longer be offline.',
+        );
+      }
     } finally {
       setSubmitting(false);
     }
@@ -157,6 +184,7 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
 
   function openNew() {
     if (editingId !== null) cancelEdit();
+    startNewFormSession();
     setShowForm(true);
   }
 
