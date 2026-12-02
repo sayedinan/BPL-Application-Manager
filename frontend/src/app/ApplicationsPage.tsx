@@ -1,6 +1,6 @@
 // The Applications page: the list, deleting, and which dialog is open. The form, the table and the
 // other parts are in `applications/`.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '@/api/client';
 import { API } from '@/api/endpoints';
 import { Alert } from '@/components/ui/Alert';
@@ -23,17 +23,23 @@ export function ApplicationsPage(): JSX.Element {
   const [pendingDelete, setPendingDelete] = useState<ApplicationSummary | null>(null);
   const [healthApp, setHealthApp] = useState<ApplicationSummary | null>(null);
   const [groupApp, setGroupApp] = useState<ApplicationSummary | null>(null);
+  const latestLoad = useRef(0);
   const form = useApplicationForm(loadApplications, setListError);
 
   async function loadApplications() {
+    // Loads can overlap (for example one after a save and one after a deletion). Only the answer of the
+    // newest one is shown: an older answer that arrives last would bring back a list that is out of date.
+    const thisLoad = ++latestLoad.current;
     try {
       const list = await api.get<ApplicationSummary[]>(API.APPLICATIONS.LIST);
+      if (thisLoad !== latestLoad.current) return;
       setApps(list);
       setListError(null);
     } catch (err) {
+      if (thisLoad !== latestLoad.current) return;
       setListError(err instanceof ApiError ? err.message : 'Failed to load applications.');
     } finally {
-      setLoading(false);
+      if (thisLoad === latestLoad.current) setLoading(false);
     }
   }
 

@@ -1,5 +1,5 @@
 // What the Applications page shows and what it sends to the server.
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApplicationsPage } from '@/app/ApplicationsPage';
@@ -489,6 +489,34 @@ describe('Applications page: pressing Edit twice quickly', () => {
 
 // Bugs #22 and #23: an answer that arrives after the form has changed or closed must not touch the form
 // that is open by then.
+describe('Applications page: two list loads at once', () => {
+  it('shows the list of the newer load, even when the older answer arrives last', async () => {
+    const listCalls: Array<(list: unknown) => void> = [];
+    vi.mocked(api.get).mockImplementation((path: string) => {
+      if (path !== '/applications') return Promise.resolve(detail as never);
+      // The first load (opening the page) is answered at once, the second one (after saving a group)
+      // is held back, and the third one (after the deletion) is answered at once with the newest list.
+      const call = listCalls.length + 1;
+      listCalls.push(() => {});
+      if (call === 1) return Promise.resolve(apps as never);
+      if (call === 2) return new Promise((resolve) => (listCalls[1] = resolve));
+      return Promise.resolve([apps[1]] as never);
+    });
+    await show();
+    await click('Group for Orders');
+    type('Group name', 'Retail');
+    await click('Save', dialog());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await click('Delete Orders');
+    await click('Delete', dialog());
+
+    await act(async () => listCalls[1]!(apps));
+
+    expect(screen.queryByRole('button', { name: 'Delete Orders' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Delete Billing' })).toBeTruthy();
+  });
+});
+
 describe('Applications page: answers that arrive late', () => {
   /** The next request to Watchtower is held back until the test answers it. */
   function holdNextPost() {
