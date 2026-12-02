@@ -52,6 +52,27 @@ class FlapDetectorTest {
         assertThat(at(1, 900).note()).isNull();
     }
 
+    /** The maintenance thread and a health-check thread can count changes of one application together. */
+    @Test
+    void countingFromSeveralThreadsAtOnceDoesNotBreak() throws Exception {
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(8);
+        try {
+            java.util.List<java.util.concurrent.Future<?>> jobs = new java.util.ArrayList<>();
+            for (int thread = 0; thread < 8; thread++) {
+                jobs.add(pool.submit(() -> {
+                    for (int i = 0; i < 20_000; i++) {
+                        detector.record(1L, START.plusSeconds(i % 60));
+                    }
+                }));
+            }
+            for (java.util.concurrent.Future<?> job : jobs) {
+                job.get(); // rethrows anything a thread threw
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
     @Test
     void anOrdinaryAlertHasNoNote() {
         assertThat(at(1, 0).note()).isNull();

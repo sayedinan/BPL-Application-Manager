@@ -19,7 +19,8 @@ import org.springframework.mock.web.MockHttpSession;
 class AbsoluteSessionLifetimeFilterTest {
 
     private static MockHttpSession run(Duration sessionAge, boolean withSession) throws Exception {
-        MockHttpSession session = new MockHttpSession();
+        // A long id: Spring's default ids are small numbers that other log lines could contain.
+        MockHttpSession session = new MockHttpSession(null, "session-id-0123456789abcdef");
         // The session was created "now"; the filter's clock is sessionAge later.
         Clock later =
                 Clock.fixed(Instant.ofEpochMilli(session.getCreationTime()).plus(sessionAge), ZoneOffset.UTC);

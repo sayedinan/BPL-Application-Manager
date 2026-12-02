@@ -143,15 +143,17 @@ public class WebSocketAccessInterceptor implements ChannelInterceptor {
         if (destination.startsWith("/topic/application-logs/")) {
             String idPart = destination.substring("/topic/application-logs/".length());
             Long applicationId = TopicAccess.applicationId(idPart);
+            // Counted under the number itself: "007" and "+7" are application 7 as well.
+            String topicKey = applicationId.toString();
             topicAccess.requireLogs(applicationId, role, username);
             // Each connection counts once, so nobody can use up the limit by subscribing repeatedly.
-            if (subscriptionRepository.existsBySessionIdAndTopicKey(sessionId, idPart)) {
+            if (subscriptionRepository.existsBySessionIdAndTopicKey(sessionId, topicKey)) {
                 throw new MessageDeliveryException("Already subscribed to this application's logs");
             }
-            long appCount = subscriptionRepository.countByTopicKey(idPart);
+            long appCount = subscriptionRepository.countByTopicKey(topicKey);
             if (appCount >= maxPerApplication)
                 throw new MessageDeliveryException("Per-application subscriber limit reached");
-            subscriptionRepository.save(new WebSocketSubscription(sessionId, subscriptionId, idPart));
+            subscriptionRepository.save(new WebSocketSubscription(sessionId, subscriptionId, topicKey));
             events.publishEvent(new LogViewerEvent(applicationId, true));
             return;
         }

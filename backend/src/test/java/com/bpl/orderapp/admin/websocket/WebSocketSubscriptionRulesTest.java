@@ -136,6 +136,15 @@ class WebSocketSubscriptionRulesTest {
         verify(subscriptions, never()).save(any());
     }
 
+    /** "007" and "+7" are application 7: they must not get a separate count, or slip past the limits. */
+    @Test
+    void anotherSpellingOfTheNumberIsTheSameLog() {
+        when(subscriptions.existsBySessionIdAndTopicKey("s1", "7")).thenReturn(true);
+
+        assertRefused("sys", "/topic/application-logs/007", "Already subscribed to this application's logs");
+        assertRefused("sys", "/topic/application-logs/+7", "Already subscribed to this application's logs");
+    }
+
     @Test
     void eachApplicationLogHasALimitOfFiftyViewers() {
         when(subscriptions.countByTopicKey("7")).thenReturn(49L, 50L);

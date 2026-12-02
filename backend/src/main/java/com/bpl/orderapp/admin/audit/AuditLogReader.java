@@ -51,7 +51,7 @@ public class AuditLogReader {
         return new Page(items, total);
     }
 
-    /** When the application was last started, if ever. */
+    /** When the application was last started successfully, if ever. */
     @Transactional(readOnly = true)
     public Optional<Instant> lastStartedAt(Long applicationId) {
         CriteriaBuilder cb = em.getCriteriaBuilder();
@@ -60,9 +60,29 @@ public class AuditLogReader {
         query.select(root.<Instant>get("timestamp"))
                 .where(
                         cb.equal(root.get("targetApplicationId"), applicationId),
-                        cb.equal(root.get("actionType"), "START_APPLICATION"))
+                        cb.equal(root.get("actionType"), "START_APPLICATION"),
+                        cb.equal(root.get("result"), "SUCCESS"))
                 .orderBy(cb.desc(root.get("timestamp")));
         return em.createQuery(query).setMaxResults(1).getResultList().stream().findFirst();
+    }
+
+    /**
+     * Whether an "offline" alert was held back for this application since the given time: an
+     * outside change to offline that was recorded while a maintenance window was open.
+     */
+    @Transactional(readOnly = true)
+    public boolean offlineAlertWasHeldBack(Long applicationId, Instant since) {
+        CriteriaBuilder cb = em.getCriteriaBuilder();
+        CriteriaQuery<AuditLog> query = cb.createQuery(AuditLog.class);
+        Root<AuditLog> root = query.from(AuditLog.class);
+        query.select(root)
+                .where(
+                        cb.equal(root.get("targetApplicationId"), applicationId),
+                        cb.equal(root.get("actionType"), "APPLICATION_OFFLINE"),
+                        cb.greaterThanOrEqualTo(root.<Instant>get("timestamp"), since));
+        return em.createQuery(query).getResultList().stream()
+                .anyMatch(entry -> entry.getDetail() != null
+                        && Boolean.TRUE.equals(entry.getDetail().get("maintenance")));
     }
 
     private static Predicate[] filters(
