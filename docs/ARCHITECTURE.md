@@ -145,8 +145,9 @@ in `StartStopAction`. The browser side is `handleStartStop` in `app/dashboard/us
 7. Pause scheduled status checks for this application (`pauseFor`).
 8. Connect over SSH, checking the saved host key fingerprint, and run the script
    with a 120 second limit. Then always resume checks (`resumeFor`).
-9. If the script fails: audit the failure and return `502` with
-   `SSH_COMMAND_FAILED`.
+9. If the script fails (or SSH cannot connect, or its exit code is not 0): forget who
+   asked (`clearExpectedAction`), audit the failure, and return `502` with
+   `SSH_COMMAND_FAILED`. No notification is sent.
 10. **A successful script is not enough.** Check health about every second until
     the expected state appears: up to 60 seconds for start, 15 for stop.
 11. If not confirmed: audit `STATUS_CONFIRMATION_TIMEOUT` and return an error.
