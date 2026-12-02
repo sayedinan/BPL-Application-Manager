@@ -44,15 +44,10 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 # temp dirs at startup as a non-root user without this.
 
 RUN mkdir -p /var/cache/nginx/client_temp /var/cache/nginx/proxy_temp \
-
              /var/cache/nginx/fastcgi_temp /var/cache/nginx/uwsgi_temp \
-
              /var/cache/nginx/scgi_temp && \
-
     chown -R nginx:nginx /var/cache/nginx /usr/share/nginx/html \
-
              /etc/nginx/conf.d/default.conf && \
-
     touch /var/run/nginx.pid && chown nginx:nginx /var/run/nginx.pid
 
 # nginx:alpine ships as the `nginx` user (uid 101).

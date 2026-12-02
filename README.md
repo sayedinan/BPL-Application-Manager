@@ -25,14 +25,9 @@ You do not install a database. SQLite creates its file on the first start, but
 
 ## Run it on your computer
 
-**Once, on a new copy of the project,** create the database folder. This command
-works in PowerShell and in a Linux or macOS shell:
-
-```
-mkdir backend/data
-```
-
-Without it the backend stops with `path to './data/bpl.db': ... does not exist`.
+The database folder `backend/data` is created for you when you start the backend with
+`./gradlew bootRun`. (If you start the backend another way and see
+`path to './data/bpl.db': ... does not exist`, run `mkdir backend/data` first.)
 
 You need two terminals, both starting in the project folder.
 
@@ -211,7 +206,7 @@ writing this README; only building the three images was checked.
 | The same message with another length | Use a key of at least 32 characters. The test command does not check the length |
 | Port 8080 already in use | Stop that program if it is yours. Otherwise set `SERVER_PORT` to a free port and change both proxy targets in `frontend/vite.config.ts` to match. Do not commit that change |
 | The page loads but requests fail | Check that the backend is running and the proxy port matches |
-| `path to './data/bpl.db': ... does not exist` | Create the `backend/data` folder |
+| `path to './data/bpl.db': ... does not exist` | Only when not started with `./gradlew bootRun`: create the `backend/data` folder |
 | No password file | The database already has a Sys.Admin. For a local copy only, delete `backend/data`, create it again and restart |
 | The first Gradle run is slow or fails offline | It downloads Gradle, libraries and possibly Java 25 |
 
