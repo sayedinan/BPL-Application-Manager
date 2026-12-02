@@ -173,6 +173,19 @@ describe('Dashboard: loading', () => {
   });
 });
 
+describe('Dashboard: no applications for an Admin', () => {
+  // An Admin sees every application, so being told to ask for an assignment would be wrong.
+  it('is told that none exist yet, not that none are assigned', async () => {
+    apps = [];
+
+    await show('ADMIN');
+
+    expect(text()).toContain('No applications yet');
+    expect(text()).toContain('Ask a Sys.Admin to add one');
+    expect(text()).not.toContain('assign');
+  });
+});
+
 describe('Dashboard: the list', () => {
   it('shows worst first, then by name', async () => {
     await show();

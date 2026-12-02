@@ -103,11 +103,14 @@ export function Dashboard(): JSX.Element {
 
       {apps.length === 0 ? (
         <EmptyState
-          title={user?.role === 'SYS_ADMIN' ? 'No applications yet' : 'No applications assigned'}
+          // A User sees only assigned applications; an Admin sees all of them, so none exist yet.
+          title={user?.role === 'USER' ? 'No applications assigned' : 'No applications yet'}
           description={
             user?.role === 'SYS_ADMIN'
               ? 'Add the first application to start, stop and monitor it from here.'
-              : 'Ask an admin to assign you the applications you need.'
+              : user?.role === 'ADMIN'
+                ? 'Ask a Sys.Admin to add one.'
+                : 'Ask an admin to assign you the applications you need.'
           }
           action={
             user?.role === 'SYS_ADMIN' ? (

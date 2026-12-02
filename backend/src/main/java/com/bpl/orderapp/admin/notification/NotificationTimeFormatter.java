@@ -3,6 +3,7 @@ package com.bpl.orderapp.admin.notification;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 /**
  * Formats timestamps for notification emails in Bangladesh local
@@ -14,7 +15,7 @@ import java.time.format.DateTimeFormatter;
 final class NotificationTimeFormatter {
 
     private static final ZoneId DHAKA = ZoneId.of("Asia/Dhaka");
-    private static final DateTimeFormatter FORMAT = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a");
+    private static final DateTimeFormatter FORMAT = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a", Locale.ENGLISH);
 
     private NotificationTimeFormatter() {}
 

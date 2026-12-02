@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 #
 # Multi-stage build — distroless Java 25 runtime (SPEC §11.1).
-# Read-only filesystem, non-root user, <150MB target image.
+# Read-only filesystem, non-root user, image of about 480 MB (the first goal was under 150 MB; the Java runtime and libraries are larger).
 # Fallback if gcr.io/distroless/java25-debian13:nonroot is unavailable:
 #   FROM eclipse-temurin:25-jre
 #   RUN useradd -u 65532 -r app

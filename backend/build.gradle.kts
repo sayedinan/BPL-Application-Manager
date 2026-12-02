@@ -127,6 +127,11 @@ tasks.jacocoTestReport {
     }
 }
 
+// The local database lives in ./data (see application-dev.yml); a fresh clone does not have the folder.
+tasks.named("bootRun") {
+    doFirst { file("data").mkdirs() }
+}
+
 // Java layout: ./gradlew spotlessApply fixes it, spotlessCheck verifies it.
 // Java sources only: Flyway migrations must never be reformatted.
 spotless {
