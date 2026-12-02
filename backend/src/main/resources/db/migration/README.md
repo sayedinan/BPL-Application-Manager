@@ -2,8 +2,7 @@
 
 The database is a single SQLite file. `V1__sqlite_baseline.sql` is the whole
 schema as of the PostgreSQL -> SQLite migration; it replaces the old
-PostgreSQL migrations V1-V27, which live in `../migration-postgres-archive/`
-(not on the Flyway classpath, kept for reference and in the `pre-sqlite` tag).
+PostgreSQL migrations V1-V27, which are kept in the `pre-sqlite` Git tag.
 
 Rules for new migrations (start at `V2__...`):
 

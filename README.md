@@ -8,8 +8,8 @@ user's role: Sys.Admin, Admin or User.
 Parts: a Java / Spring Boot backend (`backend/`), a React / TypeScript frontend
 (`frontend/`), a single SQLite database file, and Caddy in front in production.
 
-**New to the project?** Run it locally with the steps below. The repository is
-being cleaned up; see `docs/superpowers/specs/` for that plan.
+**New to the project?** Run it locally with the steps below, then read
+`docs/LEARNING-GUIDE.md`.
 
 ## What you need
 
@@ -105,7 +105,7 @@ Defaults and other options are in `backend/src/main/resources/application*.yml`.
 
 **Health check note:** in a local run with no mail settings,
 `/actuator/health` returned `DOWN` (HTTP 503) even though the app worked. This
-is a known issue, listed in `docs/refactor/FOUND-BUGS.md`.
+was a known issue and is fixed: the mail check is no longer part of that answer.
 
 ## Tests and checks
 
@@ -170,11 +170,11 @@ and commit `backend/gradle.lockfile`.
 Production runs with Docker Compose: Caddy (HTTPS on port 8443), the frontend
 (nginx) and the backend.
 
-**Before you deploy, read [DB-OPERATIONS.md](DB-OPERATIONS.md)** for first
+**Before you deploy, read [docs/DB-OPERATIONS.md](docs/DB-OPERATIONS.md)** for first
 install, backups, restore and the first admin password. It says that some of its
 Docker steps have not been run.
 
-1. On a new server only, create the data volumes (`DB-OPERATIONS.md`, First install).
+1. On a new server only, create the data volumes (`docs/DB-OPERATIONS.md`, First install).
 2. Put the TLS certificate and key where Compose expects them: `caddy_certs/server.crt`
    and `caddy_certs/server.key`. Do not commit them.
 3. Provide `SSH_CIPHER_KEY` and `CORS_ORIGIN` to Compose, for example in a `.env`
@@ -218,5 +218,5 @@ writing this README; only building the three images was checked.
 | `docs/ARCHITECTURE.md` | Where things live and how requests flow |
 | `docs/DECISIONS.md` | Why things are built this way |
 | `docs/HANDOVER.md` | Current state and what to avoid |
-| `DB-OPERATIONS.md` | Running the database in production |
-| `SPEC.md`, `HEALTH-MONITORING.md`, `STATUS-REDESIGN.md`, `SQLITE-MIGRATION-PLAN.md` | Design documents. Check the status line at the top; the code is the final authority |
+| `docs/DB-OPERATIONS.md` | Running the database in production |
+| `docs/SPEC.md`, `docs/HEALTH-MONITORING.md`, `docs/STATUS-REDESIGN.md` | Design documents. Check the status line at the top; the code is the final authority |

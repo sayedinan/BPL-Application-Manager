@@ -4,7 +4,7 @@
 
 Source of truth for the application health-monitoring feature.
 Migrations V20+ and the `com.bpl.orderapp.admin.health` package cite this file.
-Companion docs: `SPEC.md`, `STATUS-REDESIGN.md`, `HEALTH_CONTRACT.md` (the JSON each app returns).
+Companion docs (same folder): `SPEC.md`, `STATUS-REDESIGN.md`, `HEALTH_CONTRACT.md` (the JSON each app returns).
 
 ## 1. Purpose
 
