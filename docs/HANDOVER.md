@@ -37,9 +37,8 @@ see [coverage before and after](refactor/baseline.md#after-stage-2a-2026-12-01).
 
 See [refactor/FOUND-BUGS.md](refactor/FOUND-BUGS.md). Look first at:
 
-- As of 2026-12-02, all recorded bugs are fixed or decided except **#3** (the health check reports
-  `DOWN` when mail is not configured), which waits for the owner. #13 and #20 are left as they are
-  by the owner's decision, #25 was fixed (see DECISIONS 24), and #27 is not a bug.
+- As of 2026-12-02, all recorded bugs are fixed or decided. #13 and #20 are left as they are by the
+  owner's decision, #25 and #3 were fixed (DECISIONS 24 and 26), and #27 is not a bug.
 - The fixes of #1, #2, #6, #7, #9-#12, #14-#19, #24, #26, #28-#30 are deployed to staging (below).
 
 ## Open security item
