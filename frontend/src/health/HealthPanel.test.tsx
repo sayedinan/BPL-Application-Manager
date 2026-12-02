@@ -159,6 +159,25 @@ describe('Health panel: states', () => {
   });
 });
 
+describe('Health panel: another application', () => {
+  it('does not show the figures of the previous application when its answer arrives late', async () => {
+    let answerForFirst: (value: HealthHistory) => void = () => {};
+    vi.mocked(api.get).mockImplementationOnce(
+      () => new Promise((resolve) => (answerForFirst = resolve as (value: HealthHistory) => void)),
+    );
+    const data = live(reading());
+    const view = render(<HealthPanel applicationId={7} data={data} />);
+    await flush();
+
+    view.rerender(<HealthPanel applicationId={8} data={data} />);
+    await flush();
+    await act(async () => answerForFirst({ ...history(24, 4), checks: 999, failedChecks: 111 }));
+
+    expect(text()).not.toContain('111 of 999');
+    expect(text()).toContain('3 of 200 failed');
+  });
+});
+
 describe('Health panel: cards', () => {
   it('shows the vital signs', async () => {
     await show(live(reading()));
