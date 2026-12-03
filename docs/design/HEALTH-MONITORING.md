@@ -3,7 +3,7 @@
 > **Status:** design record, partly superseded. The `status_script` fallback in D3 is not in the current poller, and the accepted JSON is defined by `ContractParser.java`. The code is the final authority.
 
 Source of truth for the application health-monitoring feature.
-Migrations V20+ and the `com.bpl.orderapp.admin.health` package cite this file.
+Migrations V20+ and the `com.watchtower.admin.health` package cite this file.
 Companion docs (same folder): `SPEC.md`, `HEALTH_CONTRACT.md` (the JSON each app returns).
 
 ## 1. Purpose

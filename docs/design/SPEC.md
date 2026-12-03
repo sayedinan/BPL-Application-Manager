@@ -337,7 +337,7 @@ STOPPED → STARTING → RUNNING
 ### 7.3 Log Script Template (Default)
 ```bash
 #!/bin/bash
-LOG_FILE="${LOG_FILE:-/var/log/bpl-application.log}"
+LOG_FILE="${LOG_FILE:-/var/log/watchtower-application.log}"
 LINES="${LINES:-500}"
 tail -n "$LINES" "$LOG_FILE" 2>/dev/null | awk '{printf "%d %s\n", systime()*1000, $0}'
 ```
@@ -388,7 +388,7 @@ form-action 'self'
 ```
 
 ### CSRF
-Every request other than GET, HEAD, OPTIONS and TRACE must carry the header `X-BPL-CSRF` (any value), or it gets `403`, code `CSRF_REJECTED`. `SameSite=Strict` alone does not cover other ports or sibling subdomains. Another origin cannot add the header without a CORS preflight, which the backend does not approve; do not enable CORS for other origins without replacing this. Scripts calling the API must send it too.
+Every request other than GET, HEAD, OPTIONS and TRACE must carry the header `X-WATCHTOWER-CSRF` (any value), or it gets `403`, code `CSRF_REJECTED`. `SameSite=Strict` alone does not cover other ports or sibling subdomains. Another origin cannot add the header without a CORS preflight, which the backend does not approve; do not enable CORS for other origins without replacing this. Scripts calling the API must send it too.
 
 ### 8.6 Rate Limiting
 All limits are enforced by the backend (Bucket4j, in memory); the stock Caddy image has no rate limiter. A blocked request gets `429`, code `RATE_LIMITED`, and `Retry-After`.
@@ -470,7 +470,7 @@ BPL-Order-Application-Admin/
 ### 11.1 Docker Compose (Production)
 ```yaml
 services:
-  backend:      Distroless Java 25, read-only, non-root; SQLite file on the bplData volume (/data), nightly backups on bplBackups (/backups)
+  backend:      Distroless Java 25, read-only, non-root; SQLite file on the watchtowerData volume (/data), nightly backups on watchtowerBackups (/backups)
   frontend:     Nginx + Brotli, read-only
   caddy:        TLS termination, security headers
 ```

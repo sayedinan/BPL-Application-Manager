@@ -206,7 +206,7 @@ Setup problems are in the
 | You see | Look at |
 |---|---|
 | `401` | Not signed in or the session ended. `client.ts` returns you to sign-in |
-| `403` with `CSRF_REJECTED` | The request lacks `X-BPL-CSRF`; use `client.ts` |
+| `403` with `CSRF_REJECTED` | The request lacks `X-WATCHTOWER-CSRF`; use `client.ts` |
 | `403` with `PASSWORD_CHANGE_REQUIRED` | Change the password first |
 | Another `403` | Role or assignment: `Rbac.java`, `AccessGuard.java` |
 | `429` | Rate limit: the `ratelimit` folder |

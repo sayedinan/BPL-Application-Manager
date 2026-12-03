@@ -1,7 +1,7 @@
 # Architecture
 
 Where things live and how the main flows work. Backend paths below are inside
-`backend/src/main/java/com/bpl/orderapp/admin/`; frontend paths are inside
+`backend/src/main/java/com/watchtower/admin/`; frontend paths are inside
 `frontend/src/`. To set up and run, see the [README](../README.md).
 
 ## The big picture
@@ -73,7 +73,7 @@ new one.
 3. When the page loads, `AuthHydrator.tsx` calls `GET /api/v1/auth/me`.
 4. Later requests pass these checks (`security/SecurityConfig`): an absolute
    session age limit of 90 days (`AbsoluteSessionLifetimeFilter`), rate limits
-   (`RateLimitFilter`), a required `X-BPL-CSRF` header on requests that change
+   (`RateLimitFilter`), a required `X-WATCHTOWER-CSRF` header on requests that change
    data (`CsrfHeaderFilter`), and a forced password change
    (`PasswordChangeRequiredFilter`). Spring's built-in CSRF protection is turned
    off; the header filter is the replacement.

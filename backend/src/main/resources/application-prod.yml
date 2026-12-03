@@ -39,7 +39,7 @@ spring:
     validate-on-migrate: true
     out-of-order: false
 
-# Nightly SQLite backups (VACUUM INTO) go here; compose mounts the bplBackups volume.
+# Nightly SQLite backups (VACUUM INTO) go here; compose mounts the watchtowerBackups volume.
 app:
   # The first Sys.Admin's password is written here once, on the first start.
   bootstrap:
