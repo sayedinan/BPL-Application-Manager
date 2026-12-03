@@ -6,7 +6,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 
 type Theme = 'light' | 'dark';
 
-const STORAGE_KEY = 'bpl-theme';
+const STORAGE_KEY = 'watchtower-theme';
 
 function getInitialTheme(): Theme {
   if (typeof window === 'undefined') return 'light';

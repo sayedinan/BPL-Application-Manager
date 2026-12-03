@@ -13,7 +13,7 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: prod
       # SQLite database file. The prod profile fails fast if this is unset.
-      DB_PATH: /data/bpl.db
+      DB_PATH: /data/watchtower.db
       SSH_CIPHER_KEY: ${SSH_CIPHER_KEY}
       # Optional — notification module no-ops (no emails sent) if
       # these are unset on the host. Not required like SSH_CIPHER_KEY.
@@ -32,11 +32,11 @@ services:
     expose:
       - "8080"
     volumes:
-      # SQLite database (bpl.db plus its -wal/-shm files). Local named volume only:
+      # SQLite database (watchtower.db plus its -wal/-shm files). Local named volume only:
       # never put this on NFS/SMB, SQLite file locking is unreliable there.
-      - bplData:/data
+      - watchtowerData:/data
       # Nightly VACUUM INTO copies.
-      - bplBackups:/backups
+      - watchtowerBackups:/backups
     read_only: true
     tmpfs:
       # exec: the SQLite JDBC driver extracts a native library into java.io.tmpdir
@@ -115,11 +115,11 @@ services:
 # with a blank database. They are external: Compose never creates or deletes
 # them. On a new server, create them once first (docs/DB-OPERATIONS.md, First install).
 volumes:
-  bplData:
-    name: bpl-application-manager_bplData
+  watchtowerData:
+    name: bpl-application-manager_watchtowerData
     external: true
-  bplBackups:
-    name: bpl-application-manager_bplBackups
+  watchtowerBackups:
+    name: bpl-application-manager_watchtowerBackups
     external: true
   caddy_data:
     name: bpl-application-manager_caddy_data

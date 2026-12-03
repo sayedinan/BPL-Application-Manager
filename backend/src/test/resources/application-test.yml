@@ -5,7 +5,7 @@
 # own empty database.
 spring:
   datasource:
-    url: jdbc:sqlite:${java.io.tmpdir}/bpl-test-${random.uuid}.db?foreign_keys=on&busy_timeout=10000&journal_mode=WAL&synchronous=NORMAL&transaction_mode=IMMEDIATE
+    url: jdbc:sqlite:${java.io.tmpdir}/watchtower-test-${random.uuid}.db?foreign_keys=on&busy_timeout=10000&journal_mode=WAL&synchronous=NORMAL&transaction_mode=IMMEDIATE
     hikari:
       maximum-pool-size: 5
       connection-timeout: 15000
@@ -33,7 +33,7 @@ ssh:
 app:
   bootstrap:
     sysadmin:
-      password-file: ${java.io.tmpdir}/bpl-test-admin-${random.uuid}.txt
+      password-file: ${java.io.tmpdir}/watchtower-test-admin-${random.uuid}.txt
 
 websocket:
   max-per-user: 2

@@ -7,7 +7,7 @@ spring:
     open-in-view: false
     properties:
       hibernate:
-        dialect: com.bpl.orderapp.admin.config.BplSQLiteDialect
+        dialect: com.watchtower.admin.config.WatchtowerSQLiteDialect
         # UUIDs are stored as 36-char TEXT in SQLite.
         type:
           preferred_uuid_jdbc_type: CHAR
@@ -65,4 +65,4 @@ management:
 logging:
   level:
     root: INFO
-    com.bpl.orderapp.admin: INFO
+    com.watchtower.admin: INFO
