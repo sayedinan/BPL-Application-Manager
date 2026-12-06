@@ -482,6 +482,12 @@ public class ApplicationController {
         }
         String newFingerprint = (String) req.get("sshHostKeyFingerprint");
         ApplicationInput.requireFingerprintShape(newFingerprint);
+        // The stored fingerprint belongs to the old server; keeping it would leave a key that never matches.
+        if (newHost && (newFingerprint == null || newFingerprint.isBlank())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "The server address or port changed. Run Test Connection to confirm the server's host key.");
+        }
         // Same reason: the stored password must not go to a server with a different host key.
         boolean newKey = newFingerprint != null
                 && !newFingerprint.isBlank()
