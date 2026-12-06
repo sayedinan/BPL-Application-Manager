@@ -514,6 +514,28 @@ class ApplicationEndpointsTest {
     }
 
     @Test
+    void aNewAddressOrPortNeedsANewTestConnection() throws Exception {
+        long id = create("moved-untested");
+        for (ObjectNode change : List.of(
+                body("moved-untested").put("serverIp", "192.0.2.9"),
+                body("moved-untested").put("sshPort", "2200"))) {
+            change.put("sshPassword", "another-password").put("sshHostKeyFingerprint", "");
+
+            HttpResponse<String> response = send("PUT", APPS + "/" + id, change);
+
+            assertThat(response.statusCode()).isEqualTo(400);
+            assertThat(response.body())
+                    .contains(
+                            "The server address or port changed. Run Test Connection to confirm the server's host key.");
+        }
+        assertThat(get(APPS + "/" + id).get("serverIp").asText()).isEqualTo("192.0.2.7");
+        assertThat(portOf(id)).isEqualTo("22");
+
+        // Same address and port: a blank fingerprint still keeps the stored one.
+        assertSaved(send("PUT", APPS + "/" + id, body("moved-untested").put("sshHostKeyFingerprint", "")));
+    }
+
+    @Test
     void changingThePortNeedsThePasswordAgain() throws Exception {
         long id = create("port-moved");
         ObjectNode change = body("port-moved");

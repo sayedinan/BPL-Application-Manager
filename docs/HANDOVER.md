@@ -19,7 +19,7 @@ New here? Read the [README](../README.md), then the [learning guide](LEARNING-GU
   command `powershell -NoProfile -NonInteractive -Command -` with a one-line wrapper on stdin
   (script as base64 inside; no length limit). `-EncodedCommand` is ruled out (Defender flags it).
   **Parts 1 and 2 deploy together.**
-- Latest: Part 3 done, script checks and OS detection. On save, PowerShell is parsed on the server (parse only, same stdin mechanism; a syntax error refuses the save, an unreachable server saves with a warning); cmd gets basic checks that only warn. Test Connection reports `serverOs`, and the form shows a note when the script type does not match. Editing a PowerShell application holds that application's lock while the server check runs, up to about 70 s. Changing the address, port or host-key fingerprint of an application requires the SSH password again.
+- Latest: Part 3 done, script checks and OS detection. On save, PowerShell is parsed on the server (parse only, same stdin mechanism; a syntax error refuses the save, an unreachable server saves with a warning); cmd gets basic checks that only warn. Test Connection reports `serverOs`, and the form shows a note when the script type does not match. Editing a PowerShell application holds that application's lock while the server check runs, up to about 70 s. Changing the address, port or host-key fingerprint of an application requires the SSH password again, and a new address or port also needs a new host-key fingerprint (from Test Connection).
 - Next: manual checks on the Windows test server (see the Part 3 plan, Task 5), then the commit decision.
 
 ## Known gaps
