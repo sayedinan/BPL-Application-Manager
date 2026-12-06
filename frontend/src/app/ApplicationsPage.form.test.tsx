@@ -61,9 +61,14 @@ async function show() {
   render(<ApplicationsPage />);
   await flush();
 }
-async function openNew() {
-  await show();
+/** Add Application now asks for the server type first. */
+async function addApp(os: 'Linux' | 'Windows' = 'Linux') {
   await click('+ Add Application');
+  await click(`${os} server`, dialog());
+}
+async function openNew(os: 'Linux' | 'Windows' = 'Linux') {
+  await show();
+  await addApp(os);
 }
 function fill() {
   type('Name', 'Shop front');
@@ -323,7 +328,7 @@ describe('Applications page: creating', () => {
     await press(submitButton());
     await click('Close', dialog());
 
-    await click('+ Add Application');
+    await addApp();
 
     expect(submitButton().disabled).toBe(true);
     expect(submitButton().textContent).toContain('Creating…');
@@ -427,7 +432,7 @@ describe('Applications page: editing', () => {
     await openEdit();
 
     await click('Cancel', dialog());
-    await click('+ Add Application');
+    await addApp();
 
     expect(dialog().getByText('New Application')).toBeTruthy();
     expect(field('Name').value).toBe('');
@@ -578,7 +583,7 @@ describe('Applications page: pressing Edit twice quickly', () => {
     await showTwo();
     await pressEdit('Orders');
 
-    await click('+ Add Application');
+    await addApp();
     await answer(1, stored('Orders'));
 
     expect(dialog().getByText('New Application')).toBeTruthy();
@@ -588,7 +593,7 @@ describe('Applications page: pressing Edit twice quickly', () => {
   it('does not open an edit once the list is shown again', async () => {
     await showTwo();
     await pressEdit('Orders');
-    await click('+ Add Application');
+    await addApp();
     await click('Close', dialog());
 
     await answer(1, stored('Orders'));
@@ -596,7 +601,7 @@ describe('Applications page: pressing Edit twice quickly', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: 'Edit Orders' })).toBeTruthy();
     // The late answer must not wait to fill the next New form.
-    await click('+ Add Application');
+    await addApp();
     expect(field('Name').value).toBe('');
   });
 });
@@ -742,7 +747,7 @@ describe('Applications page: answers that arrive late', () => {
       await click('Close', dialog());
 
       await test.ok({ status: 'CONFIRM_HOST_KEY', fingerprint: 'SHA256:old-server' });
-      await click('+ Add Application');
+      await addApp();
 
       expect(field('SSH Host Key Fingerprint').value).toBe('');
       expect(needsTest()).toBeTruthy();
@@ -756,7 +761,7 @@ describe('Applications page: answers that arrive late', () => {
       await click('Close', dialog());
 
       await test.fail('Connection refused');
-      await click('+ Add Application');
+      await addApp();
 
       expect(dialog().queryByText('Connection refused')).toBeNull();
       expect(needsTest()).toBeTruthy();
@@ -792,7 +797,7 @@ describe('Applications page: answers that arrive late', () => {
     it('that finishes after the form was closed leaves the next form alone, but reloads the list', async () => {
       const save = await submitCreate();
       await click('Close', dialog());
-      await click('+ Add Application');
+      await addApp();
       type('Name', 'Second form');
       const before = listLoads();
 
@@ -806,7 +811,7 @@ describe('Applications page: answers that arrive late', () => {
     it('that fails after the form was closed does not show its error in the next form', async () => {
       const save = await submitCreate();
       await click('Close', dialog());
-      await click('+ Add Application');
+      await addApp();
 
       await save.fail('Name already taken');
 
@@ -860,34 +865,30 @@ describe('Applications page: answers that arrive late', () => {
 });
 
 describe('Applications page: server OS note', () => {
-  const WINDOWS_BASH = 'This server runs Windows, but the script type is Bash.';
-  const LINUX_PS = 'This server runs Linux or Unix, but the script type is PowerShell.';
-  const LINUX_CMD = 'This server runs Linux or Unix, but the script type is cmd.';
+  const WINDOWS_NOTE = 'This server runs Windows, but Linux is selected.';
+  const LINUX_NOTE = 'This server runs Linux or Unix, but Windows is selected.';
   const test = async (serverOs: string) => {
     vi.mocked(api.post).mockResolvedValueOnce({ status: 'OK', fingerprint: 'SHA256:abc', serverOs } as never);
     await click('Test Connection', dialog());
   };
   const note = () => dialog().queryByRole('status');
 
-  it('warns when a Windows server has a Bash script type', async () => {
+  it('offers a switch to Windows when a Windows server is tested on a Linux form', async () => {
     await openNew();
     fill();
     await test('WINDOWS');
 
-    expect(note()?.textContent).toBe(WINDOWS_BASH);
+    expect(note()?.textContent).toContain(WINDOWS_NOTE);
+    expect(within(note()!).getByRole('button', { name: 'Switch to Windows' })).toBeTruthy();
   });
 
-  it('warns when a Linux server has a PowerShell or cmd script type', async () => {
-    await openNew();
+  it('offers a switch to Linux when a Linux server is tested on a Windows form', async () => {
+    await openNew('Windows');
     fill();
     await test('LINUX');
-    expect(note()).toBeNull();
 
-    type('Script type', 'POWERSHELL');
-    expect(note()?.textContent).toBe(LINUX_PS);
-
-    type('Script type', 'CMD');
-    expect(note()?.textContent).toBe(LINUX_CMD);
+    expect(note()?.textContent).toContain(LINUX_NOTE);
+    expect(within(note()!).getByRole('button', { name: 'Switch to Linux' })).toBeTruthy();
   });
 
   it('shows no note for a match, UNKNOWN or before a test', async () => {
@@ -898,10 +899,7 @@ describe('Applications page: server OS note', () => {
     await test('UNKNOWN');
     expect(note()).toBeNull();
 
-    await test('WINDOWS');
-    type('Script type', 'CMD');
-    expect(note()).toBeNull();
-    type('Script type', 'POWERSHELL');
+    await test('LINUX');
     expect(note()).toBeNull();
   });
 
@@ -954,38 +952,67 @@ describe('Applications page: server OS note', () => {
     expect(note()).toBeNull();
   });
 
-  it('the server OS note never changes the script type', async () => {
+  it('the note alone never changes the script type', async () => {
     await openNew();
     fill();
     await verify();
     await test('WINDOWS');
 
-    expect((field('Script type') as unknown as HTMLSelectElement).selectedOptions[0]!.textContent).toBe('Bash');
+    expect(shownType()).toBe('Bash');
+    expect(dialog().getByText('Server: Linux')).toBeTruthy();
     await press(submitButton());
 
     expect(vi.mocked(api.post).mock.calls.at(-1)![1]).toHaveProperty('scriptType', 'BASH');
   });
+
+  it('the Switch button changes the server type, keeps the test, and the POST sends the new type', async () => {
+    await openNew();
+    fill();
+    await test('WINDOWS');
+
+    await click('Switch to Windows', dialog());
+
+    expect(note()).toBeNull();
+    expect(dialog().getByText('Server: Windows')).toBeTruthy();
+    expect(shownType()).toBe('PowerShell');
+    expect(submitButton().disabled).toBe(false);
+    await press(submitButton());
+    expect(vi.mocked(api.post).mock.calls.at(-1)![1]).toHaveProperty('scriptType', 'POWERSHELL');
+  });
 });
 
-describe('Applications page: script type', () => {
-  const shown = () => (field('Script type') as unknown as HTMLSelectElement).selectedOptions[0]!.textContent;
+const shownType = () => (field('Script type') as unknown as HTMLSelectElement).selectedOptions[0]!.textContent;
+const optionLabels = () =>
+  [...(field('Script type') as unknown as HTMLSelectElement).options].map((o) => o.textContent);
+
+describe('Applications page: server type chooser', () => {
   const sentBody = (call: unknown[]) => call[1] as Record<string, unknown>;
+  const storedAs = (scriptType: string) =>
+    vi
+      .mocked(api.get)
+      .mockImplementation((path: string) =>
+        Promise.resolve((path === '/applications' ? apps : { ...detail, scriptType }) as never),
+      );
 
-  it('sends the chosen script type', async () => {
-    await openNew();
-    fill();
-    type('Script type', 'POWERSHELL');
-    await verify();
+  it('asks for the server type first, and Cancel closes it', async () => {
+    await show();
+    await click('+ Add Application');
 
-    await press(submitButton());
+    expect(dialog().getByRole('heading')).toBeTruthy();
+    expect(dialog().getByRole('button', { name: 'Linux server' })).toBeTruthy();
+    expect(dialog().getByRole('button', { name: 'Windows server' })).toBeTruthy();
+    expect(screen.queryByLabelText('Server IP')).toBeNull();
 
-    expect(sentBody(vi.mocked(api.post).mock.calls[2]!)).toHaveProperty('scriptType', 'POWERSHELL');
+    await click('Cancel', dialog());
+
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('defaults to Bash', async () => {
-    await openNew();
+  it('Linux offers Bash only and sends BASH', async () => {
+    await openNew('Linux');
     fill();
-    expect(shown()).toBe('Bash');
+    expect(optionLabels()).toEqual(['Bash']);
+    expect(dialog().getByText('Server: Linux')).toBeTruthy();
     await verify();
 
     await press(submitButton());
@@ -993,39 +1020,118 @@ describe('Applications page: script type', () => {
     expect(sentBody(vi.mocked(api.post).mock.calls[2]!)).toHaveProperty('scriptType', 'BASH');
   });
 
-  it('keeps the stored script type when editing', async () => {
-    vi.mocked(api.get).mockImplementation((path: string) =>
-      Promise.resolve((path === '/applications' ? apps : { ...detail, scriptType: 'CMD' }) as never),
-    );
+  it('Windows offers PowerShell and cmd, sends POWERSHELL by default', async () => {
+    await openNew('Windows');
+    fill();
+    expect(optionLabels()).toEqual(['PowerShell', 'cmd']);
+    expect(shownType()).toBe('PowerShell');
+    await verify();
+
+    await press(submitButton());
+
+    expect(sentBody(vi.mocked(api.post).mock.calls[2]!)).toHaveProperty('scriptType', 'POWERSHELL');
+  });
+
+  it('Windows sends CMD when chosen', async () => {
+    await openNew('Windows');
+    fill();
+    type('Script type', 'CMD');
+    await verify();
+
+    await press(submitButton());
+
+    expect(sentBody(vi.mocked(api.post).mock.calls[2]!)).toHaveProperty('scriptType', 'CMD');
+  });
+
+  it('editing a PowerShell application shows Windows options and no chooser', async () => {
+    storedAs('POWERSHELL');
     await show();
     await click('Edit Orders');
 
-    expect(shown()).toBe('cmd');
+    expect(dialog().queryByRole('button', { name: 'Linux server' })).toBeNull();
+    expect(dialog().getByText('Server: Windows')).toBeTruthy();
+    expect(optionLabels()).toEqual(['PowerShell', 'cmd']);
+    expect(shownType()).toBe('PowerShell');
+  });
+
+  it('editing a Bash application shows Linux', async () => {
+    storedAs('BASH');
+    await show();
+    await click('Edit Orders');
+
+    expect(dialog().getByText('Server: Linux')).toBeTruthy();
+    expect(optionLabels()).toEqual(['Bash']);
+  });
+
+  it('Change switches the options and type, and keeps the connection test', async () => {
+    await openNew();
+    fill();
+    await verify();
+
+    await click('Change', dialog());
+
+    expect(dialog().getByText('Server: Windows')).toBeTruthy();
+    expect(optionLabels()).toEqual(['PowerShell', 'cmd']);
+    expect(shownType()).toBe('PowerShell');
+    expect(submitButton().disabled).toBe(false);
+    expect(field('SSH Host Key Fingerprint').value).toBe('SHA256:abc');
+
+    type('Script type', 'CMD');
+    await click('Change', dialog());
+
+    expect(dialog().getByText('Server: Linux')).toBeTruthy();
+    expect(shownType()).toBe('Bash');
+  });
+});
+
+describe('Applications page: stored script type', () => {
+  const storedAs = (scriptType: string) =>
+    vi
+      .mocked(api.get)
+      .mockImplementation((path: string) =>
+        Promise.resolve((path === '/applications' ? apps : { ...detail, scriptType }) as never),
+      );
+
+  it('keeps the stored script type when editing', async () => {
+    storedAs('CMD');
+    await show();
+    await click('Edit Orders');
+
+    expect(shownType()).toBe('cmd');
     await press(dialog().getByRole<HTMLButtonElement>('button', { name: /^Save/ }));
 
     expect(api.put).toHaveBeenCalledWith('/applications/1', expect.objectContaining({ scriptType: 'CMD' }));
   });
 
-  it('changing the script type keeps the connection test', async () => {
-    await openNew();
-    fill();
-    await verify();
-    type('Script type', 'CMD');
-
-    expect(submitButton().disabled).toBe(false);
-    expect(field('SSH Host Key Fingerprint').value).toBe('SHA256:abc');
-  });
-
   it('an unknown stored script type shows Bash', async () => {
-    vi.mocked(api.get).mockImplementation((path: string) =>
-      Promise.resolve((path === '/applications' ? apps : { ...detail, scriptType: 'ZSH' }) as never),
-    );
+    storedAs('ZSH');
     await show();
     await click('Edit Orders');
 
-    expect(shown()).toBe('Bash');
+    expect(shownType()).toBe('Bash');
     await press(dialog().getByRole<HTMLButtonElement>('button', { name: /^Save/ }));
 
     expect(api.put).toHaveBeenCalledWith('/applications/1', expect.objectContaining({ scriptType: 'BASH' }));
+  });
+});
+
+describe('Setup guide link', () => {
+  const guide = () => dialog().getByRole<HTMLAnchorElement>('link', { name: 'Setup guide' });
+
+  it('opens the Linux guide in a new tab for a Linux server', async () => {
+    await openNew('Linux');
+    expect(guide().getAttribute('href')).toBe('/guides/linux');
+    expect(guide().getAttribute('target')).toBe('_blank');
+    expect(guide().getAttribute('rel')).toContain('noopener');
+  });
+
+  it('opens the Windows guide for a Windows server and follows Change', async () => {
+    await openNew('Windows');
+    expect(guide().getAttribute('href')).toBe('/guides/windows');
+    expect(guide().getAttribute('target')).toBe('_blank');
+    expect(guide().getAttribute('rel')).toContain('noopener');
+
+    await click('Change', dialog());
+    expect(guide().getAttribute('href')).toBe('/guides/linux');
   });
 });

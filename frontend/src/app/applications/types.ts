@@ -60,3 +60,14 @@ export type TestStatus = 'untested' | 'testing' | 'confirm' | 'verified' | 'fail
 
 /** The operating system the server reported in a successful connection test. */
 export type ServerOs = 'LINUX' | 'WINDOWS' | 'UNKNOWN';
+
+/** The kind of server the form is for. It is not stored: it follows from the script type. */
+export type ChosenOs = 'LINUX' | 'WINDOWS';
+
+export function osOfScriptType(scriptType: ScriptType): ChosenOs {
+  return scriptType === 'BASH' ? 'LINUX' : 'WINDOWS';
+}
+
+export function defaultScriptType(os: ChosenOs): ScriptType {
+  return os === 'LINUX' ? 'BASH' : 'POWERSHELL';
+}

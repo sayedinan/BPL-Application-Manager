@@ -11,6 +11,7 @@ import { Dashboard } from '@/app/Dashboard';
 import { ApplicationsPage } from '@/app/ApplicationsPage';
 import { ApplicationDetailsPage } from '@/app/ApplicationDetailsPage';
 import { UsersPage } from '@/app/UsersPage';
+import { GuidePage } from '@/app/GuidePage';
 import { LogsPage } from '@/app/LogsPage';
 import { PresenceConnection } from '@/app/PresenceConnection';
 import { RequireAuth } from '@/app/RequireAuth';
@@ -105,6 +106,14 @@ function AppRoutes() {
             <AdminPlus>
               <LogsPage />
             </AdminPlus>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/guides/:os"
+        element={
+          <RequireAuth>
+            <GuidePage />
           </RequireAuth>
         }
       />
