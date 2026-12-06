@@ -4,6 +4,8 @@ import com.watchtower.admin.common.InetAddressConverter;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -34,6 +36,10 @@ public class Application {
     @Column(name = "ssh_username", nullable = false, length = 64)
     private String sshUsername;
 
+    // 22 here too, so new entities match the column default.
+    @Column(name = "ssh_port", nullable = false)
+    private int sshPort = 22;
+
     // Encrypted by SshCredentialCipher before it gets here.
     @Column(name = "ssh_password_enc", nullable = false)
     private String sshPasswordEnc;
@@ -49,6 +55,11 @@ public class Application {
 
     @Column(name = "log_script", nullable = false)
     private String logScript;
+
+    // BASH here too, so new entities match the column default.
+    @Enumerated(EnumType.STRING)
+    @Column(name = "script_type", nullable = false)
+    private ScriptType scriptType = ScriptType.BASH;
 
     @Column(name = "group_name", length = 60)
     private String groupName;
@@ -123,6 +134,14 @@ public class Application {
         this.sshUsername = v;
     }
 
+    public int getSshPort() {
+        return sshPort;
+    }
+
+    public void setSshPort(int v) {
+        this.sshPort = v;
+    }
+
     public String getSshPasswordEnc() {
         return sshPasswordEnc;
     }
@@ -161,6 +180,14 @@ public class Application {
 
     public void setLogScript(String v) {
         this.logScript = v;
+    }
+
+    public ScriptType getScriptType() {
+        return scriptType;
+    }
+
+    public void setScriptType(ScriptType v) {
+        this.scriptType = v;
     }
 
     public String getGroupName() {

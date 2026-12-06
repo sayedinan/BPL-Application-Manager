@@ -55,7 +55,7 @@ class SshHostKeyRequiredTest {
     @ValueSource(strings = "   ")
     void connectingWithoutAFingerprintIsRefusedBeforeAnyNetworkTraffic(String fingerprint) {
         // 192.0.2.0/24 is reserved for documentation: nothing answers there.
-        assertThatThrownBy(() -> new SshConnection().connect("192.0.2.1", "deploy", "secret", fingerprint))
+        assertThatThrownBy(() -> new SshConnection().connect("192.0.2.1", 22, "deploy", "secret", fingerprint))
                 .isInstanceOf(SecurityException.class)
                 .hasMessageContaining("fingerprint");
     }

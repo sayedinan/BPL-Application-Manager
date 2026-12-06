@@ -3,11 +3,14 @@ package com.watchtower.admin.log;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.watchtower.admin.application.Application;
 import com.watchtower.admin.application.ApplicationRepository;
+import com.watchtower.admin.application.ScriptCommand;
+import com.watchtower.admin.application.ScriptType;
 import com.watchtower.admin.common.SshCredentialCipher;
 import com.watchtower.admin.ssh.SshConnection;
 import com.watchtower.admin.status.ApplicationStatusStreakRepository;
@@ -165,6 +168,28 @@ class LogPollingTest {
                         "[ERROR] Log poll failed: the log script did not finish in time",
                         "x",
                         "[ERROR] Log poll failed: the log script exited with code 2");
+    }
+
+    @Test
+    void aPowerShellLogScriptIsWrappedAndCleaned() throws Exception {
+        Application app = apps.findById(1L).orElseThrow();
+        app.setScriptType(ScriptType.POWERSHELL);
+        app.setLogScript("Get-Content app.log");
+        ScriptCommand.Run run = ScriptCommand.build(ScriptType.POWERSHELL, "Get-Content app.log");
+        org.mockito.Mockito.doReturn(new SshConnection.SshResult("\uFEFFone\r\ntwo\r\n", 0))
+                .when(ssh)
+                .runScriptWithTimeout(any(), eq(run.command()), eq(run.stdin()), anyInt());
+
+        ReflectionTestUtils.invokeMethod(poller, "pollOnce", 1L);
+
+        assertThat(contents()).containsExactly("one", "two");
+    }
+
+    @Test
+    void aBashLogKeepsItsOutputAsItIs() throws Exception {
+        poll("a\r\n");
+
+        assertThat(contents()).containsExactly("a\r");
     }
 
     @Test

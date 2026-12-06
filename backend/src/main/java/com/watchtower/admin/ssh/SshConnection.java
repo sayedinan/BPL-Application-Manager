@@ -14,13 +14,13 @@ import org.springframework.stereotype.Component;
  * being set up: then it is the one the person confirmed in Test Connection. Reading a server's key (the
  * first step of that test) sends no password at all.
  *
- * <p>Connections are kept and reused, one for each server, user, fingerprint and "purpose". Log reading
+ * <p>Connections are kept and reused, one for each server, port, user, fingerprint and "purpose". Log reading
  * has its own purpose, so dropping a broken log connection cannot cut off a start or stop script.
  * What a script writes to standard error is discarded, because it can contain secrets.
  */
 @Component
 public class SshConnection {
-    /** Open connections. The key is host, user, fingerprint and purpose. */
+    /** Open connections. The key is host, port, user, fingerprint and purpose. */
     private final Map<String, Session> sessionCache = new ConcurrentHashMap<>();
 
     private final Map<String, Object> locks = new ConcurrentHashMap<>();
@@ -29,20 +29,7 @@ public class SshConnection {
     public static final String LOG_PURPOSE = "log";
 
     private static final int MAX_OUTPUT_CHARS = 1_000_000;
-
-    private static final int SSH_PORT = 22;
-
-    private final int port;
-
-    /** The constructor the application uses. */
-    public SshConnection() {
-        this(SSH_PORT);
-    }
-
-    /** For tests, which run their own server on a free port. */
-    SshConnection(int port) {
-        this.port = port;
-    }
+    private static final int MAX_OUTPUT_BYTES = 4 * MAX_OUTPUT_CHARS;
 
     @jakarta.annotation.PreDestroy
     public void shutdown() {
@@ -50,21 +37,22 @@ public class SshConnection {
         sessionCache.clear();
     }
 
-    private String cacheKey(String host, String user, String fingerprint, String purpose) {
-        return host + ":" + user + ":" + (fingerprint == null ? "" : fingerprint) + ":" + purpose;
+    private String cacheKey(String host, int port, String user, String fingerprint, String purpose) {
+        return host + ":" + port + ":" + user + ":" + (fingerprint == null ? "" : fingerprint) + ":" + purpose;
     }
 
-    public Session connect(String host, String user, String pass, String fingerprint) throws Exception {
-        return connect(host, user, pass, fingerprint, "default");
+    public Session connect(String host, int port, String user, String pass, String fingerprint) throws Exception {
+        return connect(host, port, user, pass, fingerprint, "default");
     }
 
-    public Session connect(String host, String user, String pass, String fingerprint, String purpose) throws Exception {
+    public Session connect(String host, int port, String user, String pass, String fingerprint, String purpose)
+            throws Exception {
         // Without a pinned host key, whoever answers on this address would get the saved password.
         if (fingerprint == null || fingerprint.isBlank()) {
             throw new SecurityException("SSH_AUTH_FAILED: no host key fingerprint saved for this server; "
                     + "run Test Connection on the application and save it");
         }
-        String key = cacheKey(host, user, fingerprint, purpose);
+        String key = cacheKey(host, port, user, fingerprint, purpose);
         Session session = sessionCache.get(key);
         if (session != null && session.isConnected()) {
             return session;
@@ -76,7 +64,7 @@ public class SshConnection {
             if (session != null && session.isConnected()) {
                 return session;
             }
-            Session fresh = openSession(host, user, pass, fingerprint);
+            Session fresh = openSession(host, port, user, pass, fingerprint);
             sessionCache.put(key, fresh);
             return fresh;
         }
@@ -86,15 +74,15 @@ public class SshConnection {
      * Opens a one-off, uncached session (e.g. for test-connection, where the
      * supplied credentials must really be exercised). Caller must disconnect.
      */
-    public Session openUncached(String host, String user, String pass, String fingerprint) throws Exception {
-        return openSession(host, user, pass, fingerprint);
+    public Session openUncached(String host, int port, String user, String pass, String fingerprint) throws Exception {
+        return openSession(host, port, user, pass, fingerprint);
     }
 
     /**
      * Reads the server's host key fingerprint without signing in. No password is
      * given, and the handshake is refused as soon as the key has been seen.
      */
-    public String readHostKeyFingerprint(String host, String user) throws Exception {
+    public String readHostKeyFingerprint(String host, int port, String user) throws Exception {
         JSch jsch = new JSch();
         FingerprintRepository seen = new FingerprintRepository(jsch, null);
         jsch.setHostKeyRepository(seen);
@@ -112,7 +100,7 @@ public class SshConnection {
         return seen.presented;
     }
 
-    private Session openSession(String host, String user, String pass, String fingerprint) throws Exception {
+    private Session openSession(String host, int port, String user, String pass, String fingerprint) throws Exception {
         if (fingerprint == null || fingerprint.isBlank()) {
             throw new SecurityException("SSH_AUTH_FAILED: a host key fingerprint is required");
         }
@@ -183,8 +171,8 @@ public class SshConnection {
     }
 
     /** Drops a connection that failed, so that the next call opens a new one. */
-    public void invalidateCache(String host, String user, String fingerprint, String purpose) {
-        String key = cacheKey(host, user, fingerprint, purpose);
+    public void invalidateCache(String host, int port, String user, String fingerprint, String purpose) {
+        String key = cacheKey(host, port, user, fingerprint, purpose);
         Session session = sessionCache.get(key);
         if (session != null) {
             session.disconnect();
@@ -196,12 +184,12 @@ public class SshConnection {
      * Closes a kept connection, for example when its application is deleted. Each purpose has its own
      * connection, so close each one.
      */
-    public void closeConnection(String host, String user, String fingerprint) {
-        closeConnection(host, user, fingerprint, "default");
+    public void closeConnection(String host, int port, String user, String fingerprint) {
+        closeConnection(host, port, user, fingerprint, "default");
     }
 
-    public void closeConnection(String host, String user, String fingerprint, String purpose) {
-        String key = cacheKey(host, user, fingerprint, purpose);
+    public void closeConnection(String host, int port, String user, String fingerprint, String purpose) {
+        String key = cacheKey(host, port, user, fingerprint, purpose);
         Session session = sessionCache.remove(key);
         if (session != null) {
             session.disconnect();
@@ -219,16 +207,30 @@ public class SshConnection {
      * Output is drained after the channel closes and capped.
      */
     public SshResult runScriptWithTimeout(Session session, String script, int timeoutMs) throws Exception {
+        return runScriptWithTimeout(session, script, null, timeoutMs);
+    }
+
+    /**
+     * As above, but a non-null stdin is sent to the command and then closed (end-of-input).
+     * JSch copies the stream on its own thread, so a server that never reads cannot block
+     * outside the timeout loop. stdin may hold a script: it is never logged.
+     */
+    public SshResult runScriptWithTimeout(Session session, String command, String stdin, int timeoutMs)
+            throws Exception {
         ChannelExec ch = (ChannelExec) session.openChannel("exec");
         try {
-            ch.setCommand(script);
-            ch.setInputStream(null);
+            ch.setCommand(command);
+            ch.setInputStream(
+                    stdin == null
+                            ? null
+                            : new java.io.ByteArrayInputStream(
+                                    stdin.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
             // Remote error output is dropped (JSch default). It can hold secrets, and
             // JSch closes a stream it is given, which would close the backend's own.
             java.io.InputStream in = ch.getInputStream();
             ch.connect();
             byte[] tmp = new byte[1024];
-            StringBuilder out = new StringBuilder();
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
             long start = System.currentTimeMillis();
             boolean timedOut = false;
             while (true) {
@@ -244,18 +246,24 @@ public class SshConnection {
                 Thread.sleep(100);
             }
             int exit = timedOut ? -1 : (ch.getExitStatus() >= 0 ? ch.getExitStatus() : -1);
-            return new SshResult(out.toString(), exit);
+            String text = out.toString(java.nio.charset.StandardCharsets.UTF_8);
+            if (text.length() > MAX_OUTPUT_CHARS) {
+                text = text.substring(0, MAX_OUTPUT_CHARS);
+            }
+            return new SshResult(text, exit);
         } finally {
             ch.disconnect();
         }
     }
 
-    private static void drain(java.io.InputStream in, byte[] tmp, StringBuilder out) throws java.io.IOException {
+    private static void drain(java.io.InputStream in, byte[] tmp, java.io.ByteArrayOutputStream out)
+            throws java.io.IOException {
         while (in.available() > 0) {
             int i = in.read(tmp, 0, tmp.length);
             if (i < 0) break;
-            if (out.length() < MAX_OUTPUT_CHARS) {
-                out.append(new String(tmp, 0, i, java.nio.charset.StandardCharsets.UTF_8));
+            int room = MAX_OUTPUT_BYTES - out.size();
+            if (room > 0) {
+                out.write(tmp, 0, Math.min(i, room));
             }
         }
     }

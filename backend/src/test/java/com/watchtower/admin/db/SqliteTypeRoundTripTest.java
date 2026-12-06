@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.watchtower.admin.application.Application;
 import com.watchtower.admin.application.ApplicationRepository;
+import com.watchtower.admin.application.ScriptType;
 import com.watchtower.admin.audit.AuditLog;
 import com.watchtower.admin.audit.AuditLogRepository;
 import com.watchtower.admin.health.ApplicationHealthLatest;
@@ -172,6 +173,61 @@ class SqliteTypeRoundTripTest {
         assertEquals(Map.of("k", 1), back.getDetail().get("nested"));
         assertEquals(
                 1, jdbc.queryForObject("select json_valid(detail) from audit_logs where id = ?", Integer.class, logId));
+    }
+
+    @Test
+    void aNewApplicationHasPort22AndKeepsAnotherPort() throws Exception {
+        Long appId = applications.save(newApp("app-port", "10.1.2.6")).getId();
+        reload();
+
+        Application back = applications.findById(appId).orElseThrow();
+        assertEquals(22, back.getSshPort());
+
+        back.setSshPort(10023);
+        applications.save(back);
+        reload();
+
+        assertEquals(10023, applications.findById(appId).orElseThrow().getSshPort());
+    }
+
+    // Rows saved before V3 never wrote the column: the database default must fill it.
+    @Test
+    void aRowWrittenWithoutThePortGetsTheDatabaseDefault() {
+        jdbc.update("INSERT INTO applications (name, server_ip, ssh_username, ssh_password_enc, "
+                + "ssh_host_key_fingerprint, start_script, stop_script, log_script, created_at, updated_at) "
+                + "VALUES ('app-no-port','10.1.2.7','u','e','f','s','x','l',0,0)");
+
+        assertEquals(
+                22, jdbc.queryForObject("select ssh_port from applications where name = 'app-no-port'", Integer.class));
+    }
+
+    @Test
+    void aNewApplicationIsBashAndKeepsAnotherScriptType() throws Exception {
+        Long appId = applications.save(newApp("app-script-type", "10.1.2.8")).getId();
+        reload();
+
+        Application back = applications.findById(appId).orElseThrow();
+        assertEquals(ScriptType.BASH, back.getScriptType());
+
+        back.setScriptType(ScriptType.POWERSHELL);
+        applications.save(back);
+        reload();
+
+        assertEquals(
+                ScriptType.POWERSHELL,
+                applications.findById(appId).orElseThrow().getScriptType());
+    }
+
+    // Rows saved before V4 never wrote the column: the database default must fill it.
+    @Test
+    void aRowWrittenWithoutTheScriptTypeIsBash() {
+        jdbc.update("INSERT INTO applications (name, server_ip, ssh_username, ssh_password_enc, "
+                + "ssh_host_key_fingerprint, start_script, stop_script, log_script, created_at, updated_at) "
+                + "VALUES ('app-no-type','10.1.2.9','u','e','f','s','x','l',0,0)");
+
+        assertEquals(
+                "BASH",
+                jdbc.queryForObject("select script_type from applications where name = 'app-no-type'", String.class));
     }
 
     @Test

@@ -64,6 +64,9 @@ public class ApplicationController {
     @Autowired
     private ShellCheckValidator shellCheck = new ShellCheckValidator();
 
+    // Tests replace it.
+    private PowerShellSyntaxCheck powershellCheck;
+
     private final Set<Long> busy = ConcurrentHashMap.newKeySet();
     private final SshCredentialCipher cipher;
     private final SshConnection sshConnection;
@@ -94,6 +97,7 @@ public class ApplicationController {
             AuditLogReader auditLogReader) {
         this.cipher = cipher;
         this.sshConnection = sshConnection;
+        this.powershellCheck = new PowerShellSyntaxCheck(sshConnection);
         this.auditWriter = auditWriter;
         this.logPollingOrchestrator = logPollingOrchestrator;
         this.statusPollingOrchestrator = statusPollingOrchestrator;
@@ -163,6 +167,8 @@ public class ApplicationController {
         body.put("name", app.getName());
         // getHostAddress(), not toString(): InetAddress.toString() adds a leading "/".
         body.put("serverIp", app.getServerIp().getHostAddress());
+        body.put("sshPort", app.getSshPort());
+        body.put("scriptType", app.getScriptType().name());
         body.put("sshUsername", app.getSshUsername());
         body.put("sshHostKeyFingerprint", app.getSshHostKeyFingerprint());
         body.put("startScript", app.getStartScript());
@@ -197,24 +203,31 @@ public class ApplicationController {
         if (serverIp == null || !serverIp.matches("^(\\d{1,3}\\.){3}\\d{1,3}$")) {
             throw ApplicationInput.invalid("serverIp must be a valid IPv4 address");
         }
+        int sshPort = ApplicationInput.optionalSshPort(req);
         try {
             Map<String, Object> ok = new HashMap<>();
             if (sshHostKeyFingerprint == null || sshHostKeyFingerprint.isBlank()) {
                 // First step: show the key. The password is only sent once it is confirmed.
                 ok.put("status", "CONFIRM_HOST_KEY");
-                ok.put("fingerprint", sshConnection.readHostKeyFingerprint(serverIp, sshUsername));
+                ok.put("fingerprint", sshConnection.readHostKeyFingerprint(serverIp, sshPort, sshUsername));
                 return ResponseEntity.ok(ok);
             }
-            sshConnection
-                    .openUncached(serverIp, sshUsername, sshPassword, sshHostKeyFingerprint)
-                    .disconnect();
-            auditConnectionTest(serverIp, sshUsername, "SUCCESS", httpRequest);
+            ServerOs os;
+            com.jcraft.jsch.Session session =
+                    sshConnection.openUncached(serverIp, sshPort, sshUsername, sshPassword, sshHostKeyFingerprint);
+            try {
+                os = ServerOsProbe.detect(sshConnection, session);
+            } finally {
+                session.disconnect();
+            }
+            auditConnectionTest(serverIp, sshPort, sshUsername, "SUCCESS", httpRequest);
             ok.put("status", "OK");
+            ok.put("serverOs", os.name());
             ok.put("fingerprint", sshHostKeyFingerprint.trim());
             return ResponseEntity.ok(ok);
         } catch (Exception e) {
-            log.error("SSH connection test failed for server={}", serverIp, e);
-            auditConnectionTest(serverIp, sshUsername, "FAILURE", httpRequest);
+            log.error("SSH connection test failed for server={} port={}", serverIp, sshPort, e);
+            auditConnectionTest(serverIp, sshPort, sshUsername, "FAILURE", httpRequest);
             ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                     HttpStatus.BAD_GATEWAY,
                     e instanceof SecurityException
@@ -230,7 +243,7 @@ public class ApplicationController {
     }
 
     private void auditConnectionTest(
-            String serverIp, String sshUsername, String result, HttpServletRequest httpRequest) {
+            String serverIp, int sshPort, String sshUsername, String result, HttpServletRequest httpRequest) {
         try {
             var actor = currentActor();
             auditWriter.write(
@@ -240,7 +253,7 @@ public class ApplicationController {
                     null,
                     null,
                     null,
-                    Map.of("serverIp", serverIp, "sshUsername", String.valueOf(sshUsername)),
+                    Map.of("serverIp", serverIp, "sshPort", sshPort, "sshUsername", String.valueOf(sshUsername)),
                     result,
                     httpRequest);
         } catch (Exception auditEx) {
@@ -289,12 +302,19 @@ public class ApplicationController {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "SSH host key fingerprint is required: run Test Connection first");
         }
+        int sshPort = ApplicationInput.optionalSshPort(req);
+        ScriptType scriptType = ApplicationInput.optionalScriptType(req, ScriptType.BASH);
         String encPassword = cipher.encrypt(sshPassword);
-        boolean validated = validateScripts(httpRequest, startScript, stopScript, logScript);
+        ServerLogin login = scriptType == ScriptType.POWERSHELL
+                ? new ServerLogin(serverAddress.getHostAddress(), sshPort, sshUsername, sshPassword, fingerprint.trim())
+                : null;
+        String warning = validateScripts(scriptType, login, httpRequest, startScript, stopScript, logScript);
 
         Application newApp = new Application();
         newApp.setName(name);
         newApp.setServerIp(serverAddress);
+        newApp.setSshPort(sshPort);
+        newApp.setScriptType(scriptType);
         newApp.setSshUsername(sshUsername);
         newApp.setSshPasswordEnc(encPassword);
         newApp.setSshHostKeyFingerprint(fingerprint.trim());
@@ -318,14 +338,14 @@ public class ApplicationController {
                     newId,
                     name,
                     null,
-                    Map.of("serverIp", serverIp),
+                    Map.of("serverIp", serverIp, "sshPort", sshPort, "scriptType", scriptType.name()),
                     "SUCCESS",
                     httpRequest);
         } catch (Exception auditEx) {
             log.warn("Audit write failed for CREATE_APPLICATION (id={})", newId, auditEx);
         }
 
-        return saved(validated);
+        return saved(warning);
     }
 
     @PostMapping("/{id}/start")
@@ -350,11 +370,31 @@ public class ApplicationController {
      * ShellCheck gate (§12.3). Error-severity findings reject the save (400
      * SHELLCHECK_FAILED via ShellCheckFailedException). Fail-open ONLY when
      * ShellCheck itself is unavailable, and that case is audited.
-     * Returns false then, so the caller can warn the person saving.
+     * Returns the warning to show the person saving, or null when the scripts
+     * were checked. PowerShell scripts are parsed on the server (a parse error refuses the save);
+     * cmd scripts are never refused.
      */
-    private boolean validateScripts(HttpServletRequest httpRequest, String... scripts) {
+    private String validateScripts(
+            ScriptType scriptType,
+            ServerLogin login,
+            HttpServletRequest httpRequest,
+            String startScript,
+            String stopScript,
+            String logScript) {
+        if (scriptType == ScriptType.POWERSHELL) {
+            PowerShellSyntaxCheck.Result result = powershellCheck.check(login, startScript, stopScript, logScript);
+            if (!result.findings().isEmpty()) {
+                throw new PowerShellSyntaxCheck.SyntaxErrorException(result.findings());
+            }
+            return result.allChecked()
+                    ? null
+                    : "PowerShell scripts could not be checked on the server: saved without checking.";
+        }
+        if (scriptType == ScriptType.CMD) {
+            return CmdScriptCheck.warning(startScript, stopScript, logScript);
+        }
         try {
-            for (String sc : scripts) shellCheck.validate(sc);
+            for (String sc : new String[] {startScript, stopScript, logScript}) shellCheck.validate(sc);
         } catch (ShellCheckValidator.ShellCheckUnavailableException e) {
             log.warn("ShellCheck unavailable; saving unvalidated scripts", e);
             try {
@@ -372,15 +412,23 @@ public class ApplicationController {
             } catch (Exception auditEx) {
                 log.warn("Audit write failed for SHELLCHECK_UNAVAILABLE", auditEx);
             }
-            return false;
+            return "Script validation unavailable: saved without checking.";
         }
-        return true;
+        return null;
     }
 
-    private static ResponseEntity<Map<String, Object>> saved(boolean scriptsValidated) {
-        return scriptsValidated
-                ? ResponseEntity.ok().build()
-                : ResponseEntity.ok(Map.of("warning", "Script validation unavailable: saved without checking."));
+    /** The stored password, or null when there is none or it cannot be decrypted. */
+    private String storedPassword(Application app) {
+        try {
+            String enc = app.getSshPasswordEnc();
+            return enc == null ? null : cipher.decrypt(enc);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static ResponseEntity<Map<String, Object>> saved(String warning) {
+        return warning == null ? ResponseEntity.ok().build() : ResponseEntity.ok(Map.of("warning", warning));
     }
 
     /** Start, stop, edit and delete of one application never overlap (single backend instance). */
@@ -418,27 +466,50 @@ public class ApplicationController {
         CustomMessages messages = CustomMessages.from(req);
         messages.requireShortEnough();
         InetAddress serverAddress = IpAddresses.parseIpv4(serverIp);
+        int sshPort = ApplicationInput.optionalSshPort(req);
         if (name != null && applicationRepository.existsByNameIgnoreCaseAndIdNot(name, id)) {
             throw DuplicateNameException.application(name);
         }
         Application app = applicationRepository.findById(id).orElseThrow(NotFoundException::new);
+        ScriptType scriptType = ApplicationInput.optionalScriptType(req, app.getScriptType());
 
         String sshPassword = (String) req.get("sshPassword");
         // Otherwise the stored password would be sent to a server it was never entered for.
-        boolean newHost = !serverAddress.equals(app.getServerIp());
+        boolean newHost = !serverAddress.equals(app.getServerIp()) || sshPort != app.getSshPort();
         if (newHost && (sshPassword == null || sshPassword.isBlank())) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "The server address changed. Enter the SSH password again.");
+                    HttpStatus.BAD_REQUEST, "The server address or port changed. Enter the SSH password again.");
         }
-        boolean validated = validateScripts(httpRequest, startScript, stopScript, logScript);
+        String newFingerprint = (String) req.get("sshHostKeyFingerprint");
+        ApplicationInput.requireFingerprintShape(newFingerprint);
+        // Same reason: the stored password must not go to a server with a different host key.
+        boolean newKey = newFingerprint != null
+                && !newFingerprint.isBlank()
+                && !newFingerprint.trim().equals(app.getSshHostKeyFingerprint());
+        if (newKey && (sshPassword == null || sshPassword.isBlank())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "The server's host key changed. Enter the SSH password again.");
+        }
+        ServerLogin login = null;
+        if (scriptType == ScriptType.POWERSHELL) {
+            boolean hasNewFingerprint = newFingerprint != null && !newFingerprint.isBlank();
+            login = new ServerLogin(
+                    serverAddress.getHostAddress(),
+                    sshPort,
+                    sshUsername,
+                    sshPassword != null && !sshPassword.isBlank() ? sshPassword : storedPassword(app),
+                    hasNewFingerprint ? newFingerprint.trim() : app.getSshHostKeyFingerprint());
+        }
+        String warning = validateScripts(scriptType, login, httpRequest, startScript, stopScript, logScript);
         String oldHost = app.getServerIp() == null ? null : app.getServerIp().getHostAddress();
+        int oldPort = app.getSshPort();
         String oldUser = app.getSshUsername();
         String oldFingerprint = app.getSshHostKeyFingerprint();
         app.setName(name);
         app.setServerIp(serverAddress);
+        app.setSshPort(sshPort);
+        app.setScriptType(scriptType);
         app.setSshUsername(sshUsername);
-        String newFingerprint = (String) req.get("sshHostKeyFingerprint");
-        ApplicationInput.requireFingerprintShape(newFingerprint);
         if (newFingerprint != null && !newFingerprint.isBlank()) {
             app.setSshHostKeyFingerprint(newFingerprint.trim());
         }
@@ -452,7 +523,7 @@ public class ApplicationController {
         messages.applyTo(app);
         applicationRepository.save(app);
         // The next connection then uses the saved details, not a session opened with the old ones.
-        closeSshSessions(oldHost, oldUser, oldFingerprint);
+        closeSshSessions(oldHost, oldPort, oldUser, oldFingerprint);
 
         try {
             var actor = currentActor();
@@ -470,7 +541,7 @@ public class ApplicationController {
             log.warn("Audit write failed for UPDATE_APPLICATION (id={})", id, auditEx);
         }
 
-        return saved(validated);
+        return saved(warning);
     }
 
     @DeleteMapping("/{id}")
@@ -486,12 +557,13 @@ public class ApplicationController {
 
         Application app = applicationRepository.findById(id).orElseThrow(NotFoundException::new);
         String host = app.getServerIp().getHostAddress();
+        int port = app.getSshPort();
         String user = app.getSshUsername();
         String fingerprint = app.getSshHostKeyFingerprint();
 
         statusPollingOrchestrator.stopPolling(id);
         logPollingOrchestrator.stopPolling(id);
-        closeSshSessions(host, user, fingerprint);
+        closeSshSessions(host, port, user, fingerprint);
 
         String deletedName = app.getName();
         applicationRepository.deleteById(id);
@@ -515,9 +587,9 @@ public class ApplicationController {
         return ResponseEntity.noContent().build();
     }
 
-    private void closeSshSessions(String host, String user, String fingerprint) {
-        sshConnection.closeConnection(host, user, fingerprint);
-        sshConnection.closeConnection(host, user, fingerprint, SshConnection.LOG_PURPOSE);
+    private void closeSshSessions(String host, int port, String user, String fingerprint) {
+        sshConnection.closeConnection(host, port, user, fingerprint);
+        sshConnection.closeConnection(host, port, user, fingerprint, SshConnection.LOG_PURPOSE);
     }
 
     private void requireExists(Long id) {

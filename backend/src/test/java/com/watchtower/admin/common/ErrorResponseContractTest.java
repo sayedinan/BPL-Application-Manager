@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.watchtower.admin.accountDeletion.SelfDeleteForbiddenException;
 import com.watchtower.admin.application.ApplicationBusyException;
+import com.watchtower.admin.application.PowerShellSyntaxCheck;
 import com.watchtower.admin.application.ShellCheckValidator;
 import com.watchtower.admin.ratelimit.TooManyRequestsException;
 import com.watchtower.admin.status.StatusConfirmationTimeoutException;
@@ -159,6 +160,20 @@ class ErrorResponseContractTest {
                 .containsExactly(Map.entry("code", "SHELLCHECK_FAILED"), Map.entry("details", findings));
         assertThat(response.getBody().getTitle()).isEqualTo("Shellcheck Failed");
         assertThat(response.getBody().getDetail()).isEqualTo("Script failed ShellCheck validation");
+    }
+
+    @Test
+    void powershellSyntaxFailureHasCodeAndDetails() {
+        List<Map<String, String>> findings = List.of(Map.of("script", "start", "line", "2", "message", "bad"));
+
+        ResponseEntity<ProblemDetail> response =
+                handler.handlePowerShellSyntaxFailed(new PowerShellSyntaxCheck.SyntaxErrorException(findings));
+
+        assertThat(response.getStatusCode().value()).isEqualTo(400);
+        assertThat(response.getBody().getProperties())
+                .containsExactly(Map.entry("code", "POWERSHELL_SYNTAX_FAILED"), Map.entry("details", findings));
+        assertThat(response.getBody().getDetail())
+                .isEqualTo("PowerShell syntax error in the start script at line 2: bad");
     }
 
     @Test

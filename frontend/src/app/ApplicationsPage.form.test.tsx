@@ -258,6 +258,7 @@ describe('Applications page: creating', () => {
         sshUsername: 'deploy',
         sshPassword: 'secret',
         sshHostKeyFingerprint: 'SHA256:abc',
+        scriptType: 'BASH',
         startScript: 'a',
         stopScript: 'b',
         logScript: 'c',
@@ -362,6 +363,8 @@ describe('Applications page: editing', () => {
       sshUsername: 'ops',
       sshPassword: 'again',
       sshHostKeyFingerprint: 'SHA256:abc',
+      sshPort: '22',
+      scriptType: 'BASH',
       startScript: 'start',
       stopScript: 'stop',
       logScript: 'logs',
@@ -439,6 +442,68 @@ describe('Applications page: editing', () => {
 
     expect(screen.getByText('Gone')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('Applications page: SSH port', () => {
+  it('sends the typed SSH port on create and test-connection', async () => {
+    await openNew();
+    fill();
+    type('SSH Port', '10023');
+    await verify();
+
+    await press(submitButton());
+
+    expect(vi.mocked(api.post).mock.calls[0]).toEqual([
+      '/applications/test-connection',
+      expect.objectContaining({ sshPort: '10023' }),
+    ]);
+    expect(vi.mocked(api.post).mock.calls[2]).toEqual(['/applications', expect.objectContaining({ sshPort: '10023' })]);
+  });
+
+  it('leaves the port out when empty', async () => {
+    await openNew();
+    fill();
+    await verify();
+
+    await press(submitButton());
+
+    // What goes over the wire: an undefined value is dropped from the JSON body.
+    const sent = (call: unknown[]) => JSON.parse(JSON.stringify(call[1])) as Record<string, unknown>;
+    expect(sent(vi.mocked(api.post).mock.calls[0]!)).not.toHaveProperty('sshPort');
+    expect(sent(vi.mocked(api.post).mock.calls[2]!)).not.toHaveProperty('sshPort');
+  });
+
+  it('shows the stored port when editing', async () => {
+    vi.mocked(api.get).mockImplementation((path: string) =>
+      Promise.resolve((path === '/applications' ? apps : { ...detail, sshPort: 22 }) as never),
+    );
+    await show();
+    await click('Edit Orders');
+
+    expect(field('SSH Port').value).toBe('22');
+    expect(field('SSH Password').required).toBe(false);
+    const save = dialog().getByRole<HTMLButtonElement>('button', { name: /^Save/ });
+    expect(save.disabled).toBe(false);
+    await press(save);
+
+    expect(api.put).toHaveBeenCalledWith('/applications/1', expect.objectContaining({ sshPort: '22' }));
+  });
+
+  it('changing the port asks for a new connection test', async () => {
+    await show();
+    await click('Edit Orders');
+    type('SSH Password', 'again');
+    await verify();
+    type('SSH Password', '');
+    expect(field('SSH Host Key Fingerprint').value).toBe('SHA256:abc');
+    expect(field('SSH Password').required).toBe(false);
+
+    type('SSH Port', '2222');
+
+    expect(field('SSH Host Key Fingerprint').value).toBe('');
+    expect(field('SSH Password').required).toBe(true);
+    expect(dialog().getByRole<HTMLButtonElement>('button', { name: /^Save/ }).disabled).toBe(true);
   });
 });
 
@@ -791,5 +856,176 @@ describe('Applications page: answers that arrive late', () => {
 
       expect(dialog().queryByText('Application is online')).toBeNull();
     });
+  });
+});
+
+describe('Applications page: server OS note', () => {
+  const WINDOWS_BASH = 'This server runs Windows, but the script type is Bash.';
+  const LINUX_PS = 'This server runs Linux or Unix, but the script type is PowerShell.';
+  const LINUX_CMD = 'This server runs Linux or Unix, but the script type is cmd.';
+  const test = async (serverOs: string) => {
+    vi.mocked(api.post).mockResolvedValueOnce({ status: 'OK', fingerprint: 'SHA256:abc', serverOs } as never);
+    await click('Test Connection', dialog());
+  };
+  const note = () => dialog().queryByRole('status');
+
+  it('warns when a Windows server has a Bash script type', async () => {
+    await openNew();
+    fill();
+    await test('WINDOWS');
+
+    expect(note()?.textContent).toBe(WINDOWS_BASH);
+  });
+
+  it('warns when a Linux server has a PowerShell or cmd script type', async () => {
+    await openNew();
+    fill();
+    await test('LINUX');
+    expect(note()).toBeNull();
+
+    type('Script type', 'POWERSHELL');
+    expect(note()?.textContent).toBe(LINUX_PS);
+
+    type('Script type', 'CMD');
+    expect(note()?.textContent).toBe(LINUX_CMD);
+  });
+
+  it('shows no note for a match, UNKNOWN or before a test', async () => {
+    await openNew();
+    fill();
+    expect(note()).toBeNull();
+
+    await test('UNKNOWN');
+    expect(note()).toBeNull();
+
+    await test('WINDOWS');
+    type('Script type', 'CMD');
+    expect(note()).toBeNull();
+    type('Script type', 'POWERSHELL');
+    expect(note()).toBeNull();
+  });
+
+  it.each([
+    ['Server IP', '192.0.2.10'],
+    ['SSH Port', '2222'],
+    ['SSH Username', 'other'],
+    ['SSH Password', 'other'],
+  ])('the note goes away when %s changes', async (label, value) => {
+    await openNew();
+    fill();
+    await test('WINDOWS');
+    expect(note()).not.toBeNull();
+
+    type(label, value);
+
+    expect(note()).toBeNull();
+  });
+
+  it('shows no note for an unrecognised server OS', async () => {
+    await openNew();
+    fill();
+    await test('FREEBSD');
+
+    expect(note()).toBeNull();
+  });
+
+  it('shows no note when the answer is only the host key', async () => {
+    await openNew();
+    fill();
+    vi.mocked(api.post).mockResolvedValueOnce({
+      status: 'CONFIRM_HOST_KEY',
+      fingerprint: 'SHA256:abc',
+      serverOs: 'WINDOWS',
+    } as never);
+    await click('Test Connection', dialog());
+
+    expect(note()).toBeNull();
+  });
+
+  it('a second test that fails removes the note', async () => {
+    await openNew();
+    fill();
+    await test('WINDOWS');
+    expect(note()).not.toBeNull();
+    vi.mocked(api.post).mockRejectedValueOnce(failure('boom'));
+
+    await click('Test Connection', dialog());
+
+    expect(note()).toBeNull();
+  });
+
+  it('the server OS note never changes the script type', async () => {
+    await openNew();
+    fill();
+    await verify();
+    await test('WINDOWS');
+
+    expect((field('Script type') as unknown as HTMLSelectElement).selectedOptions[0]!.textContent).toBe('Bash');
+    await press(submitButton());
+
+    expect(vi.mocked(api.post).mock.calls.at(-1)![1]).toHaveProperty('scriptType', 'BASH');
+  });
+});
+
+describe('Applications page: script type', () => {
+  const shown = () => (field('Script type') as unknown as HTMLSelectElement).selectedOptions[0]!.textContent;
+  const sentBody = (call: unknown[]) => call[1] as Record<string, unknown>;
+
+  it('sends the chosen script type', async () => {
+    await openNew();
+    fill();
+    type('Script type', 'POWERSHELL');
+    await verify();
+
+    await press(submitButton());
+
+    expect(sentBody(vi.mocked(api.post).mock.calls[2]!)).toHaveProperty('scriptType', 'POWERSHELL');
+  });
+
+  it('defaults to Bash', async () => {
+    await openNew();
+    fill();
+    expect(shown()).toBe('Bash');
+    await verify();
+
+    await press(submitButton());
+
+    expect(sentBody(vi.mocked(api.post).mock.calls[2]!)).toHaveProperty('scriptType', 'BASH');
+  });
+
+  it('keeps the stored script type when editing', async () => {
+    vi.mocked(api.get).mockImplementation((path: string) =>
+      Promise.resolve((path === '/applications' ? apps : { ...detail, scriptType: 'CMD' }) as never),
+    );
+    await show();
+    await click('Edit Orders');
+
+    expect(shown()).toBe('cmd');
+    await press(dialog().getByRole<HTMLButtonElement>('button', { name: /^Save/ }));
+
+    expect(api.put).toHaveBeenCalledWith('/applications/1', expect.objectContaining({ scriptType: 'CMD' }));
+  });
+
+  it('changing the script type keeps the connection test', async () => {
+    await openNew();
+    fill();
+    await verify();
+    type('Script type', 'CMD');
+
+    expect(submitButton().disabled).toBe(false);
+    expect(field('SSH Host Key Fingerprint').value).toBe('SHA256:abc');
+  });
+
+  it('an unknown stored script type shows Bash', async () => {
+    vi.mocked(api.get).mockImplementation((path: string) =>
+      Promise.resolve((path === '/applications' ? apps : { ...detail, scriptType: 'ZSH' }) as never),
+    );
+    await show();
+    await click('Edit Orders');
+
+    expect(shown()).toBe('Bash');
+    await press(dialog().getByRole<HTMLButtonElement>('button', { name: /^Save/ }));
+
+    expect(api.put).toHaveBeenCalledWith('/applications/1', expect.objectContaining({ scriptType: 'BASH' }));
   });
 });

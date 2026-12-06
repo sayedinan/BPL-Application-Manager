@@ -57,6 +57,7 @@ class StartStopFlowTest {
     private final HttpServletRequest request = mock(HttpServletRequest.class);
     private final UUID userId = UUID.randomUUID();
     private final com.jcraft.jsch.Session session = mock(com.jcraft.jsch.Session.class);
+    private final Application app = new Application();
 
     private ApplicationController controller;
 
@@ -64,12 +65,11 @@ class StartStopFlowTest {
     void setUp() throws Exception {
         when(cipher.decrypt("encrypted")).thenReturn("plain");
         when(guard.currentCaller()).thenReturn(new AccessGuard.Caller(userId, "alice", Role.ADMIN));
-        when(ssh.connect("192.0.2.10", "deploy", "plain", "fingerprint")).thenReturn(session);
+        when(ssh.connect("192.0.2.10", 22, "deploy", "plain", "fingerprint")).thenReturn(session);
         scriptExitsWith(0);
         ApplicationHealthConfigRepository health = mock(ApplicationHealthConfigRepository.class);
         when(health.existsByApplicationIdAndEnabledTrue(APP_ID)).thenReturn(true);
         ApplicationRepository applications = mock(ApplicationRepository.class);
-        Application app = new Application();
         app.setServerIp(InetAddress.getByName("192.0.2.10"));
         app.setSshUsername("deploy");
         app.setSshPasswordEnc("encrypted");
@@ -101,13 +101,28 @@ class StartStopFlowTest {
                 .thenReturn(new SshConnection.SshResult("", exitCode));
     }
 
+    @Test
+    void aPowerShellAppSendsTheWrappedScript() throws Exception {
+        app.setScriptType(ScriptType.POWERSHELL);
+        ScriptCommand.Run run = ScriptCommand.build(ScriptType.POWERSHELL, "start it");
+        when(ssh.runScriptWithTimeout(eq(session), eq(ScriptCommand.WINDOWS_COMMAND), anyString(), eq(120000)))
+                .thenReturn(new SshConnection.SshResult("", 0));
+
+        when(status.checkNow(APP_ID)).thenReturn(true);
+
+        controller.startApplication(APP_ID, "key-1", request);
+
+        verify(ssh).runScriptWithTimeout(session, ScriptCommand.WINDOWS_COMMAND, run.stdin(), 120000);
+        verify(ssh, never()).runScriptWithTimeout(any(), anyString(), org.mockito.ArgumentMatchers.anyInt());
+    }
+
     private void verifySuccess(String action, boolean online, String script, LifecycleEventType event)
             throws Exception {
         InOrder order = inOrder(idempotency, status, ssh, audit, notifier);
         order.verify(idempotency).checkAndStore("key-1", userId, APP_ID);
         order.verify(status).expectAction(APP_ID, "alice", "ADMIN", online);
         order.verify(status).pauseFor(APP_ID);
-        order.verify(ssh).connect("192.0.2.10", "deploy", "plain", "fingerprint");
+        order.verify(ssh).connect("192.0.2.10", 22, "deploy", "plain", "fingerprint");
         order.verify(ssh).runScriptWithTimeout(session, script, 120000);
         order.verify(status).resumeFor(APP_ID);
         order.verify(status).checkNow(APP_ID);
@@ -136,6 +151,19 @@ class StartStopFlowTest {
         assertThat(response.getStatusCode().value()).isEqualTo(200);
         assertThat(response.getBody()).isEqualTo(Map.of("online", true));
         verifySuccess("START_APPLICATION", true, "start it", LifecycleEventType.STARTED_VIA_DASHBOARD);
+    }
+
+    @Test
+    void theApplicationsOwnPortIsUsed() throws Exception {
+        app.setSshPort(2222);
+        when(ssh.connect("192.0.2.10", 2222, "deploy", "plain", "fingerprint")).thenReturn(session);
+        when(status.checkNow(APP_ID)).thenReturn(true);
+
+        ResponseEntity<Map<String, Object>> response = controller.startApplication(APP_ID, "key-1", request);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
+        verify(ssh).connect("192.0.2.10", 2222, "deploy", "plain", "fingerprint");
+        verify(ssh, never()).connect(eq("192.0.2.10"), eq(22), anyString(), anyString(), anyString());
     }
 
     @Test
