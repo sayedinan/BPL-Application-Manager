@@ -6,7 +6,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { api, ApiError } from '@/api/client';
 import { API } from '@/api/endpoints';
 import { useToast } from '@/components/ui/Toast';
-import { EMPTY_FORM, type ApplicationSummary, type FormState, type SaveResult, type TestStatus } from './types';
+import { EMPTY_FORM, type ApplicationSummary, type FormState, type SaveResult, type ServerOs, type TestStatus } from './types';
 
 /**
  * @param reloadList loads the list again after a save
@@ -32,9 +32,10 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
   const testRequest = useRef(0);
   const [testStatus, setTestStatus] = useState<TestStatus>('untested');
   const [testMessage, setTestMessage] = useState<string | null>(null);
-  // The address and username stored for the application being edited. While the form still has both and
-  // no new password, the server keeps the stored connection, so there is nothing new to test.
-  const [stored, setStored] = useState<{ serverIp: string; sshUsername: string } | null>(null);
+  const [serverOs, setServerOs] = useState<ServerOs | null>(null);
+  // The address, port and username stored for the application being edited. While the form still has them
+  // and no new password, the server keeps the stored connection, so there is nothing new to test.
+  const [stored, setStored] = useState<{ serverIp: string; sshPort: string; sshUsername: string } | null>(null);
 
   function showWarning(result: SaveResult) {
     if (result?.warning) toast.push('error', result.warning);
@@ -47,11 +48,13 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
   }
 
   function updateField<K extends keyof FormState>(key: K, value: FormState[K]) {
-    // A fingerprint belongs to one server: a new address has to show its own.
-    setForm((f) => ({ ...f, [key]: value, ...(key === 'serverIp' ? { sshHostKeyFingerprint: '' } : {}) }));
-    if (key === 'serverIp' || key === 'sshUsername' || key === 'sshPassword') {
+    // A fingerprint belongs to one server: a new address or port has to show its own.
+    const newServer = key === 'serverIp' || key === 'sshPort';
+    setForm((f) => ({ ...f, [key]: value, ...(newServer ? { sshHostKeyFingerprint: '' } : {}) }));
+    if (newServer || key === 'sshUsername' || key === 'sshPassword') {
       testRequest.current++; // a test of the old details says nothing about the new ones
       setTestStatus('untested');
+      setServerOs(null);
     }
   }
 
@@ -65,13 +68,17 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
     setSubmitting(true);
     const session = formSession.current;
     try {
-      const saved = await api.post<SaveResult>(API.APPLICATIONS.CREATE, { ...form });
+      const saved = await api.post<SaveResult>(API.APPLICATIONS.CREATE, {
+        ...form,
+        sshPort: form.sshPort.trim() || undefined, // left out when blank: the server uses 22
+      });
       showWarning(saved);
       if (session === formSession.current) {
         startNewFormSession();
         setForm(EMPTY_FORM);
         setShowForm(false);
         setTestStatus('untested');
+        setServerOs(null);
       }
       await reloadList();
     } catch (err) {
@@ -86,10 +93,12 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
   async function handleTestConnection() {
     setTestStatus('testing');
     setTestMessage(null);
+    setServerOs(null);
     const thisTest = ++testRequest.current;
     try {
-      const result = await api.post<{ status: string; fingerprint?: string }>(API.APPLICATIONS.TEST_CONNECTION, {
+      const result = await api.post<{ status: string; fingerprint?: string; serverOs?: unknown }>(API.APPLICATIONS.TEST_CONNECTION, {
         serverIp: form.serverIp,
+        sshPort: form.sshPort.trim() || undefined,
         sshUsername: form.sshUsername,
         sshPassword: form.sshPassword,
         sshHostKeyFingerprint: form.sshHostKeyFingerprint || undefined,
@@ -97,6 +106,8 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
       if (thisTest !== testRequest.current) return;
       if (result.fingerprint) updateField('sshHostKeyFingerprint', result.fingerprint);
       setTestStatus(result.status === 'CONFIRM_HOST_KEY' ? 'confirm' : 'verified');
+      const os = result.serverOs;
+      setServerOs(result.status === 'OK' && (os === 'LINUX' || os === 'WINDOWS' || os === 'UNKNOWN') ? os : null);
     } catch (err) {
       if (thisTest !== testRequest.current) return;
       setTestStatus('failed');
@@ -110,19 +121,24 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
     setFormError(null);
     setShowForm(false);
     setTestStatus('untested');
+    setServerOs(null);
     setLoadingEdit(true);
     setEditingId(app.id);
     const thisRequest = ++editRequest.current;
     try {
       const detail = await api.get<Record<string, unknown>>(API.APPLICATIONS.DETAIL(app.id));
       if (thisRequest !== editRequest.current) return;
-      setStored({ serverIp: String(detail.serverIp ?? ''), sshUsername: String(detail.sshUsername ?? '') });
+      // The port is always loaded and sent back: an update without one resets it to 22.
+      const sshPort = String(detail.sshPort ?? 22);
+      setStored({ serverIp: String(detail.serverIp ?? ''), sshPort, sshUsername: String(detail.sshUsername ?? '') });
       setForm({
         name: String(detail.name ?? ''),
         serverIp: String(detail.serverIp ?? ''),
+        sshPort,
         sshUsername: String(detail.sshUsername ?? ''),
         sshPassword: '',
         sshHostKeyFingerprint: '',
+        scriptType: detail.scriptType === 'POWERSHELL' || detail.scriptType === 'CMD' ? detail.scriptType : 'BASH',
         startScript: String(detail.startScript ?? ''),
         emailStartMessage: String(detail.emailStartMessage ?? ''),
         emailStopMessage: String(detail.emailStopMessage ?? ''),
@@ -153,6 +169,7 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
     setForm(EMPTY_FORM);
     setFormError(null);
     setTestStatus('untested');
+    setServerOs(null);
   }
 
   async function handleUpdate(e: FormEvent) {
@@ -168,6 +185,7 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
     try {
       const saved = await api.put<SaveResult>(API.APPLICATIONS.UPDATE(editingId), {
         ...form,
+        sshPort: form.sshPort.trim() || undefined,
         // Left out when blank: the server then keeps what it has. (For a new address it asks for the
         // password again.)
         sshPassword: form.sshPassword || undefined,
@@ -203,6 +221,7 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
     editingId !== null &&
     stored !== null &&
     form.serverIp === stored.serverIp &&
+    (form.sshPort.trim() || '22') === stored.sshPort &&
     form.sshUsername === stored.sshUsername &&
     form.sshPassword === '';
 
@@ -215,6 +234,7 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
     submitting,
     testStatus,
     testMessage,
+    serverOs,
     updateField,
     testConnection: handleTestConnection,
     submit: editingId !== null ? handleUpdate : handleCreate,

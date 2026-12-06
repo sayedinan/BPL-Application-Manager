@@ -2,6 +2,7 @@ package com.watchtower.admin.common;
 
 import com.watchtower.admin.accountDeletion.SelfDeleteForbiddenException;
 import com.watchtower.admin.application.ApplicationBusyException;
+import com.watchtower.admin.application.PowerShellSyntaxCheck;
 import com.watchtower.admin.application.ShellCheckValidator;
 import com.watchtower.admin.ratelimit.TooManyRequestsException;
 import com.watchtower.admin.status.StatusConfirmationTimeoutException;
@@ -189,6 +190,12 @@ public class GlobalExceptionHandler {
         return withDetails(
                 problem(HttpStatus.BAD_REQUEST, ErrorCode.SHELLCHECK_FAILED, "Script failed ShellCheck validation"),
                 ex.getFindings());
+    }
+
+    @ExceptionHandler(PowerShellSyntaxCheck.SyntaxErrorException.class)
+    public ResponseEntity<ProblemDetail> handlePowerShellSyntaxFailed(PowerShellSyntaxCheck.SyntaxErrorException ex) {
+        return withDetails(
+                problem(HttpStatus.BAD_REQUEST, ErrorCode.POWERSHELL_SYNTAX_FAILED, ex.getMessage()), ex.getFindings());
     }
 
     @ExceptionHandler({

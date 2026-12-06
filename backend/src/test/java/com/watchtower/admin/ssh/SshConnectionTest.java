@@ -52,7 +52,7 @@ class SshConnectionTest {
         });
         server.setCommandFactory((channel, name) -> new FakeScript(name));
         server.start();
-        fingerprint = new SshConnection(server.getPort()).readHostKeyFingerprint(HOST, USER);
+        fingerprint = new SshConnection().readHostKeyFingerprint(HOST, server.getPort(), USER);
     }
 
     @AfterAll
@@ -62,7 +62,7 @@ class SshConnectionTest {
 
     @BeforeEach
     void newConnection() {
-        ssh = new SshConnection(server.getPort());
+        ssh = new SshConnection();
         passwordAttempts.set(0);
     }
 
@@ -72,7 +72,7 @@ class SshConnectionTest {
     }
 
     private Session connect() throws Exception {
-        return ssh.connect(HOST, USER, PASSWORD, fingerprint);
+        return ssh.connect(HOST, server.getPort(), USER, PASSWORD, fingerprint);
     }
 
     @Test
@@ -83,10 +83,10 @@ class SshConnectionTest {
 
     @Test
     void aServerWithAnotherKeyNeverReceivesThePassword() {
-        assertThatThrownBy(() -> ssh.connect(HOST, USER, PASSWORD, "SHA256:not-this-server"))
+        assertThatThrownBy(() -> ssh.connect(HOST, server.getPort(), USER, PASSWORD, "SHA256:not-this-server"))
                 .isInstanceOf(SecurityException.class)
                 .hasMessage("SSH_AUTH_FAILED: host key fingerprint mismatch");
-        assertThatThrownBy(() -> ssh.openUncached(HOST, USER, PASSWORD, "SHA256:not-this-server"))
+        assertThatThrownBy(() -> ssh.openUncached(HOST, server.getPort(), USER, PASSWORD, "SHA256:not-this-server"))
                 .isInstanceOf(SecurityException.class);
         assertThat(passwordAttempts).hasValue(0);
     }
@@ -94,10 +94,10 @@ class SshConnectionTest {
     @Test
     void withoutASavedFingerprintNothingIsSent() {
         for (String missing : new String[] {null, "", "  "}) {
-            assertThatThrownBy(() -> ssh.connect(HOST, USER, PASSWORD, missing))
+            assertThatThrownBy(() -> ssh.connect(HOST, server.getPort(), USER, PASSWORD, missing))
                     .isInstanceOf(SecurityException.class)
                     .hasMessageStartingWith("SSH_AUTH_FAILED: no host key fingerprint saved");
-            assertThatThrownBy(() -> ssh.openUncached(HOST, USER, PASSWORD, missing))
+            assertThatThrownBy(() -> ssh.openUncached(HOST, server.getPort(), USER, PASSWORD, missing))
                     .isInstanceOf(SecurityException.class)
                     .hasMessage("SSH_AUTH_FAILED: a host key fingerprint is required");
         }
@@ -106,13 +106,16 @@ class SshConnectionTest {
 
     @Test
     void theFingerprintCanBeReadWithoutSigningIn() throws Exception {
-        assertThat(ssh.readHostKeyFingerprint(HOST, USER)).isNotBlank().isEqualTo(fingerprint);
+        assertThat(ssh.readHostKeyFingerprint(HOST, server.getPort(), USER))
+                .isNotBlank()
+                .isEqualTo(fingerprint);
         assertThat(passwordAttempts).hasValue(0);
     }
 
     @Test
     void aWrongPasswordFails() {
-        assertThatThrownBy(() -> ssh.connect(HOST, USER, "wrong", fingerprint)).isInstanceOf(JSchException.class);
+        assertThatThrownBy(() -> ssh.connect(HOST, server.getPort(), USER, "wrong", fingerprint))
+                .isInstanceOf(JSchException.class);
     }
 
     @Test
@@ -144,21 +147,36 @@ class SshConnectionTest {
     void veryLongOutputIsCut() throws Exception {
         SshConnection.SshResult result = ssh.runScript(connect(), "flood");
 
-        // Whole blocks of up to 1024 bytes are added while under the limit.
-        assertThat(result.stdout.length()).isBetween(1_000_000, 1_001_024);
+        assertThat(result.stdout.length()).isEqualTo(1_000_000);
+        assertThat(result.exitCode).isZero();
+    }
+
+    @Test
+    void aCharacterSplitAcrossReadsIsKept() throws Exception {
+        SshConnection.SshResult result = ssh.runScript(connect(), "split-utf8");
+
+        assertThat(result.stdout).isEqualTo("a".repeat(1023) + "é\n");
+        assertThat(result.exitCode).isZero();
+    }
+
+    @Test
+    void stdinIsSentAndClosed() throws Exception {
+        SshConnection.SshResult result = ssh.runScriptWithTimeout(connect(), "echo-stdin", "héllo\n", 5_000);
+
+        assertThat(result.stdout).isEqualTo("héllo\n");
         assertThat(result.exitCode).isZero();
     }
 
     @Test
     void aConnectionIsReusedAndEachPurposeHasItsOwn() throws Exception {
         Session first = connect();
-        Session logs = ssh.connect(HOST, USER, PASSWORD, fingerprint, SshConnection.LOG_PURPOSE);
+        Session logs = ssh.connect(HOST, server.getPort(), USER, PASSWORD, fingerprint, SshConnection.LOG_PURPOSE);
 
         assertThat(connect()).isSameAs(first);
         assertThat(logs).isNotSameAs(first);
         assertThat(passwordAttempts).hasValue(2);
 
-        ssh.invalidateCache(HOST, USER, fingerprint, SshConnection.LOG_PURPOSE);
+        ssh.invalidateCache(HOST, server.getPort(), USER, fingerprint, SshConnection.LOG_PURPOSE);
 
         assertThat(logs.isConnected()).isFalse();
         assertThat(first.isConnected()).isTrue();
@@ -167,7 +185,7 @@ class SshConnectionTest {
     @Test
     void aClosedOrDroppedConnectionIsReplaced() throws Exception {
         Session first = connect();
-        ssh.closeConnection(HOST, USER, fingerprint);
+        ssh.closeConnection(HOST, server.getPort(), USER, fingerprint);
         Session second = connect();
         second.disconnect();
         Session third = connect();
@@ -181,11 +199,38 @@ class SshConnectionTest {
     @Test
     void anUncachedConnectionIsAlwaysNew() throws Exception {
         Session cached = connect();
-        Session uncached = ssh.openUncached(HOST, USER, PASSWORD, fingerprint);
+        Session uncached = ssh.openUncached(HOST, server.getPort(), USER, PASSWORD, fingerprint);
         try {
             assertThat(uncached).isNotSameAs(cached);
         } finally {
             uncached.disconnect();
+        }
+    }
+
+    @Test
+    void sessionsOnDifferentPortsAreNotShared() throws Exception {
+        SshServer other = SshServer.setUpDefaultServer();
+        other.setHost(HOST);
+        other.setPort(0); // another free port
+        // Same host key: the two cache keys can then differ only by port.
+        other.setKeyPairProvider(server.getKeyPairProvider());
+        other.setPasswordAuthenticator(server.getPasswordAuthenticator());
+        other.start();
+        try {
+            assertThat(ssh.readHostKeyFingerprint(HOST, other.getPort(), USER)).isEqualTo(fingerprint);
+            Session first = ssh.connect(HOST, server.getPort(), USER, PASSWORD, fingerprint);
+            Session second = ssh.connect(HOST, other.getPort(), USER, PASSWORD, fingerprint);
+
+            assertThat(second).isNotSameAs(first);
+            assertThat(first.isConnected()).isTrue();
+            assertThat(second.isConnected()).isTrue();
+
+            ssh.closeConnection(HOST, other.getPort(), USER, fingerprint);
+
+            assertThat(second.isConnected()).isFalse();
+            assertThat(first.isConnected()).isTrue();
+        } finally {
+            other.stop(true);
         }
     }
 
@@ -195,13 +240,16 @@ class SshConnectionTest {
         private OutputStream out;
         private OutputStream err;
         private ExitCallback exit;
+        private InputStream in;
 
         FakeScript(String name) {
             this.name = name;
         }
 
         @Override
-        public void setInputStream(InputStream in) {}
+        public void setInputStream(InputStream in) {
+            this.in = in;
+        }
 
         @Override
         public void setOutputStream(OutputStream out) {
@@ -239,10 +287,23 @@ class SshConnectionTest {
                         out.write("started\n".getBytes(StandardCharsets.UTF_8));
                         out.flush();
                     }
+                    case "split-utf8" -> {
+                        byte[] e = "\u00e9".getBytes(StandardCharsets.UTF_8);
+                        out.write("a".repeat(1023).getBytes(StandardCharsets.UTF_8));
+                        out.write(e[0]);
+                        out.flush();
+                        Thread.sleep(300);
+                        out.write(e[1]);
+                        finish("\n", 0);
+                    }
+                    case "echo-stdin" -> finish(new String(in.readAllBytes(), StandardCharsets.UTF_8), 0);
                     case "flood" -> finish("x".repeat(1_500_000), 0);
                     default -> finish("", 127);
                 }
             } catch (IOException e) {
+                exit.onExit(1);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
                 exit.onExit(1);
             }
         }

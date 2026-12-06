@@ -4,11 +4,14 @@ import { Modal } from '@/components/ui/Modal';
 import { ConnectionTest } from './ConnectionTest';
 import { MessageFields } from './MessageFields';
 import { inputClass, labelClass } from './formStyles';
+import { serverOsWarning } from './serverOsWarning';
+import type { ScriptType } from './types';
 import type { ApplicationFormController } from './useApplicationForm';
 
 /** The New Application and Edit Application dialog. Its state lives in `useApplicationForm`. */
 export function ApplicationForm({ controller }: { controller: ApplicationFormController }): JSX.Element {
   const { values: form, updateField, testStatus, isEditing, keepsStoredConnection } = controller;
+  const osWarning = serverOsWarning(controller.serverOs, form.scriptType);
   const canSave = testStatus === 'verified' || keepsStoredConnection;
 
   return (
@@ -28,16 +31,28 @@ export function ApplicationForm({ controller }: { controller: ApplicationFormCon
             />
           </label>
 
-          <label className="mb-3 block">
-            <span className={labelClass}>Server IP</span>
-            <input
-              value={form.serverIp}
-              onChange={(e) => updateField('serverIp', e.target.value)}
-              placeholder="192.168.1.10"
-              className={inputClass}
-              required
-            />
-          </label>
+          <div className="mb-3 grid grid-cols-4 gap-3">
+            <label className="col-span-3 block">
+              <span className={labelClass}>Server IP</span>
+              <input
+                value={form.serverIp}
+                onChange={(e) => updateField('serverIp', e.target.value)}
+                placeholder="192.168.1.10"
+                className={inputClass}
+                required
+              />
+            </label>
+            <label className="block">
+              <span className={labelClass}>SSH Port</span>
+              <input
+                value={form.sshPort}
+                onChange={(e) => updateField('sshPort', e.target.value)}
+                inputMode="numeric"
+                placeholder="22"
+                className={inputClass}
+              />
+            </label>
+          </div>
 
           <div className="mb-3 grid grid-cols-2 gap-3">
             <label className="block">
@@ -79,6 +94,23 @@ export function ApplicationForm({ controller }: { controller: ApplicationFormCon
             onTest={controller.testConnection}
           />
 
+          <label className="mb-3 block">
+            <span className={labelClass}>Script type</span>
+            <select
+              value={form.scriptType}
+              onChange={(e) => updateField('scriptType', e.target.value as ScriptType)}
+              className={inputClass}
+            >
+              <option value="BASH">Bash</option>
+              <option value="POWERSHELL">PowerShell</option>
+              <option value="CMD">cmd</option>
+            </select>
+          </label>
+          {osWarning && (
+            <p role="status" className="-mt-2 mb-3 text-xs text-warn">
+              {osWarning}
+            </p>
+          )}
           <label className="mb-3 block">
             <span className={labelClass}>Start Script</span>
             <textarea

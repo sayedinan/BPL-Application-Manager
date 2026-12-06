@@ -2,6 +2,7 @@ package com.watchtower.admin.log;
 
 import com.watchtower.admin.application.Application;
 import com.watchtower.admin.application.ApplicationRepository;
+import com.watchtower.admin.application.ScriptCommand;
 import com.watchtower.admin.common.SshCredentialCipher;
 import com.watchtower.admin.ssh.SshConnection;
 import com.watchtower.admin.status.ApplicationStatusStreakRepository;
@@ -129,6 +130,7 @@ public class LogPollingOrchestrator {
         Application app = found.get();
         // getHostAddress(), not toString(): toString() would give "/10.0.0.5".
         String host = app.getServerIp().getHostAddress();
+        int port = app.getSshPort();
         String user = app.getSshUsername();
         String encPass = app.getSshPasswordEnc();
         String fingerprint = app.getSshHostKeyFingerprint();
@@ -138,12 +140,17 @@ public class LogPollingOrchestrator {
         try {
             String plainPass = cipher.decrypt(encPass);
             com.jcraft.jsch.Session session =
-                    sshConnection.connect(host, user, plainPass, fingerprint, SshConnection.LOG_PURPOSE);
-            result = sshConnection.runScriptWithTimeout(session, logScript, LOG_SCRIPT_TIMEOUT_MS);
+                    sshConnection.connect(host, port, user, plainPass, fingerprint, SshConnection.LOG_PURPOSE);
+            ScriptCommand.Run run = ScriptCommand.build(app.getScriptType(), logScript);
+            SshConnection.SshResult raw = run.stdin() == null
+                    ? sshConnection.runScriptWithTimeout(session, run.command(), LOG_SCRIPT_TIMEOUT_MS)
+                    : sshConnection.runScriptWithTimeout(session, run.command(), run.stdin(), LOG_SCRIPT_TIMEOUT_MS);
+            result = new SshConnection.SshResult(
+                    ScriptCommand.cleanOutput(app.getScriptType(), raw.stdout), raw.exitCode);
         } catch (Exception e) {
             log.warn("Log poll failed for application id={}: {}", applicationId, e.getMessage());
             // The connection may be broken: drop it so the next poll opens a new one.
-            sshConnection.invalidateCache(host, user, fingerprint, SshConnection.LOG_PURPOSE);
+            sshConnection.invalidateCache(host, port, user, fingerprint, SshConnection.LOG_PURPOSE);
             recordFailure(applicationId, String.valueOf(e.getMessage()));
             return;
         }

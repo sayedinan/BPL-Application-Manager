@@ -136,8 +136,12 @@ final class StartStopFlow {
         statusPolling.pauseFor(id);
         try {
             String password = cipher.decrypt(encryptedPassword);
-            com.jcraft.jsch.Session session = sshConnection.connect(host, user, password, fingerprint);
-            SshConnection.SshResult result = sshConnection.runScriptWithTimeout(session, script, SCRIPT_TIMEOUT_MS);
+            com.jcraft.jsch.Session session =
+                    sshConnection.connect(host, app.getSshPort(), user, password, fingerprint);
+            ScriptCommand.Run run = ScriptCommand.build(app.getScriptType(), script);
+            SshConnection.SshResult result = run.stdin() == null
+                    ? sshConnection.runScriptWithTimeout(session, run.command(), SCRIPT_TIMEOUT_MS)
+                    : sshConnection.runScriptWithTimeout(session, run.command(), run.stdin(), SCRIPT_TIMEOUT_MS);
             if (result.exitCode != 0) {
                 log.warn("{} script exited non-zero for application id={}", action.word, id);
             }

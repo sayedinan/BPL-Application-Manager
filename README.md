@@ -218,4 +218,5 @@ writing this README; only building the three images was checked.
 | `docs/ARCHITECTURE.md` | Where things live and how requests flow |
 | `docs/HANDOVER.md` | Current state and what to avoid |
 | `docs/DB-OPERATIONS.md` | Running the database in production |
+| `docs/WINDOWS-SERVER-SETUP.md` | Preparing a client's Windows Server (OpenSSH, firewall, services, scripts) |
 | `docs/design/` | Design documents (`SPEC.md`, `HEALTH-MONITORING.md`). Check the status line at the top; the code is the final authority |

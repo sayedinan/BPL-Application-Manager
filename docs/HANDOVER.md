@@ -11,6 +11,16 @@ New here? Read the [README](../README.md), then the [learning guide](LEARNING-GU
   Every batch was reviewed by someone other than its author.
 - All problems found during the cleanup are fixed or decided.
 - The project is not finished. More features will be added, using the method below.
+- Latest: each application has its own SSH port (default 22). On update, a changed address or
+  port asks for the SSH password again; in the form, a changed port needs a new Test Connection.
+- Also: each application has a script type (Bash, PowerShell or cmd; default Bash). ShellCheck runs
+  only for Bash. This is Part 1 of "Windows mode".
+- Latest: Part 2 done, the Windows runner (`ScriptCommand`). PowerShell/cmd run through the fixed
+  command `powershell -NoProfile -NonInteractive -Command -` with a one-line wrapper on stdin
+  (script as base64 inside; no length limit). `-EncodedCommand` is ruled out (Defender flags it).
+  **Parts 1 and 2 deploy together.**
+- Latest: Part 3 done, script checks and OS detection. On save, PowerShell is parsed on the server (parse only, same stdin mechanism; a syntax error refuses the save, an unreachable server saves with a warning); cmd gets basic checks that only warn. Test Connection reports `serverOs`, and the form shows a note when the script type does not match. Editing a PowerShell application holds that application's lock while the server check runs, up to about 70 s. Changing the address, port or host-key fingerprint of an application requires the SSH password again.
+- Next: manual checks on the Windows test server (see the Part 3 plan, Task 5), then the commit decision.
 
 ## Known gaps
 
@@ -21,8 +31,11 @@ New here? Read the [README](../README.md), then the [learning guide](LEARNING-GU
   workflow, so a push there runs nothing. Run the checks yourself (see below).
 - **Coverage:** still low in the `application` and `health` packages and in much of the frontend.
   Add tests before changing them.
-- **Not tested against real systems:** start, stop and logs on a target server, email and SMS
-  delivery, restoring a backup, and rolling back a deployment.
+- **Not tested against real systems:** email and SMS delivery, restoring a backup, and rolling
+  back a deployment. Start, stop and logs were tried by hand once (2026-12-03) against a Windows
+  test server over OpenSSH, with one-line `powershell -NoProfile -Command "..."` scripts, and
+  worked without code changes. There are no automated tests against a real server.
+- **PowerShell check unavailable:** when the server cannot run the PowerShell syntax check, the save succeeds with a warning but this is not audited (unlike `SHELLCHECK_UNAVAILABLE`). Adding it needs a new entry in `AuditWriter.ALLOWED_ACTIONS`.
 - **Guides:** no newcomer has followed the learning guide from start to finish yet.
 
 ## Do not
@@ -42,6 +55,10 @@ New here? Read the [README](../README.md), then the [learning guide](LEARNING-GU
 2. Write a test first that shows the new behaviour (or, for a change, the current one), and see it
    fail for the right reason.
    - Backend: `cd backend && ./gradlew spotlessApply test`, with `SSH_CIPHER_KEY` set.
+     On Windows, Spotless expects CRLF line endings, but `spotlessApply -PspotlessIdeHook=<file>` writes LF:
+     convert the file afterwards (`sed -i 's/\r\?$/\r/' <file>`). `spotlessJavaCheck` lists only some failing
+     files per run, so recheck until only the 11 known files (health, notification and some test
+     classes) remain. Run vitest from the lower-case `d:\` path; `D:` from Git Bash loads it twice.
    - Frontend: `npm run format:check`, `lint`, `typecheck`, `test`, `build`.
 3. Make the change in small steps. Keep one class or file to one job, and say the non-obvious
    reason in a short comment.

@@ -127,7 +127,7 @@ class StartStopFailureAuditTest {
 
     @Test
     void sshErrorOnStartWritesFailureRow() throws Exception {
-        when(ssh.connect(anyString(), anyString(), anyString(), anyString()))
+        when(ssh.connect(anyString(), anyInt(), anyString(), anyString(), anyString()))
                 .thenThrow(new RuntimeException("connection refused"));
 
         controller.startApplication(APP_ID, null, request);

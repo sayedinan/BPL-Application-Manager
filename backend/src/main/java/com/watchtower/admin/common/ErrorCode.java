@@ -13,6 +13,7 @@ public final class ErrorCode {
     public static final String ACCESS_DENIED = "ACCESS_DENIED";
     public static final String VALIDATION_FAILED = "VALIDATION_FAILED";
     public static final String SHELLCHECK_FAILED = "SHELLCHECK_FAILED";
+    public static final String POWERSHELL_SYNTAX_FAILED = "POWERSHELL_SYNTAX_FAILED";
     public static final String APPLICATION_ALREADY_RUNNING = "APPLICATION_ALREADY_RUNNING";
     public static final String SSH_CONNECTION_FAILED = "SSH_CONNECTION_FAILED";
     public static final String SSH_AUTH_FAILED = "SSH_AUTH_FAILED";

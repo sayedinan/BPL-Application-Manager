@@ -2,25 +2,30 @@ package com.watchtower.admin.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.watchtower.admin.log.ApplicationLogLine;
 import com.watchtower.admin.log.ApplicationLogLineRepository;
+import com.watchtower.admin.ssh.SshConnection;
 import com.watchtower.admin.status.ApplicationStatusStreak;
 import com.watchtower.admin.status.ApplicationStatusStreakRepository;
 import com.watchtower.admin.status.ApplicationStatusTransition;
 import com.watchtower.admin.status.ApplicationStatusTransitionRepository;
 import com.watchtower.admin.support.TestApp;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
+import org.apache.sshd.server.SshServer;
+import org.apache.sshd.server.keyprovider.SimpleGeneratorHostKeyProvider;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.skyscreamer.jsonassert.JSONAssert;
@@ -29,7 +34,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * What the application endpoints answer and record, as a browser sees it. Servers use addresses reserved
- * for documentation, and no test connects to one.
+ * for documentation, and no test connects to one, except the connection test, which uses a local SSH server.
  */
 class ApplicationEndpointsTest {
 
@@ -46,6 +51,21 @@ class ApplicationEndpointsTest {
     static void start() throws Exception {
         app = new TestApp(dir);
         admin = app.login("admin");
+    }
+
+    /** The TEST-NET address would make a real check wait for the connect timeout. */
+    @BeforeEach
+    void noRealPowershellCheck() {
+        PowerShellSyntaxCheck unchecked = org.mockito.Mockito.mock(PowerShellSyntaxCheck.class);
+        org.mockito.Mockito.when(unchecked.check(
+                        org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.any()))
+                .thenReturn(new PowerShellSyntaxCheck.Result(List.of(), false));
+        Object target = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(
+                app.ctx.getBean(ApplicationController.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(target, "powershellCheck", unchecked);
     }
 
     @AfterAll
@@ -129,6 +149,8 @@ class ApplicationEndpointsTest {
                         "id",
                         "name",
                         "serverIp",
+                        "sshPort",
+                        "scriptType",
                         "sshUsername",
                         "sshHostKeyFingerprint",
                         "startScript",
@@ -144,7 +166,8 @@ class ApplicationEndpointsTest {
                         "logScript",
                         "online");
         JSONAssert.assertEquals(
-                "{\"id\":" + id + ",\"name\":\"created\",\"serverIp\":\"192.0.2.7\",\"sshUsername\":\"ops\","
+                "{\"id\":" + id
+                        + ",\"name\":\"created\",\"serverIp\":\"192.0.2.7\",\"sshPort\":22,\"scriptType\":\"BASH\",\"sshUsername\":\"ops\","
                         + "\"sshHostKeyFingerprint\":\"SHA256:abc\",\"startScript\":\"true\","
                         + "\"emailStartMessage\":null,\"emailStopMessage\":null,\"emailExternalOnlineMessage\":null,"
                         + "\"emailExternalOfflineMessage\":null,\"smsStartMessage\":null,\"smsStopMessage\":null,"
@@ -152,7 +175,15 @@ class ApplicationEndpointsTest {
                         + "\"stopScript\":\"true\",\"logScript\":\"true\",\"online\":false}",
                 details.toString(),
                 JSONCompareMode.STRICT);
-        assertThat(audit(id)).contains("CREATE_APPLICATION|SUCCESS|created|{\"serverIp\":\"192.0.2.7\"}");
+        String created = audit(id).stream()
+                .filter(entry -> entry.startsWith("CREATE_APPLICATION|SUCCESS|created|"))
+                .findFirst()
+                .orElseThrow();
+        // The detail is compared as JSON: the order of its keys is not fixed.
+        JSONAssert.assertEquals(
+                "{\"serverIp\":\"192.0.2.7\",\"sshPort\":22,\"scriptType\":\"BASH\"}",
+                created.split("\\|", 4)[3],
+                JSONCompareMode.STRICT);
     }
 
     @Test
@@ -356,8 +387,263 @@ class ApplicationEndpointsTest {
         HttpResponse<String> response = send("PUT", APPS + "/" + id, change);
 
         assertThat(response.statusCode()).isEqualTo(400);
-        assertThat(response.body()).contains("The server address changed. Enter the SSH password again.");
+        assertThat(response.body()).contains("The server address or port changed. Enter the SSH password again.");
         assertThat(get(APPS + "/" + id).get("serverIp").asText()).isEqualTo("192.0.2.7");
+    }
+
+    @Test
+    void aNewFingerprintNeedsThePasswordAgain() throws Exception {
+        long id = create("rekeyed");
+        var applications = app.ctx.getBean(ApplicationRepository.class);
+        ObjectNode change = body("rekeyed");
+        change.put("sshHostKeyFingerprint", "SHA256:other").put("sshPassword", "");
+
+        HttpResponse<String> response = send("PUT", APPS + "/" + id, change);
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(response.body()).contains("The server's host key changed. Enter the SSH password again.");
+        assertThat(applications.findById(id).orElseThrow().getSshHostKeyFingerprint())
+                .isNotEqualTo("SHA256:other");
+
+        // The same fingerprint sent back unchanged needs no password.
+        ObjectNode same = body("rekeyed");
+        same.put(
+                        "sshHostKeyFingerprint",
+                        applications.findById(id).orElseThrow().getSshHostKeyFingerprint())
+                .put("sshPassword", "");
+        assertSaved(send("PUT", APPS + "/" + id, same));
+
+        ObjectNode withPassword = body("rekeyed");
+        withPassword.put("sshHostKeyFingerprint", "SHA256:other").put("sshPassword", "pw");
+        assertSaved(send("PUT", APPS + "/" + id, withPassword));
+    }
+
+    private static String portOf(long id) throws Exception {
+        // toString(), so a port sent back as text would not pass.
+        return get(APPS + "/" + id).get("sshPort").toString();
+    }
+
+    @Test
+    void creatingWithoutAPortStores22() throws Exception {
+        long id = create("port-default");
+
+        assertThat(portOf(id)).isEqualTo("22");
+    }
+
+    @Test
+    void creatingWithAPortStoresIt() throws Exception {
+        assertSaved(send("POST", APPS, body("port-given").put("sshPort", "10023")));
+
+        assertThat(portOf(idOf("port-given"))).isEqualTo("10023");
+    }
+
+    @Test
+    void portIsValidated() throws Exception {
+        assertSaved(send("POST", APPS, body("port-spaced").put("sshPort", " 10023 ")));
+        assertSaved(send("POST", APPS, body("port-leading-zero").put("sshPort", "022")));
+        assertThat(portOf(idOf("port-spaced"))).isEqualTo("10023");
+        assertThat(portOf(idOf("port-leading-zero"))).isEqualTo("22");
+        assertSaved(send("POST", APPS, body("port-blank").put("sshPort", "   ")));
+        assertSaved(send("POST", APPS, body("port-highest").put("sshPort", "65535")));
+        assertThat(portOf(idOf("port-blank"))).isEqualTo("22");
+        assertThat(portOf(idOf("port-highest"))).isEqualTo("65535");
+
+        long id = create("port-checked");
+        for (String bad : List.of("0", "65536", "70000", "+22", "-1", "abc", "1 2", "999999999999", "٢٢")) {
+            List<HttpResponse<String>> responses = List.of(
+                    send("POST", APPS, body("port-refused").put("sshPort", bad)),
+                    send("PUT", APPS + "/" + id, body("port-checked").put("sshPort", bad)),
+                    send("POST", APPS + "/test-connection", body("port-refused").put("sshPort", bad)));
+            for (HttpResponse<String> response : responses) {
+                assertThat(response.statusCode()).as(bad).isEqualTo(400);
+                assertThat(response.body()).as(bad).contains("SSH port must be a number from 1 to 65535");
+            }
+        }
+        assertThat(portOf(id)).isEqualTo("22");
+    }
+
+    private static String scriptTypeOf(long id) throws Exception {
+        return get(APPS + "/" + id).get("scriptType").asText();
+    }
+
+    private static final String SCRIPT_TYPE_ERROR = "Script type must be BASH, POWERSHELL or CMD";
+
+    @Test
+    void creatingWithoutAScriptTypeStoresBash() throws Exception {
+        long id = create("type-default");
+
+        assertThat(scriptTypeOf(id)).isEqualTo("BASH");
+    }
+
+    @Test
+    void updatingWithoutAScriptTypeKeepsIt() throws Exception {
+        HttpResponse<String> created = send("POST", APPS, body("type-kept").put("scriptType", "POWERSHELL"));
+        assertThat(created.statusCode()).isEqualTo(200);
+        long id = idOf("type-kept");
+
+        assertThat(send("PUT", APPS + "/" + id, body("type-kept")).statusCode()).isEqualTo(200);
+        assertThat(scriptTypeOf(id)).isEqualTo("POWERSHELL");
+        assertThat(send("PUT", APPS + "/" + id, body("type-kept").put("scriptType", "  "))
+                        .statusCode())
+                .isEqualTo(200);
+        assertThat(scriptTypeOf(id)).isEqualTo("POWERSHELL");
+    }
+
+    @Test
+    void scriptTypeIsValidated() throws Exception {
+        HttpResponse<String> spaced = send("POST", APPS, body("type-spaced").put("scriptType", " powershell "));
+        assertThat(spaced.statusCode()).isEqualTo(200);
+        assertThat(spaced.body())
+                .contains("PowerShell scripts could not be checked on the server: saved without checking.");
+        assertThat(send("POST", APPS, body("type-cmd").put("scriptType", "cmd")).statusCode())
+                .isEqualTo(200);
+        assertThat(scriptTypeOf(idOf("type-spaced"))).isEqualTo("POWERSHELL");
+        assertThat(scriptTypeOf(idOf("type-cmd"))).isEqualTo("CMD");
+
+        long id = create("type-checked");
+        for (String bad : List.of("pwsh", "sh", "BASH2", "POWER SHELL")) {
+            List<HttpResponse<String>> responses = List.of(
+                    send("POST", APPS, body("type-refused").put("scriptType", bad)),
+                    send("PUT", APPS + "/" + id, body("type-checked").put("scriptType", bad)));
+            for (HttpResponse<String> response : responses) {
+                assertThat(response.statusCode()).as(bad).isEqualTo(400);
+                assertThat(response.body()).as(bad).contains(SCRIPT_TYPE_ERROR);
+            }
+        }
+        assertThat(scriptTypeOf(id)).isEqualTo("BASH");
+    }
+
+    @Test
+    void changingThePortNeedsThePasswordAgain() throws Exception {
+        long id = create("port-moved");
+        ObjectNode change = body("port-moved");
+        change.put("sshPort", "2222").put("sshPassword", "");
+
+        HttpResponse<String> response = send("PUT", APPS + "/" + id, change);
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(response.body()).contains("The server address or port changed. Enter the SSH password again.");
+        assertThat(portOf(id)).isEqualTo("22");
+
+        assertSaved(send("PUT", APPS + "/" + id, change.put("sshPassword", "another-password")));
+        assertThat(portOf(id)).isEqualTo("2222");
+    }
+
+    @Test
+    void testConnectionUsesThePort() throws Exception {
+        SshServer server = SshServer.setUpDefaultServer();
+        server.setHost("127.0.0.1");
+        server.setPort(0); // any free port, never 22
+        server.setKeyPairProvider(new SimpleGeneratorHostKeyProvider());
+        server.setPasswordAuthenticator((user, password, session) -> "ops".equals(user) && "secret".equals(password));
+        server.start();
+        try {
+            String port = String.valueOf(server.getPort());
+            String expected = new SshConnection().readHostKeyFingerprint("127.0.0.1", server.getPort(), "ops");
+            ObjectNode request = JSON.createObjectNode()
+                    .put("serverIp", "127.0.0.1")
+                    .put("sshPort", port)
+                    .put("sshUsername", "ops");
+
+            HttpResponse<String> response = send("POST", APPS + "/test-connection", request);
+
+            assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+            JsonNode answer = JSON.readTree(response.body());
+            assertThat(answer.get("status").asText()).isEqualTo("CONFIRM_HOST_KEY");
+            assertThat(answer.get("fingerprint").asText()).isEqualTo(expected);
+
+            request.put("sshPassword", "secret").put("sshHostKeyFingerprint", expected);
+            response = send("POST", APPS + "/test-connection", request);
+
+            assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+            JsonNode okAnswer = JSON.readTree(response.body());
+            assertThat(okAnswer.get("status").asText()).isEqualTo("OK");
+            assertThat(okAnswer.get("serverOs").asText()).isEqualTo("UNKNOWN");
+            String detail = app.ctx
+                    .getBean(JdbcTemplate.class)
+                    .queryForObject(
+                            "select detail from audit_logs where action_type = 'TEST_CONNECTION'"
+                                    + " and result = 'SUCCESS' order by id desc limit 1",
+                            String.class);
+            JSONAssert.assertEquals(
+                    "{\"serverIp\":\"127.0.0.1\",\"sshPort\":" + port + ",\"sshUsername\":\"ops\"}",
+                    detail,
+                    JSONCompareMode.STRICT);
+        } finally {
+            server.stop(true);
+        }
+    }
+
+    @Test
+    void testConnectionReportsTheServerOs() throws Exception {
+        assertThat(osReportedBy(Map.of("uname -s", new String[] {"Linux\n", "0"})))
+                .isEqualTo("LINUX");
+        assertThat(osReportedBy(Map.of(
+                        "uname -s", new String[] {"", "127"},
+                        "cmd /c ver", new String[] {"\r\nMicrosoft Windows [Version 10.0.14393]\r\n", "0"})))
+                .isEqualTo("WINDOWS");
+    }
+
+    private String osReportedBy(Map<String, String[]> answers) throws Exception {
+        SshServer server = SshServer.setUpDefaultServer();
+        server.setHost("127.0.0.1");
+        server.setPort(0);
+        server.setKeyPairProvider(new SimpleGeneratorHostKeyProvider());
+        server.setPasswordAuthenticator((user, password, session) -> "ops".equals(user) && "secret".equals(password));
+        server.setCommandFactory((channel, name) -> new CannedCommand(answers.get(name)));
+        server.start();
+        try {
+            String fingerprint = new SshConnection().readHostKeyFingerprint("127.0.0.1", server.getPort(), "ops");
+            ObjectNode request = JSON.createObjectNode()
+                    .put("serverIp", "127.0.0.1")
+                    .put("sshPort", String.valueOf(server.getPort()))
+                    .put("sshUsername", "ops")
+                    .put("sshPassword", "secret")
+                    .put("sshHostKeyFingerprint", fingerprint);
+            HttpResponse<String> response = send("POST", APPS + "/test-connection", request);
+            assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+            return JSON.readTree(response.body()).get("serverOs").asText();
+        } finally {
+            server.stop(true);
+        }
+    }
+
+    /** Answers with a fixed output and exit code; an unknown command gets exit 127. */
+    private static final class CannedCommand implements org.apache.sshd.server.command.Command {
+        private final String[] answer;
+        private java.io.OutputStream out;
+        private org.apache.sshd.server.ExitCallback exit;
+
+        CannedCommand(String[] answer) {
+            this.answer = answer == null ? new String[] {"", "127"} : answer;
+        }
+
+        @Override
+        public void setInputStream(java.io.InputStream in) {}
+
+        @Override
+        public void setOutputStream(java.io.OutputStream out) {
+            this.out = out;
+        }
+
+        @Override
+        public void setErrorStream(java.io.OutputStream err) {}
+
+        @Override
+        public void setExitCallback(org.apache.sshd.server.ExitCallback exit) {
+            this.exit = exit;
+        }
+
+        @Override
+        public void start(org.apache.sshd.server.channel.ChannelSession channel, org.apache.sshd.server.Environment env)
+                throws java.io.IOException {
+            out.write(answer[0].getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            out.flush();
+            exit.onExit(Integer.parseInt(answer[1]));
+        }
+
+        @Override
+        public void destroy(org.apache.sshd.server.channel.ChannelSession channel) {}
     }
 
     @Test

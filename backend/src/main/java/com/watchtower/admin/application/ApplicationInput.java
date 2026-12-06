@@ -1,5 +1,6 @@
 package com.watchtower.admin.application;
 
+import java.util.Locale;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
@@ -51,6 +52,36 @@ final class ApplicationInput {
             throw invalid("SSH username must not contain spaces");
         }
         return value;
+    }
+
+    /** Missing or blank means the default SSH port, 22. */
+    static int optionalSshPort(Map<String, Object> req) {
+        String value = (String) req.get("sshPort");
+        if (value == null || value.isBlank()) {
+            return 22;
+        }
+        String digits = value.trim();
+        // At most 5 digits, so a long string cannot overflow the parse.
+        if (digits.matches("[0-9]{1,5}")) {
+            int port = Integer.parseInt(digits);
+            if (port >= 1 && port <= 65535) {
+                return port;
+            }
+        }
+        throw invalid("SSH port must be a number from 1 to 65535");
+    }
+
+    /** Missing, null or blank means {@code whenMissing}; matching ignores case and surrounding spaces. */
+    static ScriptType optionalScriptType(Map<String, Object> req, ScriptType whenMissing) {
+        String value = (String) req.get("scriptType");
+        if (value == null || value.isBlank()) {
+            return whenMissing;
+        }
+        try {
+            return ScriptType.valueOf(value.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw invalid("Script type must be BASH, POWERSHELL or CMD");
+        }
     }
 
     static ResponseStatusException invalid(String reason) {
