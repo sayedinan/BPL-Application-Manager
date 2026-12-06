@@ -219,6 +219,12 @@ Windows Server 2012 R2 to 2025:
 Notes:
 
 - `net start` on a service that is already running returns an error, and so does `net stop` on a stopped one. The application manager treats that as a failure.
+- A batch script's result is the exit code of its **last** command. If an earlier command fails and a later one succeeds, the script counts as successful. Stop at the first failure with `|| exit /b 1`, or end the script with `exit /b %errorlevel%` right after the command that matters:
+
+  ```cmd
+  net stop myapp-service || exit /b 1
+  echo stopped
+  ```
 - cmd has no "tail" command, so **use PowerShell for the log script**.
 - The script runs as a **batch file** with echo off. In `for` loops write `%%i`, not `%i`. A literal percent sign is `%%`. Write `echo on` if you want to see the commands.
 - `%~dp0` points to a temporary copy of the script, not to your folder. Use full paths.

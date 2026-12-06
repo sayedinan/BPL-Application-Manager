@@ -11,6 +11,7 @@ import { LoadingBlock } from '@/components/ui/Spinner';
 import { HealthSettingsModal } from '@/health/HealthSettingsModal';
 import { ApplicationGroupModal } from './ApplicationGroupModal';
 import { ApplicationForm } from './applications/ApplicationForm';
+import { OsChooser } from './applications/OsChooser';
 import { ApplicationTable } from './applications/ApplicationTable';
 import type { ApplicationSummary } from './applications/types';
 import { useApplicationForm } from './applications/useApplicationForm';
@@ -110,6 +111,8 @@ export function ApplicationsPage(): JSX.Element {
           onCancel={() => setPendingDelete(null)}
         />
       )}
+
+      {form.isChoosing && <OsChooser onChoose={form.chooseOs} onCancel={form.close} />}
 
       {form.isOpen && <ApplicationForm controller={form} />}
 

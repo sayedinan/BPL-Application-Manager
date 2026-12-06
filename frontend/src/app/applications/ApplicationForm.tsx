@@ -5,13 +5,14 @@ import { ConnectionTest } from './ConnectionTest';
 import { MessageFields } from './MessageFields';
 import { inputClass, labelClass } from './formStyles';
 import { serverOsWarning } from './serverOsWarning';
-import type { ScriptType } from './types';
+import { osOfScriptType, type ScriptType } from './types';
 import type { ApplicationFormController } from './useApplicationForm';
 
 /** The New Application and Edit Application dialog. Its state lives in `useApplicationForm`. */
 export function ApplicationForm({ controller }: { controller: ApplicationFormController }): JSX.Element {
   const { values: form, updateField, testStatus, isEditing, keepsStoredConnection } = controller;
-  const osWarning = serverOsWarning(controller.serverOs, form.scriptType);
+  const chosenOs = osOfScriptType(form.scriptType);
+  const osWarning = serverOsWarning(controller.serverOs, chosenOs);
   const canSave = testStatus === 'verified' || keepsStoredConnection;
 
   return (
@@ -21,6 +22,16 @@ export function ApplicationForm({ controller }: { controller: ApplicationFormCon
           <h2 className="text-base font-semibold text-ink">{isEditing ? 'Edit Application' : 'New Application'}</h2>
         </div>
         <div className="bg-panel p-5">
+          <div className="mb-3 flex justify-end">
+            <a
+              href={chosenOs === 'LINUX' ? '/guides/linux' : '/guides/windows'}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-lg border border-field/60 bg-panel px-2.5 py-1.5 text-xs font-medium text-ink transition-theme hover:bg-sunken"
+            >
+              Setup guide
+            </a>
+          </div>
           <label className="mb-3 block">
             <span className={labelClass}>Name</span>
             <input
@@ -94,6 +105,16 @@ export function ApplicationForm({ controller }: { controller: ApplicationFormCon
             onTest={controller.testConnection}
           />
 
+          <div className="mb-3 flex items-center gap-3">
+            <span className="text-sm font-medium text-ink">Server: {chosenOs === 'LINUX' ? 'Linux' : 'Windows'}</span>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => controller.switchOs(chosenOs === 'LINUX' ? 'WINDOWS' : 'LINUX')}
+            >
+              Change
+            </Button>
+          </div>
           <label className="mb-3 block">
             <span className={labelClass}>Script type</span>
             <select
@@ -101,15 +122,23 @@ export function ApplicationForm({ controller }: { controller: ApplicationFormCon
               onChange={(e) => updateField('scriptType', e.target.value as ScriptType)}
               className={inputClass}
             >
-              <option value="BASH">Bash</option>
-              <option value="POWERSHELL">PowerShell</option>
-              <option value="CMD">cmd</option>
+              {chosenOs === 'LINUX' ? (
+                <option value="BASH">Bash</option>
+              ) : (
+                <>
+                  <option value="POWERSHELL">PowerShell</option>
+                  <option value="CMD">cmd</option>
+                </>
+              )}
             </select>
           </label>
           {osWarning && (
-            <p role="status" className="-mt-2 mb-3 text-xs text-warn">
-              {osWarning}
-            </p>
+            <div role="status" className="-mt-2 mb-3 flex items-center gap-3 text-xs text-warn">
+              <span>{osWarning.message}</span>
+              <Button type="button" variant="secondary" onClick={() => controller.switchOs(osWarning.switchTo)}>
+                {osWarning.buttonLabel}
+              </Button>
+            </div>
           )}
           <label className="mb-3 block">
             <span className={labelClass}>Start Script</span>

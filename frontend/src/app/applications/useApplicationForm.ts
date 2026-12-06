@@ -6,7 +6,16 @@ import { useRef, useState, type FormEvent } from 'react';
 import { api, ApiError } from '@/api/client';
 import { API } from '@/api/endpoints';
 import { useToast } from '@/components/ui/Toast';
-import { EMPTY_FORM, type ApplicationSummary, type FormState, type SaveResult, type ServerOs, type TestStatus } from './types';
+import {
+  EMPTY_FORM,
+  defaultScriptType,
+  type ApplicationSummary,
+  type ChosenOs,
+  type FormState,
+  type SaveResult,
+  type ServerOs,
+  type TestStatus,
+} from './types';
 
 /**
  * @param reloadList loads the list again after a save
@@ -15,6 +24,8 @@ import { EMPTY_FORM, type ApplicationSummary, type FormState, type SaveResult, t
 export function useApplicationForm(reloadList: () => Promise<void>, onLoadError: (message: string) => void) {
   const toast = useToast();
   const [showForm, setShowForm] = useState(false);
+  /** True while Add Application asks which kind of server it is for. */
+  const [choosing, setChoosing] = useState(false);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -96,13 +107,16 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
     setServerOs(null);
     const thisTest = ++testRequest.current;
     try {
-      const result = await api.post<{ status: string; fingerprint?: string; serverOs?: unknown }>(API.APPLICATIONS.TEST_CONNECTION, {
-        serverIp: form.serverIp,
-        sshPort: form.sshPort.trim() || undefined,
-        sshUsername: form.sshUsername,
-        sshPassword: form.sshPassword,
-        sshHostKeyFingerprint: form.sshHostKeyFingerprint || undefined,
-      });
+      const result = await api.post<{ status: string; fingerprint?: string; serverOs?: unknown }>(
+        API.APPLICATIONS.TEST_CONNECTION,
+        {
+          serverIp: form.serverIp,
+          sshPort: form.sshPort.trim() || undefined,
+          sshUsername: form.sshUsername,
+          sshPassword: form.sshPassword,
+          sshHostKeyFingerprint: form.sshHostKeyFingerprint || undefined,
+        },
+      );
       if (thisTest !== testRequest.current) return;
       if (result.fingerprint) updateField('sshHostKeyFingerprint', result.fingerprint);
       setTestStatus(result.status === 'CONFIRM_HOST_KEY' ? 'confirm' : 'verified');
@@ -208,13 +222,26 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
   function openNew() {
     if (editingId !== null) cancelEdit();
     startNewFormSession();
+    setChoosing(true);
+  }
+
+  function chooseOs(os: ChosenOs) {
+    startNewFormSession();
+    setForm({ ...EMPTY_FORM, scriptType: defaultScriptType(os) });
+    setChoosing(false);
     setShowForm(true);
+  }
+
+  /** Switches the server type and resets the script type. The connection test is left alone. */
+  function switchOs(os: ChosenOs) {
+    updateField('scriptType', defaultScriptType(os));
   }
 
   /** Closing discards what was typed, so the SSH password does not stay in memory. */
   function close() {
     cancelEdit();
     setShowForm(false);
+    setChoosing(false);
   }
 
   const keepsStoredConnection =
@@ -227,6 +254,9 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
 
   return {
     keepsStoredConnection,
+    isChoosing: choosing,
+    chooseOs,
+    switchOs,
     isOpen: showForm || (editingId !== null && !loadingEdit),
     isEditing: editingId !== null,
     values: form,

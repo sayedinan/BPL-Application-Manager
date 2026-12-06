@@ -1,15 +1,23 @@
-import type { FormState, ServerOs } from './types';
+import type { ChosenOs, ServerOs } from './types';
 
-/** A note for when the server's operating system does not fit the script type, or null when it does. */
-export function serverOsWarning(serverOs: ServerOs | null, scriptType: FormState['scriptType']): string | null {
-  if (serverOs === 'WINDOWS' && scriptType === 'BASH') {
-    return 'This server runs Windows, but the script type is Bash.';
+/** What to tell the user when the tested server's OS differs from the chosen one, or null when it fits. */
+export function serverOsWarning(
+  serverOs: ServerOs | null,
+  chosenOs: ChosenOs,
+): { message: string; switchTo: ChosenOs; buttonLabel: string } | null {
+  if (serverOs === 'LINUX' && chosenOs === 'WINDOWS') {
+    return {
+      message: 'This server runs Linux or Unix, but Windows is selected.',
+      switchTo: 'LINUX',
+      buttonLabel: 'Switch to Linux',
+    };
   }
-  if (serverOs === 'LINUX' && scriptType === 'POWERSHELL') {
-    return 'This server runs Linux or Unix, but the script type is PowerShell.';
-  }
-  if (serverOs === 'LINUX' && scriptType === 'CMD') {
-    return 'This server runs Linux or Unix, but the script type is cmd.';
+  if (serverOs === 'WINDOWS' && chosenOs === 'LINUX') {
+    return {
+      message: 'This server runs Windows, but Linux is selected.',
+      switchTo: 'WINDOWS',
+      buttonLabel: 'Switch to Windows',
+    };
   }
   return null;
 }
