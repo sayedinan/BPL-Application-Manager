@@ -230,6 +230,16 @@ export function HealthSettingsModal({
                 placeholder="https://10.0.0.5:8443/health"
                 autoComplete="off"
               />
+              <p className={hintClass}>
+                The endpoint must return the Watchtower health format.{' '}
+                <a href="/guides/health" target="_blank" rel="noopener noreferrer" className="text-brand-600 underline">
+                  Endpoint spec
+                </a>{' '}
+                ·{' '}
+                <a href="/downloads/watchtower-health-endpoint.pdf" download className="text-brand-600 underline">
+                  Download PDF
+                </a>
+              </p>
             </div>
 
             <ApiKeyField

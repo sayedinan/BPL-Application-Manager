@@ -10,7 +10,7 @@ const GUIDE_FILES = import.meta.glob<string>('../guides/*.md', {
 });
 
 function guideSource(os: string | undefined): string | null {
-  if (os !== 'windows' && os !== 'linux') return null;
+  if (os !== 'windows' && os !== 'linux' && os !== 'health') return null;
   return GUIDE_FILES[`../guides/${os}.md`] ?? null;
 }
 
@@ -31,7 +31,7 @@ const PROSE_CLASS = [
   '[&_td]:border [&_td]:border-rule [&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top',
 ].join(' ');
 
-/** A server setup guide, rendered from the markdown files bundled in src/guides. */
+/** A setup guide (server or health endpoint), rendered from the markdown files bundled in src/guides. */
 export function GuidePage(): JSX.Element {
   const { os } = useParams();
   const source = guideSource(os);
