@@ -94,7 +94,7 @@ public class ApplicationController {
     }
 
     @GetMapping("/{id}/stats")
-    public ResponseEntity<Map<String, Object>> getStats(@PathVariable Long id) {
+    public ResponseEntity<ApplicationResponses.Stats> getStats(@PathVariable Long id) {
         accessGuard.requireApplication(Action.LIST_APPLICATIONS, id);
         return ResponseEntity.ok(statistics.of(id));
     }
