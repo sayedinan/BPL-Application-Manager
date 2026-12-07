@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "health-response.schema.json",
+  "title": "Watchtower application health response",
+  "type": "object",
+  "required": ["schemaVersion", "status", "timestamp", "app"],
+  "properties": {
+    "schemaVersion": { "type": "string", "pattern": "^1\\.[0-9]+$" },
+    "status": { "$ref": "#/$defs/status" },
+    "timestamp": { "$ref": "#/$defs/dateTime" },
+    "startedAt": { "$ref": "#/$defs/dateTime" },
+    "app": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "description": { "$ref": "#/$defs/text" },
+        "environment": { "$ref": "#/$defs/text" },
+        "version": { "$ref": "#/$defs/text" },
+        "owner": { "$ref": "#/$defs/text" },
+        "contact": { "$ref": "#/$defs/text" },
+        "links": {
+          "type": "object",
+          "properties": {
+            "app": { "$ref": "#/$defs/text" },
+            "docs": { "$ref": "#/$defs/text" },
+            "runbook": { "$ref": "#/$defs/text" }
+          }
+        }
+      }
+    },
+    "build": {
+      "type": "object",
+      "properties": {
+        "commit": { "$ref": "#/$defs/text" },
+        "branch": { "$ref": "#/$defs/text" },
+        "deployedAt": { "$ref": "#/$defs/dateTime" }
+      }
+    },
+    "resources": {
+      "type": "object",
+      "properties": {
+        "cpu": {
+          "type": "object",
+          "properties": {
+            "processPercent": { "$ref": "#/$defs/percent" },
+            "systemPercent": { "$ref": "#/$defs/percent" }
+          }
+        },
+        "memory": {
+          "type": "object",
+          "properties": {
+            "usedMb": { "$ref": "#/$defs/nonNegative" },
+            "limitMb": { "$ref": "#/$defs/nonNegative" },
+            "usedPercent": { "$ref": "#/$defs/percent" }
+          }
+        },
+        "disk": {
+          "type": "object",
+          "properties": {
+            "path": { "$ref": "#/$defs/text" },
+            "totalGb": { "$ref": "#/$defs/nonNegative" },
+            "freeGb": { "$ref": "#/$defs/nonNegative" },
+            "usedPercent": { "$ref": "#/$defs/percent" },
+            "minFreeGb": { "$ref": "#/$defs/nonNegative" }
+          }
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 500 },
+          "type": { "$ref": "#/$defs/text" },
+          "status": { "$ref": "#/$defs/status" },
+          "latencyMs": { "$ref": "#/$defs/nonNegative" },
+          "message": { "$ref": "#/$defs/text" }
+        }
+      }
+    },
+    "traffic": {
+      "type": "object",
+      "properties": {
+        "windowMinutes": { "$ref": "#/$defs/nonNegative" },
+        "requestCount": { "type": "integer", "minimum": 0 },
+        "errorCount": { "type": "integer", "minimum": 0 },
+        "avgLatencyMs": { "$ref": "#/$defs/nonNegative" }
+      }
+    }
+  },
+  "$defs": {
+    "status": { "enum": ["UP", "DEGRADED", "DOWN"] },
+    "text": { "type": "string", "maxLength": 500 },
+    "percent": { "type": "number", "minimum": 0, "maximum": 100 },
+    "nonNegative": { "type": "number", "minimum": 0 },
+    "dateTime": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
+    }
+  }
+}

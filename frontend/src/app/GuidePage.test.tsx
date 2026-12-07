@@ -31,6 +31,14 @@ describe('GuidePage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Linux server setup' })).toBeTruthy();
   });
 
+  it('renders the health endpoint guide with its PDF download link', () => {
+    showAt('/guides/health');
+    expect(screen.getByRole('heading', { level: 1, name: 'Application Health Endpoint: Template' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Download as PDF' }).getAttribute('href')).toBe(
+      '/downloads/watchtower-health-endpoint.pdf',
+    );
+  });
+
   it('says so for an unknown guide', () => {
     showAt('/guides/macos');
     expect(screen.getByText('Guide not found')).toBeTruthy();
