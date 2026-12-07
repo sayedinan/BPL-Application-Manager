@@ -200,9 +200,7 @@ public class ApplicationController {
         String sshUsername = (String) req.get("sshUsername");
         String sshPassword = (String) req.get("sshPassword");
         String sshHostKeyFingerprint = (String) req.get("sshHostKeyFingerprint");
-        if (serverIp == null || !serverIp.matches("^(\\d{1,3}\\.){3}\\d{1,3}$")) {
-            throw ApplicationInput.invalid("serverIp must be a valid IPv4 address");
-        }
+        IpAddresses.parseIpv4(serverIp);
         int sshPort = ApplicationInput.optionalSshPort(req);
         try {
             Map<String, Object> ok = new HashMap<>();
@@ -244,21 +242,19 @@ public class ApplicationController {
 
     private void auditConnectionTest(
             String serverIp, int sshPort, String sshUsername, String result, HttpServletRequest httpRequest) {
-        try {
-            var actor = currentActor();
-            auditWriter.write(
-                    "TEST_CONNECTION",
-                    actor.get("username"),
-                    actor.get("role"),
-                    null,
-                    null,
-                    null,
-                    Map.of("serverIp", serverIp, "sshPort", sshPort, "sshUsername", String.valueOf(sshUsername)),
-                    result,
-                    httpRequest);
-        } catch (Exception auditEx) {
-            log.warn("Audit write failed for TEST_CONNECTION", auditEx);
-        }
+        AccessGuard.Caller caller = accessGuard.currentCaller();
+        AuditWriter.bestEffort(
+                "TEST_CONNECTION",
+                () -> auditWriter.write(
+                        "TEST_CONNECTION",
+                        caller.username(),
+                        caller.role().name(),
+                        null,
+                        null,
+                        null,
+                        Map.of("serverIp", serverIp, "sshPort", sshPort, "sshUsername", String.valueOf(sshUsername)),
+                        result,
+                        httpRequest));
     }
 
     @GetMapping("/{id}/logs")
@@ -329,21 +325,19 @@ public class ApplicationController {
         statusPollingOrchestrator.startPolling(newId);
         statusPollingOrchestrator.checkNow(newId);
 
-        try {
-            var actor = currentActor();
-            auditWriter.write(
-                    "CREATE_APPLICATION",
-                    actor.get("username"),
-                    actor.get("role"),
-                    newId,
-                    name,
-                    null,
-                    Map.of("serverIp", serverIp, "sshPort", sshPort, "scriptType", scriptType.name()),
-                    "SUCCESS",
-                    httpRequest);
-        } catch (Exception auditEx) {
-            log.warn("Audit write failed for CREATE_APPLICATION (id={})", newId, auditEx);
-        }
+        AccessGuard.Caller caller = accessGuard.currentCaller();
+        AuditWriter.bestEffort(
+                "CREATE_APPLICATION (id=" + newId + ")",
+                () -> auditWriter.write(
+                        "CREATE_APPLICATION",
+                        caller.username(),
+                        caller.role().name(),
+                        newId,
+                        name,
+                        null,
+                        Map.of("serverIp", serverIp, "sshPort", sshPort, "scriptType", scriptType.name()),
+                        "SUCCESS",
+                        httpRequest));
 
         return saved(warning);
     }
@@ -397,21 +391,19 @@ public class ApplicationController {
             for (String sc : new String[] {startScript, stopScript, logScript}) shellCheck.validate(sc);
         } catch (ShellCheckValidator.ShellCheckUnavailableException e) {
             log.warn("ShellCheck unavailable; saving unvalidated scripts", e);
-            try {
-                var actor = currentActor();
-                auditWriter.write(
-                        "SHELLCHECK_UNAVAILABLE",
-                        actor.get("username"),
-                        actor.get("role"),
-                        null,
-                        null,
-                        null,
-                        Map.of("note", "scripts saved without validation"),
-                        "SUCCESS",
-                        httpRequest);
-            } catch (Exception auditEx) {
-                log.warn("Audit write failed for SHELLCHECK_UNAVAILABLE", auditEx);
-            }
+            AccessGuard.Caller caller = accessGuard.currentCaller();
+            AuditWriter.bestEffort(
+                    "SHELLCHECK_UNAVAILABLE",
+                    () -> auditWriter.write(
+                            "SHELLCHECK_UNAVAILABLE",
+                            caller.username(),
+                            caller.role().name(),
+                            null,
+                            null,
+                            null,
+                            Map.of("note", "scripts saved without validation"),
+                            "SUCCESS",
+                            httpRequest));
             return "Script validation unavailable: saved without checking.";
         }
         return null;
@@ -531,21 +523,19 @@ public class ApplicationController {
         // The next connection then uses the saved details, not a session opened with the old ones.
         closeSshSessions(oldHost, oldPort, oldUser, oldFingerprint);
 
-        try {
-            var actor = currentActor();
-            auditWriter.write(
-                    "UPDATE_APPLICATION",
-                    actor.get("username"),
-                    actor.get("role"),
-                    id,
-                    null,
-                    null,
-                    Map.of(),
-                    "SUCCESS",
-                    httpRequest);
-        } catch (Exception auditEx) {
-            log.warn("Audit write failed for UPDATE_APPLICATION (id={})", id, auditEx);
-        }
+        AccessGuard.Caller caller = accessGuard.currentCaller();
+        AuditWriter.bestEffort(
+                "UPDATE_APPLICATION (id=" + id + ")",
+                () -> auditWriter.write(
+                        "UPDATE_APPLICATION",
+                        caller.username(),
+                        caller.role().name(),
+                        id,
+                        null,
+                        null,
+                        Map.of(),
+                        "SUCCESS",
+                        httpRequest));
 
         return saved(warning);
     }
@@ -574,21 +564,19 @@ public class ApplicationController {
         String deletedName = app.getName();
         applicationRepository.deleteById(id);
 
-        try {
-            var actor = currentActor();
-            auditWriter.write(
-                    "DELETE_APPLICATION",
-                    actor.get("username"),
-                    actor.get("role"),
-                    id,
-                    deletedName,
-                    null,
-                    Map.of(),
-                    "SUCCESS",
-                    httpRequest);
-        } catch (Exception auditEx) {
-            log.warn("Audit write failed for DELETE_APPLICATION (id={})", id, auditEx);
-        }
+        AccessGuard.Caller caller = accessGuard.currentCaller();
+        AuditWriter.bestEffort(
+                "DELETE_APPLICATION (id=" + id + ")",
+                () -> auditWriter.write(
+                        "DELETE_APPLICATION",
+                        caller.username(),
+                        caller.role().name(),
+                        id,
+                        deletedName,
+                        null,
+                        Map.of(),
+                        "SUCCESS",
+                        httpRequest));
 
         return ResponseEntity.noContent().build();
     }
@@ -602,10 +590,5 @@ public class ApplicationController {
         if (!applicationRepository.existsById(id)) {
             throw new NotFoundException();
         }
-    }
-
-    private Map<String, String> currentActor() {
-        AccessGuard.Caller caller = accessGuard.currentCaller();
-        return Map.of("username", caller.username(), "role", caller.role().name());
     }
 }

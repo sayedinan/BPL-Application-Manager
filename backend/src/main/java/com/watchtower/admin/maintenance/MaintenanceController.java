@@ -9,8 +9,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,8 +25,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/applications/{id}/maintenance")
 public class MaintenanceController {
-
-    private static final Logger log = LoggerFactory.getLogger(MaintenanceController.class);
 
     private final AccessGuard accessGuard;
     private final AuditWriter auditWriter;
@@ -98,19 +94,17 @@ public class MaintenanceController {
             String appName,
             Map<String, Object> detail,
             HttpServletRequest httpRequest) {
-        try {
-            auditWriter.write(
-                    "UPDATE_APPLICATION",
-                    caller.username(),
-                    caller.role().name(),
-                    applicationId,
-                    appName,
-                    null,
-                    detail,
-                    "SUCCESS",
-                    httpRequest);
-        } catch (Exception e) {
-            log.warn("Audit write failed for maintenance change (application id={})", applicationId, e);
-        }
+        AuditWriter.bestEffort(
+                "maintenance change (application id=" + applicationId + ")",
+                () -> auditWriter.write(
+                        "UPDATE_APPLICATION",
+                        caller.username(),
+                        caller.role().name(),
+                        applicationId,
+                        appName,
+                        null,
+                        detail,
+                        "SUCCESS",
+                        httpRequest));
     }
 }

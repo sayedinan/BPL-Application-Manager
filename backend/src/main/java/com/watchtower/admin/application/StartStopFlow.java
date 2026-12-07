@@ -170,21 +170,16 @@ final class StartStopFlow {
     }
 
     private void auditSuccess(StartStopAction action, Long id, HttpServletRequest httpRequest) {
-        try {
-            write(action, id, Map.of(), "SUCCESS", httpRequest);
-        } catch (Exception e) {
-            log.warn("Audit write failed for {} (id={})", action.auditAction, id, e);
-        }
+        AuditWriter.bestEffort(
+                action.auditAction + " (id=" + id + ")", () -> write(action, id, Map.of(), "SUCCESS", httpRequest));
     }
 
     // A failed start or stop is still an attempt by a real person, so it is audited too.
     // Best-effort: an audit problem must not replace the error the caller gets.
     private void auditFailure(StartStopAction action, Long id, String reason, HttpServletRequest httpRequest) {
-        try {
-            write(action, id, Map.of("reason", reason), "FAILURE", httpRequest);
-        } catch (Exception e) {
-            log.warn("Audit write failed for failed {} (id={})", action.auditAction, id, e);
-        }
+        AuditWriter.bestEffort(
+                "failed " + action.auditAction + " (id=" + id + ")",
+                () -> write(action, id, Map.of("reason", reason), "FAILURE", httpRequest));
     }
 
     private void write(
