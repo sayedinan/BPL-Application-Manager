@@ -9,6 +9,7 @@ import com.watchtower.admin.status.ApplicationStatusStreakRepository;
 import com.watchtower.admin.websocket.WebSocketSubscriptionRepository;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
 import org.slf4j.Logger;
@@ -122,7 +123,7 @@ public class LogPollingOrchestrator {
             stopPolling(applicationId);
             return;
         }
-        java.util.Optional<Application> found = applicationRepository.findById(applicationId);
+        Optional<Application> found = applicationRepository.findById(applicationId);
         if (found.isEmpty()) {
             stopPolling(applicationId);
             return;

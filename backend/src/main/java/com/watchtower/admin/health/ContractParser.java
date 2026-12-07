@@ -201,11 +201,11 @@ public class ContractParser {
         if (n == null || !n.isTextual()) {
             return null;
         }
-        String s = n.asText().trim();
-        if (s.isEmpty()) {
+        String value = n.asText().trim();
+        if (value.isEmpty()) {
             return null;
         }
-        return s.length() > MAX_TEXT_LENGTH ? s.substring(0, MAX_TEXT_LENGTH) : s;
+        return value.length() > MAX_TEXT_LENGTH ? value.substring(0, MAX_TEXT_LENGTH) : value;
     }
 
     static Double number(JsonNode parent, String field, double min, double max) {
@@ -240,12 +240,12 @@ public class ContractParser {
     }
 
     static Instant instant(JsonNode parent, String field) {
-        String s = text(parent, field);
-        if (s == null) {
+        String raw = text(parent, field);
+        if (raw == null) {
             return null;
         }
         try {
-            return OffsetDateTime.parse(s).toInstant();
+            return OffsetDateTime.parse(raw).toInstant();
         } catch (DateTimeParseException e) {
             return null;
         }

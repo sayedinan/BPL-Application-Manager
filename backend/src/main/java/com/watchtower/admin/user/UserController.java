@@ -268,7 +268,7 @@ public class UserController {
         return ResponseEntity.ok().build();
     }
 
-    /** Who is making the request, taken from the session. */
+    /** Built from session authorities without a DB read, so deliberately not AccessGuard.Caller. */
     private record Actor(String username, boolean isSysAdmin) {
         String role() {
             return isSysAdmin ? "SYS_ADMIN" : "ADMIN";

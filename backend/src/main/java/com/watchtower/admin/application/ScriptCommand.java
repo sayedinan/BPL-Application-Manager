@@ -59,8 +59,8 @@ public final class ScriptCommand {
         if (type == ScriptType.BASH) {
             return output;
         }
-        String s = output.startsWith("\uFEFF") ? output.substring(1) : output;
-        return s.replace("\r\n", "\n");
+        String normalized = output.startsWith("\uFEFF") ? output.substring(1) : output;
+        return normalized.replace("\r\n", "\n");
     }
 
     static String powershellWrapper(String script) {

@@ -1,6 +1,7 @@
 package com.watchtower.admin.application;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
@@ -61,7 +62,7 @@ public class ShellCheckValidator {
                     errors.add(d);
                 }
             }
-        } catch (java.io.IOException e) {
+        } catch (IOException e) {
             // Fail-open (§12.3 v1.1) ONLY when ShellCheck is unavailable.
             throw new ShellCheckUnavailableException("shellcheck unavailable", e);
         } catch (InterruptedException e) {
@@ -80,7 +81,7 @@ public class ShellCheckValidator {
         if (file == null) return;
         try {
             java.nio.file.Files.deleteIfExists(file);
-        } catch (java.io.IOException e) {
+        } catch (IOException e) {
             file.toFile().deleteOnExit(); // still held open by a process that is being killed
         }
     }
