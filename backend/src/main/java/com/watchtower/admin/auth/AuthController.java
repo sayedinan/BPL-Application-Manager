@@ -344,10 +344,9 @@ public class AuthController {
             HttpServletRequest httpRequest,
             String what,
             Map<String, Object> detail) {
-        try {
-            auditWriter.write(action, actor, actorRole, null, null, targetUserId, detail, result, httpRequest);
-        } catch (Exception e) {
-            log.warn("Audit write failed for {}", what, e);
-        }
+        AuditWriter.bestEffort(
+                what,
+                () -> auditWriter.write(
+                        action, actor, actorRole, null, null, targetUserId, detail, result, httpRequest));
     }
 }

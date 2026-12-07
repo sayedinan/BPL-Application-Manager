@@ -153,7 +153,7 @@ public class UserController {
         // Admin/Sys.Admin see all applications, so assignments are stored for USER only.
         UUID newId = userUpdateService.create(newUser, "USER".equals(role) ? req.assignedApplicationIds() : null);
         log.info("Created user '{}' (id={}, role={})", username, newId, role);
-        try {
+        AuditWriter.bestEffort("CREATE_USER/CREATE_ADMIN (user id=" + newId + ")", () -> {
             audit(
                     "ADMIN".equals(role) ? "CREATE_ADMIN" : "CREATE_USER",
                     actor,
@@ -172,9 +172,7 @@ public class UserController {
                             "assignedApplicationIds",
                             req.assignedApplicationIds() == null ? List.of() : req.assignedApplicationIds()),
                     httpRequest);
-        } catch (Exception auditEx) {
-            log.warn("Audit write failed for CREATE_USER/CREATE_ADMIN (user id={})", newId, auditEx);
-        }
+        });
         return ResponseEntity.ok(new CreateUserResponse(newId, username, role, temporaryPassword));
     }
 
@@ -202,16 +200,14 @@ public class UserController {
         // new user later created with the same username.
         revokeSessions(deletedUsername);
 
-        try {
+        AuditWriter.bestEffort("DELETE_USER (user id=" + id + ")", () -> {
             audit(
                     "DELETE_USER",
                     actor,
                     id,
                     Map.of("username", deletedUsername == null ? "" : deletedUsername, "role", deleted.getRole()),
                     httpRequest);
-        } catch (Exception auditEx) {
-            log.warn("Audit write failed for DELETE_USER (user id={})", id, auditEx);
-        }
+        });
 
         return ResponseEntity.noContent().build();
     }
@@ -242,11 +238,9 @@ public class UserController {
         revokeSessions(username);
         log.info("Reset-password succeeded for user '{}' (id={})", username, id);
 
-        try {
+        AuditWriter.bestEffort("RESET_PASSWORD (user id=" + id + ")", () -> {
             audit("RESET_PASSWORD", actor, id, Map.of("username", username), httpRequest);
-        } catch (Exception auditEx) {
-            log.warn("Audit write failed for RESET_PASSWORD (user id={})", id, auditEx);
-        }
+        });
 
         return ResponseEntity.ok(new ResetPasswordResponse(temporaryPassword));
     }
@@ -264,14 +258,12 @@ public class UserController {
         // New assignments do not sign the user out, but the live stream must be re-checked.
         liveSockets.closeForUser(result.usernameToDisconnect());
 
-        try {
+        AuditWriter.bestEffort("UPDATE_USER (user id=" + id + ")", () -> {
             // An update that changes nothing gets no audit entry.
             if (!result.auditDetail().isEmpty()) {
                 audit("UPDATE_USER", actor, id, result.auditDetail(), httpRequest);
             }
-        } catch (Exception auditEx) {
-            log.warn("Audit write failed for UPDATE_USER (user id={})", id, auditEx);
-        }
+        });
 
         return ResponseEntity.ok().build();
     }

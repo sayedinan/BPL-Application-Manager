@@ -7,8 +7,6 @@ import com.watchtower.admin.security.Action;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,7 +20,6 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/applications/{id}/group")
 public class ApplicationGroupController {
 
-    private static final Logger log = LoggerFactory.getLogger(ApplicationGroupController.class);
     private static final int MAX_GROUP_LENGTH = 60;
 
     private final AccessGuard accessGuard;
@@ -56,20 +53,18 @@ public class ApplicationGroupController {
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("change", "group");
         detail.put("group", group);
-        try {
-            auditWriter.write(
-                    "UPDATE_APPLICATION",
-                    caller.username(),
-                    caller.role().name(),
-                    id,
-                    appName,
-                    null,
-                    detail,
-                    "SUCCESS",
-                    httpRequest);
-        } catch (Exception e) {
-            log.warn("Audit write failed for group change (application id={})", id, e);
-        }
+        AuditWriter.bestEffort(
+                "group change (application id=" + id + ")",
+                () -> auditWriter.write(
+                        "UPDATE_APPLICATION",
+                        caller.username(),
+                        caller.role().name(),
+                        id,
+                        appName,
+                        null,
+                        detail,
+                        "SUCCESS",
+                        httpRequest));
         return ResponseEntity.ok().build();
     }
 

@@ -1,5 +1,7 @@
 package com.watchtower.admin.health;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.watchtower.admin.application.ApplicationRepository;
 import com.watchtower.admin.audit.AuditWriter;
 import com.watchtower.admin.common.AccessDeniedAppException;
@@ -12,8 +14,6 @@ import com.watchtower.admin.security.Rbac;
 import com.watchtower.admin.status.StatusPollingOrchestrator;
 import com.watchtower.admin.user.User;
 import com.watchtower.admin.user.UserRepository;
-import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.DateTimeException;
 import java.time.Instant;
@@ -374,19 +374,17 @@ public class HealthController {
             String appName,
             Map<String, Object> detail,
             HttpServletRequest httpRequest) {
-        try {
-            auditWriter.write(
-                    "UPDATE_APPLICATION",
-                    caller.username(),
-                    caller.role().name(),
-                    applicationId,
-                    appName,
-                    null,
-                    detail,
-                    "SUCCESS",
-                    httpRequest);
-        } catch (Exception e) {
-            log.warn("Audit write failed for health config change (application id={})", applicationId, e);
-        }
+        AuditWriter.bestEffort(
+                "health config change (application id=" + applicationId + ")",
+                () -> auditWriter.write(
+                        "UPDATE_APPLICATION",
+                        caller.username(),
+                        caller.role().name(),
+                        applicationId,
+                        appName,
+                        null,
+                        detail,
+                        "SUCCESS",
+                        httpRequest));
     }
 }

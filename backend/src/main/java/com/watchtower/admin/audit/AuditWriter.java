@@ -29,6 +29,19 @@ public class AuditWriter {
 
     private static final Logger log = LoggerFactory.getLogger(AuditWriter.class);
 
+    /**
+     * Runs an audit write that must not decide the caller's outcome: the action it records
+     * has already happened, so a failed write is logged and the caller carries on.
+     * Pass the call to {@link #write} as a lambda, so it still goes through the transaction proxy.
+     */
+    public static void bestEffort(String what, Runnable write) {
+        try {
+            write.run();
+        } catch (RuntimeException e) {
+            log.warn("Audit write failed for {}", what, e);
+        }
+    }
+
     private final AuditLogRepository auditLogRepository;
     private final ApplicationRepository applicationRepository;
     private final ClientAddress clientAddress;
