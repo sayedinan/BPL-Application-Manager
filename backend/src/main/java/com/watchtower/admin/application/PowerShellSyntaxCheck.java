@@ -10,11 +10,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
 
 /**
  * Parses PowerShell scripts on the target server and never runs them. Nothing about the scripts,
  * their findings or the password is logged.
  */
+@Component
 public class PowerShellSyntaxCheck {
 
     static final int CHECK_TIMEOUT_MS = 20_000;

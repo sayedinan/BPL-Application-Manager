@@ -35,7 +35,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 
 class ApplicationConflictAndWarningTest {
 
@@ -45,6 +44,7 @@ class ApplicationConflictAndWarningTest {
     private final AuditWriter auditWriter = mock(AuditWriter.class);
     private final SshCredentialCipher cipher = mock(SshCredentialCipher.class);
     private final PowerShellSyntaxCheck powershellCheck = mock(PowerShellSyntaxCheck.class);
+    private ApplicationControllerFixture fixture;
     private ApplicationController controller;
 
     @BeforeEach
@@ -59,7 +59,7 @@ class ApplicationConflictAndWarningTest {
         Application saved = mock(Application.class);
         when(saved.getId()).thenReturn(1L);
         when(applications.save(any())).thenReturn(saved);
-        controller = new ApplicationController(
+        fixture = new ApplicationControllerFixture(
                 cipher,
                 mock(IdempotencyService.class),
                 ssh,
@@ -75,7 +75,7 @@ class ApplicationConflictAndWarningTest {
                 health,
                 mock(ApplicationLogLineRepository.class),
                 mock(AuditLogReader.class));
-        ReflectionTestUtils.setField(controller, "powershellCheck", powershellCheck);
+        controller = fixture.controller(new ShellCheckValidator(), powershellCheck);
     }
 
     @Test
@@ -146,7 +146,7 @@ class ApplicationConflictAndWarningTest {
             when(validator.validate(any()))
                     .thenThrow(new ShellCheckValidator.ShellCheckUnavailableException("missing", null));
         }
-        ReflectionTestUtils.setField(controller, "shellCheck", validator);
+        controller = fixture.controller(validator, powershellCheck);
     }
 
     @Test
@@ -163,7 +163,7 @@ class ApplicationConflictAndWarningTest {
     @Test
     void powershellScriptsSkipShellCheck() throws Exception {
         ShellCheckValidator validator = mock(ShellCheckValidator.class);
-        ReflectionTestUtils.setField(controller, "shellCheck", validator);
+        controller = fixture.controller(validator, powershellCheck);
         when(powershellCheck.check(any(), any(), any(), any()))
                 .thenReturn(new PowerShellSyntaxCheck.Result(List.of(), false));
         String psScript = "$x = Get-Service; if ($x) { exit 1 }";
@@ -173,7 +173,7 @@ class ApplicationConflictAndWarningTest {
                     (org.springframework.http.ResponseEntity<?>) create(type, psScript);
             assertThat(response.getStatusCode().value()).isEqualTo(200);
             assertThat(response.getBody())
-                    .isEqualTo(Map.of("warning", type.equals("CMD") ? CMD_WARNING : PS_UNCHECKED));
+                    .isEqualTo(new ApplicationResponses.Saved(type.equals("CMD") ? CMD_WARNING : PS_UNCHECKED));
         }
 
         verify(validator, never()).validate(any());
@@ -184,15 +184,15 @@ class ApplicationConflictAndWarningTest {
     @Test
     void cmdScriptsGetBasicChecksOnly() throws Exception {
         ShellCheckValidator validator = mock(ShellCheckValidator.class);
-        ReflectionTestUtils.setField(controller, "shellCheck", validator);
+        controller = fixture.controller(validator, powershellCheck);
 
         org.springframework.http.ResponseEntity<?> response =
                 (org.springframework.http.ResponseEntity<?>) create("CMD", "if exist x (\n  echo a");
 
         assertThat(response.getStatusCode().value()).isEqualTo(200);
         assertThat(response.getBody())
-                .isEqualTo(Map.of(
-                        "warning", CMD_WARNING + " Possible problems: start script line 1: \"(\" is never closed."));
+                .isEqualTo(new ApplicationResponses.Saved(
+                        CMD_WARNING + " Possible problems: start script line 1: \"(\" is never closed."));
         verify(validator, never()).validate(any());
         verify(powershellCheck, never()).check(any(), any(), any(), any());
     }
@@ -200,7 +200,7 @@ class ApplicationConflictAndWarningTest {
     @Test
     void updatingPowershellAndCmdApplicationsSkipsShellCheckWithoutScriptTypeInRequest() throws Exception {
         ShellCheckValidator validator = mock(ShellCheckValidator.class);
-        ReflectionTestUtils.setField(controller, "shellCheck", validator);
+        controller = fixture.controller(validator, powershellCheck);
         when(powershellCheck.check(any(), any(), any(), any()))
                 .thenReturn(new PowerShellSyntaxCheck.Result(List.of(), false));
 
@@ -215,7 +215,7 @@ class ApplicationConflictAndWarningTest {
 
             assertThat(response.getStatusCode().value()).isEqualTo(200);
             assertThat(response.getBody())
-                    .isEqualTo(Map.of("warning", type == ScriptType.CMD ? CMD_WARNING : PS_UNCHECKED));
+                    .isEqualTo(new ApplicationResponses.Saved(type == ScriptType.CMD ? CMD_WARNING : PS_UNCHECKED));
         }
 
         verify(validator, never()).validate(any());
@@ -255,7 +255,7 @@ class ApplicationConflictAndWarningTest {
         org.springframework.http.ResponseEntity<?> response =
                 (org.springframework.http.ResponseEntity<?>) create("POWERSHELL");
 
-        assertThat(response.getBody()).isEqualTo(Map.of("warning", PS_UNCHECKED));
+        assertThat(response.getBody()).isEqualTo(new ApplicationResponses.Saved(PS_UNCHECKED));
         verify(applications).save(any());
     }
 
@@ -334,7 +334,7 @@ class ApplicationConflictAndWarningTest {
     void bashScriptsAreStillChecked() throws Exception {
         ShellCheckValidator validator = mock(ShellCheckValidator.class);
         when(validator.validate(any())).thenThrow(new ShellCheckValidator.ShellCheckFailedException(List.of()));
-        ReflectionTestUtils.setField(controller, "shellCheck", validator);
+        controller = fixture.controller(validator, powershellCheck);
 
         assertThatThrownBy(() -> create("BASH")).isInstanceOf(ShellCheckValidator.ShellCheckFailedException.class);
 

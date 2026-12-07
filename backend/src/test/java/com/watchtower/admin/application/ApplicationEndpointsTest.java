@@ -64,7 +64,7 @@ class ApplicationEndpointsTest {
                         org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new PowerShellSyntaxCheck.Result(List.of(), false));
         Object target = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(
-                app.ctx.getBean(ApplicationController.class));
+                app.ctx.getBean(ApplicationService.class));
         org.springframework.test.util.ReflectionTestUtils.setField(target, "powershellCheck", unchecked);
     }
 

@@ -1,7 +1,6 @@
 package com.watchtower.admin.application;
 
 import java.util.Locale;
-import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -16,26 +15,20 @@ final class ApplicationInput {
 
     private ApplicationInput() {}
 
-    // The body is a plain map, so its types and required fields are checked here.
-    static void requireTextFields(Map<String, Object> req) {
-        for (Map.Entry<String, Object> field : req.entrySet()) {
-            if (field.getValue() != null && !(field.getValue() instanceof String)) {
-                throw invalid(field.getKey() + " must be text");
-            }
-        }
+    static boolean isPresent(String value) {
+        return value != null && !value.isBlank();
     }
 
-    static String requireNonBlank(Map<String, Object> req, String key, String label) {
-        String value = (String) req.get(key);
-        if (value == null || value.isBlank()) {
+    static String requireNonBlank(String value, String label) {
+        if (!isPresent(value)) {
             throw invalid(label + " is required");
         }
         return value;
     }
 
-    static String requireName(Map<String, Object> req, String key, String label) {
+    static String requireName(String raw, String label) {
         // Trimmed, so "name" and "  name  " cannot both exist.
-        String value = requireNonBlank(req, key, label).trim();
+        String value = requireNonBlank(raw, label).trim();
         if (value.length() > MAX_NAME_LENGTH || value.chars().anyMatch(Character::isISOControl)) {
             throw invalid(label + " must be at most " + MAX_NAME_LENGTH + " characters, on one line");
         }
@@ -46,8 +39,8 @@ final class ApplicationInput {
         return value;
     }
 
-    static String requireSshUsername(Map<String, Object> req) {
-        String value = requireName(req, "sshUsername", "SSH username");
+    static String requireSshUsername(String raw) {
+        String value = requireName(raw, "SSH username");
         if (value.chars().anyMatch(Character::isWhitespace)) {
             throw invalid("SSH username must not contain spaces");
         }
@@ -55,9 +48,8 @@ final class ApplicationInput {
     }
 
     /** Missing or blank means the default SSH port, 22. */
-    static int optionalSshPort(Map<String, Object> req) {
-        String value = (String) req.get("sshPort");
-        if (value == null || value.isBlank()) {
+    static int optionalSshPort(String value) {
+        if (!isPresent(value)) {
             return 22;
         }
         String digits = value.trim();
@@ -72,9 +64,8 @@ final class ApplicationInput {
     }
 
     /** Missing, null or blank means {@code whenMissing}; matching ignores case and surrounding spaces. */
-    static ScriptType optionalScriptType(Map<String, Object> req, ScriptType whenMissing) {
-        String value = (String) req.get("scriptType");
-        if (value == null || value.isBlank()) {
+    static ScriptType optionalScriptType(String value, ScriptType whenMissing) {
+        if (!isPresent(value)) {
             return whenMissing;
         }
         try {

@@ -33,22 +33,23 @@ class SshHostKeyRequiredTest {
 
     private final ApplicationRepository applications = mock(ApplicationRepository.class);
 
-    private final ApplicationController controller = new ApplicationController(
-            mock(SshCredentialCipher.class),
-            mock(IdempotencyService.class),
-            mock(SshConnection.class),
-            mock(AuditWriter.class),
-            mock(LogPollingOrchestrator.class),
-            mock(StatusPollingOrchestrator.class),
-            List.of(),
-            mock(AccessGuard.class),
-            mock(UserRepository.class),
-            applications,
-            mock(ApplicationStatusStreakRepository.class),
-            mock(ApplicationStatusTransitionRepository.class),
-            mock(ApplicationHealthConfigRepository.class),
-            mock(ApplicationLogLineRepository.class),
-            mock(AuditLogReader.class));
+    private final ApplicationController controller = new ApplicationControllerFixture(
+                    mock(SshCredentialCipher.class),
+                    mock(IdempotencyService.class),
+                    mock(SshConnection.class),
+                    mock(AuditWriter.class),
+                    mock(LogPollingOrchestrator.class),
+                    mock(StatusPollingOrchestrator.class),
+                    List.of(),
+                    mock(AccessGuard.class),
+                    mock(UserRepository.class),
+                    applications,
+                    mock(ApplicationStatusStreakRepository.class),
+                    mock(ApplicationStatusTransitionRepository.class),
+                    mock(ApplicationHealthConfigRepository.class),
+                    mock(ApplicationLogLineRepository.class),
+                    mock(AuditLogReader.class))
+            .controller();
 
     @ParameterizedTest
     @NullAndEmptySource
