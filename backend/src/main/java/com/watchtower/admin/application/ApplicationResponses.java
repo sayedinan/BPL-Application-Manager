@@ -3,6 +3,7 @@ package com.watchtower.admin.application;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.watchtower.admin.log.ApplicationLogLine;
+import java.util.List;
 
 /** The JSON bodies of the application endpoints. Field order is the JSON key order. */
 final class ApplicationResponses {
@@ -96,6 +97,21 @@ final class ApplicationResponses {
             return new ConnectionTest("OK", os.name(), fingerprint);
         }
     }
+
+    /** Time spent online and offline. Timestamps are ISO-8601 UTC, and null when it never happened. */
+    record Stats(
+            String createdAt,
+            long totalUptimeSeconds,
+            long totalDowntimeSeconds,
+            boolean currentlyOnline,
+            String currentStreakStartedAt,
+            String lastRanAt,
+            String lastWentOnlineAt,
+            String lastWentOfflineAt,
+            List<Transition> recentTransitions) {}
+
+    /** One change of state, newest first in {@link Stats#recentTransitions()}. */
+    record Transition(boolean online, String at) {}
 
     /** The body of a successful save: a warning to show, such as scripts saved without checking. */
     record Saved(String warning) {}
