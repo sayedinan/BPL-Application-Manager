@@ -16,14 +16,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -35,7 +33,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Sign-in, sign-out, "who am I" and changing one's own password.
@@ -61,20 +58,14 @@ public class AuthController {
 
     private static final Logger log = LoggerFactory.getLogger(AuthController.class);
 
-    /**
-     * A valid bcrypt hash that belongs to no account. Comparing against it when a username is unknown
-     * costs about as much time as checking a real password.
-     */
-    private static final String DUMMY_BCRYPT_HASH = "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
-
     private final UserApplicationAssignmentRepository assignmentRepository;
     private final BCryptPasswordEncoder encoder;
     private final AuditWriter auditWriter;
     private final UserRepository userRepository;
-    private final FindByIndexNameSessionRepository<?> sessionRepository;
     private final LoginAttemptLimiter attemptLimiter;
     private final LiveSocketRegistry liveSockets;
     private final SignInSession signInSession;
+    private final PasswordChange passwordChange;
 
     public AuthController(
             UserApplicationAssignmentRepository assignmentRepository,
@@ -87,12 +78,12 @@ public class AuthController {
             LiveSocketRegistry liveSockets) {
         this.liveSockets = liveSockets;
         this.attemptLimiter = attemptLimiter;
-        this.sessionRepository = sessionRepository;
         this.assignmentRepository = assignmentRepository;
         this.encoder = encoder;
         this.auditWriter = auditWriter;
         this.userRepository = userRepository;
         this.signInSession = new SignInSession(securityContextRepository);
+        this.passwordChange = new PasswordChange(userRepository, encoder, sessionRepository, liveSockets);
     }
 
     @PostMapping("/login")
@@ -107,7 +98,7 @@ public class AuthController {
         Optional<User> found = userRepository.findByUsername(request.username());
         if (found.isEmpty()) {
             log.info("Login attempt for an unknown user");
-            encoder.matches(request.password(), DUMMY_BCRYPT_HASH);
+            encoder.matches(request.password(), PasswordChange.DUMMY_BCRYPT_HASH);
             audit("LOGIN", "(unknown user)", "UNKNOWN", null, "FAILURE", httpRequest, "failed LOGIN (unknown user)");
             throw new InvalidCredentialsException();
         }
@@ -140,7 +131,7 @@ public class AuthController {
     @PostMapping("/change-password")
     public ResponseEntity<LoginResponse> changePassword(
             @Valid @RequestBody ChangePasswordRequest request, HttpServletRequest httpRequest) {
-        User user = signedInUserForPasswordChange(request);
+        User user = passwordChange.signedInUser(request);
         UUID id = user.getId();
         String username = user.getUsername();
         String role = user.getRole();
@@ -161,16 +152,14 @@ public class AuthController {
             throw new InvalidCredentialsException();
         }
         attemptLimiter.succeeded(username, httpRequest);
-        requireAcceptableNewPassword(request, username);
+        passwordChange.requireAcceptableNewPassword(request, username);
 
-        user.setPasswordHash(encoder.encode(request.newPassword()));
-        user.setMustChangePassword(false);
-        userRepository.save(user);
+        passwordChange.saveNewPassword(user, request.newPassword());
         log.info("Change-password succeeded for user '{}'", username);
 
         // The new password is saved, so this request succeeded even if the other sessions cannot be ended
         // now. The audit entry says so, so that an Admin can see that they are still open.
-        boolean otherSessionsEnded = endOtherSessions(username, httpRequest);
+        boolean otherSessionsEnded = passwordChange.endOtherSessions(username, httpRequest);
         audit(
                 "CHANGE_PASSWORD",
                 username,
@@ -181,58 +170,6 @@ public class AuthController {
                 "CHANGE_PASSWORD (user id=" + id + ")",
                 otherSessionsEnded ? Map.of() : Map.of("otherSessionsEnded", false));
         return ResponseEntity.ok(new LoginResponse(id, username, role, false));
-    }
-
-    /** The account of the session. The username in the request is ignored on purpose. */
-    private User signedInUserForPasswordChange(ChangePasswordRequest request) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null
-                || !auth.isAuthenticated()
-                || auth.getName() == null
-                || "anonymousUser".equals(auth.getName())) {
-            throw new InvalidCredentialsException();
-        }
-        String username = auth.getName();
-        Optional<User> found = userRepository.findByUsername(username);
-        if (found.isEmpty()) {
-            log.info("Change-password attempt for unknown user: '{}'", username);
-            encoder.matches(request.oldPassword(), DUMMY_BCRYPT_HASH);
-            throw new InvalidCredentialsException();
-        }
-        return found.get();
-    }
-
-    /** Length and kinds of characters are already checked on the request. */
-    private static void requireAcceptableNewPassword(ChangePasswordRequest request, String username) {
-        if (request.newPassword().equals(request.oldPassword())) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "New password must differ from the current password");
-        }
-        String weakness = PasswordPolicy.weakness(request.newPassword(), username);
-        if (weakness != null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "New password " + weakness);
-        }
-    }
-
-    /**
-     * Signs out every other device, for example a stolen or forgotten "remember me" session. The live
-     * connections are all closed, including this tab's, which then reconnects on the session that was
-     * kept.
-     *
-     * @return false if that failed: the password is already changed, so the request still succeeds
-     */
-    private boolean endOtherSessions(String username, HttpServletRequest httpRequest) {
-        try {
-            HttpSession currentSession = httpRequest.getSession(false);
-            String keepSessionId = currentSession != null ? currentSession.getId() : null;
-            new ArrayList<>(sessionRepository.findByPrincipalName(username).keySet())
-                    .stream().filter(sid -> !sid.equals(keepSessionId)).forEach(sessionRepository::deleteById);
-            liveSockets.closeForUser(username);
-            return true;
-        } catch (RuntimeException e) {
-            log.error("Could not end the other sessions of user '{}' after a password change", username, e);
-            return false;
-        }
     }
 
     /**
