@@ -1,13 +1,12 @@
 package com.watchtower.admin.health;
 
-import com.watchtower.admin.maintenance.ApplicationMaintenanceRepository;
-import com.watchtower.admin.websocket.WebSocketBroadcast;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.watchtower.admin.maintenance.ApplicationMaintenanceRepository;
+import com.watchtower.admin.websocket.WebSocketBroadcast;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -49,44 +48,46 @@ public class HealthReadService {
     }
 
     /** The latest health of an application; {@code monitored} is false when it has no health config. */
-    public Map<String, Object> latest(Long applicationId) {
-        Map<String, Object> body = new LinkedHashMap<>();
+    public HealthResponses.Latest latest(Long applicationId) {
         // An open maintenance window (alerts held back) is shown for every
         // application, whether or not it is monitored through a health endpoint.
-        maintenanceRepository
+        HealthResponses.Maintenance maintenance = maintenanceRepository
                 .findByApplicationIdAndEndsAtAfter(applicationId, Instant.now())
-                .ifPresent(window -> {
-                    body.put("maintenanceStartsAt", window.getStartsAt().toString());
-                    body.put("maintenanceUntil", window.getEndsAt().toString());
-                    body.put("maintenanceNote", window.getNote());
-                    body.put("maintenanceBy", window.getStartedBy());
-                });
-        java.util.Optional<ApplicationHealthConfig> config = configRepository.findById(applicationId);
+                .map(window -> new HealthResponses.Maintenance(
+                        window.getStartsAt().toString(),
+                        window.getEndsAt().toString(),
+                        window.getNote(),
+                        window.getStartedBy()))
+                .orElse(null);
+        Optional<ApplicationHealthConfig> config = configRepository.findById(applicationId);
         if (config.isEmpty()) {
-            body.put("monitored", false);
-            return body;
+            return new HealthResponses.Latest(maintenance, false, null);
         }
-        body.put("monitored", config.get().isEnabled());
-        body.put("pollIntervalSeconds", config.get().getPollIntervalSeconds());
+        int interval = config.get().getPollIntervalSeconds();
+        boolean monitored = config.get().isEnabled();
 
-        java.util.Optional<ApplicationHealthLatest> found = latestRepository.findById(applicationId);
+        Optional<ApplicationHealthLatest> found = latestRepository.findById(applicationId);
         if (found.isEmpty()) {
-            body.put("checkedAt", null); // configured, first check hasn't landed yet
-            return body;
+            // Configured, first check hasn't landed yet: checkedAt is null.
+            return new HealthResponses.Latest(
+                    maintenance, monitored, new HealthResponses.Monitoring(interval, null, null));
         }
         ApplicationHealthLatest row = found.get();
-        body.put("checkedAt", row.getCheckedAt().toString());
-        body.put("reachable", row.isReachable());
-        body.put("httpStatus", row.getHttpStatus());
-        body.put("responseMs", row.getResponseMs());
-        body.put("status", row.getStatus());
-        body.put("error", row.getError());
-        body.put("consecutiveFailures", row.getConsecutiveFailures());
         Instant sslNotAfter = row.getSslNotAfter();
-        body.put("sslNotAfter", sslNotAfter == null ? null : sslNotAfter.toString());
-        body.put("sslDaysRemaining", sslNotAfter == null ? null : ChronoUnit.DAYS.between(Instant.now(), sslNotAfter));
-        body.put("snapshot", parseJson(row.getPayload()));
-        return body;
+        HealthResponses.Reading reading = new HealthResponses.Reading(
+                row.isReachable(),
+                row.getHttpStatus(),
+                row.getResponseMs(),
+                row.getStatus(),
+                row.getError(),
+                row.getConsecutiveFailures(),
+                sslNotAfter == null ? null : sslNotAfter.toString(),
+                sslNotAfter == null ? null : ChronoUnit.DAYS.between(Instant.now(), sslNotAfter),
+                parseJson(row.getPayload()));
+        return new HealthResponses.Latest(
+                maintenance,
+                monitored,
+                new HealthResponses.Monitoring(interval, row.getCheckedAt().toString(), reading));
     }
 
     /** Sends the application's current health to everyone subscribed to it. */
