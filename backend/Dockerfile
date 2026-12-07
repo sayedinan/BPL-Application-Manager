@@ -15,11 +15,12 @@ WORKDIR /src
 COPY settings.gradle.kts build.gradle.kts gradle.lockfile ./
 COPY gradle ./gradle
 COPY gradlew ./gradlew
-RUN chmod +x ./gradlew && ./gradlew --no-daemon dependencies > /dev/null 2>&1 || true
+# The cache mount keeps downloaded dependencies across builds, even when this layer is rebuilt.
+RUN --mount=type=cache,target=/root/.gradle chmod +x ./gradlew && ./gradlew --no-daemon dependencies > /dev/null
 
-# Now copy sources and build the bootJar.
+# Now copy sources and build the bootJar. No `clean`: the build dir starts empty in a fresh layer anyway.
 COPY src ./src
-RUN ./gradlew --no-daemon clean bootJar
+RUN --mount=type=cache,target=/root/.gradle ./gradlew --no-daemon bootJar
 
 # Writable directories for the SQLite database and its backups. Created here
 # (distroless has no shell to mkdir/chown) and copied below owned by uid 65532,
