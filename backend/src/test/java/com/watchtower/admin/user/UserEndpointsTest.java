@@ -2,9 +2,9 @@ package com.watchtower.admin.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.watchtower.admin.support.TestApp;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.watchtower.admin.support.TestApp;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.util.ArrayList;

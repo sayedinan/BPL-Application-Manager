@@ -1,9 +1,9 @@
 package com.watchtower.admin.health;
 
-import com.watchtower.admin.common.SshCredentialCipher;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.watchtower.admin.common.SshCredentialCipher;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
@@ -93,8 +93,7 @@ public class HealthCheckService {
      *              the start/stop confirmation loop, which needs a fresh reading
      */
     public HealthDecision check(Long applicationId, boolean force) {
-        Optional<ApplicationHealthConfig> found =
-                configRepository.findByApplicationIdAndEnabledTrue(applicationId);
+        Optional<ApplicationHealthConfig> found = configRepository.findByApplicationIdAndEnabledTrue(applicationId);
         if (found.isEmpty()) {
             return HealthDecision.NOT_CONFIGURED;
         }

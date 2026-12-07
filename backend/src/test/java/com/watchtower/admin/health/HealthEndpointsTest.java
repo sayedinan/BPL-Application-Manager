@@ -2,10 +2,10 @@ package com.watchtower.admin.health;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.watchtower.admin.support.TestApp;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
+import com.watchtower.admin.support.TestApp;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.http.HttpResponse;
