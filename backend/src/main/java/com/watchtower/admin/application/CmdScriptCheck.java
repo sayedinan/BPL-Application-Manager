@@ -1,6 +1,7 @@
 package com.watchtower.admin.application;
 
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
@@ -78,7 +79,7 @@ final class CmdScriptCheck {
         for (int k = 0; k < idx.length; k++) {
             idx[k] = k;
         }
-        java.util.Arrays.sort(idx, (a, b) -> Integer.compare(order.get(a)[0], order.get(b)[0]));
+        Arrays.sort(idx, (a, b) -> Integer.compare(order.get(a)[0], order.get(b)[0]));
         for (Integer k : idx) {
             out.add(messages.get(k));
         }
@@ -110,12 +111,12 @@ final class CmdScriptCheck {
 
     // "rem" ends at a space, the end of the line, or "(" (REM( is still a remark in cmd).
     private static boolean isRemark(String trimmed) {
-        String s = trimmed.startsWith("@") ? trimmed.substring(1).stripLeading() : trimmed;
-        if (s.startsWith("::")) {
+        String command = trimmed.startsWith("@") ? trimmed.substring(1).stripLeading() : trimmed;
+        if (command.startsWith("::")) {
             return true;
         }
-        if (s.length() >= 3 && s.substring(0, 3).equalsIgnoreCase("rem")) {
-            return s.length() == 3 || Character.isWhitespace(s.charAt(3)) || s.charAt(3) == '(';
+        if (command.length() >= 3 && command.substring(0, 3).equalsIgnoreCase("rem")) {
+            return command.length() == 3 || Character.isWhitespace(command.charAt(3)) || command.charAt(3) == '(';
         }
         return false;
     }

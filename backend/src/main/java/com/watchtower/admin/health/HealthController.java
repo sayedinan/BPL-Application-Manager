@@ -7,8 +7,8 @@ import com.watchtower.admin.common.AccessDeniedAppException;
 import com.watchtower.admin.common.InvalidCredentialsException;
 import com.watchtower.admin.common.NotFoundException;
 import com.watchtower.admin.common.Role;
-import com.watchtower.admin.health.HealthConfigService.Caller;
 import com.watchtower.admin.health.HealthConfigService.ConfigRequest;
+import com.watchtower.admin.security.AccessGuard.Caller;
 import com.watchtower.admin.security.Action;
 import com.watchtower.admin.security.Rbac;
 import com.watchtower.admin.user.User;
@@ -213,7 +213,7 @@ public class HealthController {
         }
         String username = auth.getName();
         User user = userRepository.findByUsername(username).orElseThrow(InvalidCredentialsException::new);
-        return new Caller(username, Role.valueOf(user.getRole()));
+        return new Caller(user.getId(), username, Role.valueOf(user.getRole()));
     }
 
     private void requireAction(Caller caller, Action action) {

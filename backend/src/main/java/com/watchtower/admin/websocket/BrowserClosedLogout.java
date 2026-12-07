@@ -91,11 +91,11 @@ final class BrowserClosedLogout {
         if (isConnected.test(username)) return; // reconnected or another tab open
         List<String> closableIds = new ArrayList<>();
         for (var entry : sessionRepository.findByPrincipalName(username).entrySet()) {
-            var s = entry.getValue();
-            if (s.isExpired()) continue;
-            if (Boolean.TRUE.equals(s.getAttribute(SessionConfig.REMEMBER_ME_SESSION_ATTR))) continue;
+            var session = entry.getValue();
+            if (session.isExpired()) continue;
+            if (Boolean.TRUE.equals(session.getAttribute(SessionConfig.REMEMBER_ME_SESSION_ATTR))) continue;
             // Requests since the drop mean that browser is still there.
-            Instant lastUsed = s.getLastAccessedTime();
+            Instant lastUsed = session.getLastAccessedTime();
             if (lastUsed != null && lastUsed.isAfter(disconnectedAt)) continue;
             closableIds.add(entry.getKey());
         }

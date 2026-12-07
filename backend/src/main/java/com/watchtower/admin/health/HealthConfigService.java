@@ -2,8 +2,8 @@ package com.watchtower.admin.health;
 
 import com.watchtower.admin.audit.AuditWriter;
 import com.watchtower.admin.common.NotFoundException;
-import com.watchtower.admin.common.Role;
 import com.watchtower.admin.common.SshCredentialCipher;
+import com.watchtower.admin.security.AccessGuard.Caller;
 import com.watchtower.admin.status.StatusPollingOrchestrator;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.LinkedHashMap;
@@ -64,9 +64,6 @@ public class HealthConfigService {
      */
     public record ConfigRequest(
             Boolean enabled, String url, String apiKey, String tlsPinSha256, Integer pollIntervalSeconds) {}
-
-    /** Who is making the change, for the audit log. */
-    record Caller(String username, Role role) {}
 
     Optional<ApplicationHealthConfig> find(Long id) {
         return configRepository.findById(id);
