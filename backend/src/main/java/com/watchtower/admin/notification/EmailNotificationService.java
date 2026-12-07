@@ -106,7 +106,8 @@ public class EmailNotificationService implements Notifier {
                 : EmailHtmlTemplate.escape(headline);
 
         String callToAction = urgent ? "Please investigate." : null;
-        String html = EmailHtmlTemplate.renderWithHtmlHeadline(urgent, headlineHtml, detailRows, flapNote, callToAction);
+        String html =
+                EmailHtmlTemplate.renderWithHtmlHeadline(urgent, headlineHtml, detailRows, flapNote, callToAction);
         sendToAll(recipients, subject, html);
     }
 

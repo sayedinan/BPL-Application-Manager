@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.watchtower.admin.audit.AuditWriter;
 import com.watchtower.admin.auth.dto.ChangePasswordRequest;
 import com.watchtower.admin.auth.dto.LoginRequest;
@@ -22,7 +23,6 @@ import com.watchtower.admin.common.GlobalExceptionHandler;
 import com.watchtower.admin.user.User;
 import com.watchtower.admin.user.UserApplicationAssignmentRepository;
 import com.watchtower.admin.user.UserRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;

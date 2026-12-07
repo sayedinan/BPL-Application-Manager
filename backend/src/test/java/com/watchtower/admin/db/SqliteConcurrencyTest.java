@@ -60,8 +60,7 @@ class SqliteConcurrencyTest {
     static class Config {
         @Bean
         AuditWriter auditWriter(AuditLogRepository audits, ApplicationRepository apps) {
-            return new AuditWriter(
-                    audits, apps, new com.watchtower.admin.ratelimit.ClientAddress(false), event -> {});
+            return new AuditWriter(audits, apps, new com.watchtower.admin.ratelimit.ClientAddress(false), event -> {});
         }
     }
 
