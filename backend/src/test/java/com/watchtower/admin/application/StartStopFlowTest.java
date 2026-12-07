@@ -78,22 +78,23 @@ class StartStopFlowTest {
         app.setStopScript("stop it");
         when(applications.findById(APP_ID)).thenReturn(Optional.of(app));
         when(applications.findNameById(APP_ID)).thenReturn(Optional.of("Orders"));
-        controller = new ApplicationController(
-                cipher,
-                idempotency,
-                ssh,
-                audit,
-                mock(LogPollingOrchestrator.class),
-                status,
-                List.of(notifier),
-                guard,
-                mock(UserRepository.class),
-                applications,
-                mock(ApplicationStatusStreakRepository.class),
-                mock(ApplicationStatusTransitionRepository.class),
-                health,
-                mock(ApplicationLogLineRepository.class),
-                mock(AuditLogReader.class));
+        controller = new ApplicationControllerFixture(
+                        cipher,
+                        idempotency,
+                        ssh,
+                        audit,
+                        mock(LogPollingOrchestrator.class),
+                        status,
+                        List.of(notifier),
+                        guard,
+                        mock(UserRepository.class),
+                        applications,
+                        mock(ApplicationStatusStreakRepository.class),
+                        mock(ApplicationStatusTransitionRepository.class),
+                        health,
+                        mock(ApplicationLogLineRepository.class),
+                        mock(AuditLogReader.class))
+                .controller();
     }
 
     private void scriptExitsWith(int exitCode) throws Exception {

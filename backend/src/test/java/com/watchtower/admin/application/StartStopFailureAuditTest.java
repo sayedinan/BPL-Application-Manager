@@ -67,22 +67,23 @@ class StartStopFailureAuditTest {
         app.setStopScript("stop");
         when(applications.findById(APP_ID)).thenReturn(Optional.of(app));
 
-        controller = new ApplicationController(
-                cipher,
-                mock(IdempotencyService.class),
-                ssh,
-                auditWriter,
-                mock(LogPollingOrchestrator.class),
-                mock(StatusPollingOrchestrator.class),
-                List.of(),
-                accessGuard,
-                mock(UserRepository.class),
-                applications,
-                mock(ApplicationStatusStreakRepository.class),
-                mock(ApplicationStatusTransitionRepository.class),
-                healthConfigs,
-                mock(ApplicationLogLineRepository.class),
-                mock(AuditLogReader.class));
+        controller = new ApplicationControllerFixture(
+                        cipher,
+                        mock(IdempotencyService.class),
+                        ssh,
+                        auditWriter,
+                        mock(LogPollingOrchestrator.class),
+                        mock(StatusPollingOrchestrator.class),
+                        List.of(),
+                        accessGuard,
+                        mock(UserRepository.class),
+                        applications,
+                        mock(ApplicationStatusStreakRepository.class),
+                        mock(ApplicationStatusTransitionRepository.class),
+                        healthConfigs,
+                        mock(ApplicationLogLineRepository.class),
+                        mock(AuditLogReader.class))
+                .controller();
     }
 
     private void scriptExitsWith(int exitCode) throws Exception {

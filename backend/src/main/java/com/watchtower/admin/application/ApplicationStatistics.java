@@ -13,8 +13,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Component;
 
 /** How long an application has been online and offline, and when it last changed. */
+@Component
 final class ApplicationStatistics {
 
     private static final int RECENT_CHANGES = 10;
