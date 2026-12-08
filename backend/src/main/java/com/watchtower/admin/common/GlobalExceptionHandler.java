@@ -10,11 +10,13 @@ import com.watchtower.admin.user.LastSysAdminException;
 import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -258,19 +260,22 @@ public class GlobalExceptionHandler {
     }
 
     private static ResponseEntity.BodyBuilder problemResponse(HttpStatus status) {
-        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_PROBLEM_JSON);
+        // The header is set as a string: contentType(MediaType) raises an IDE null-safety warning.
+        return ResponseEntity.status(status.value())
+                .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_PROBLEM_JSON_VALUE);
     }
 
     private static ProblemDetail describe(HttpStatus status, String code, String detail) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
-        problem.setType(URI.create(ERROR_TYPE_BASE + code));
+        ProblemDetail problem = ProblemDetail.forStatus(status.value());
+        problem.setDetail(detail);
+        problem.setType(Objects.requireNonNull(URI.create(ERROR_TYPE_BASE + code)));
         problem.setTitle(humanize(code));
         problem.setProperty("code", code);
         return problem;
     }
 
     private static ResponseEntity<ProblemDetail> withDetails(ResponseEntity<ProblemDetail> response, Object details) {
-        response.getBody().setProperty("details", details);
+        Objects.requireNonNull(response.getBody()).setProperty("details", details);
         return response;
     }
 
