@@ -1,6 +1,7 @@
 package com.watchtower.admin.ssh;
 
 import com.jcraft.jsch.*;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
@@ -110,7 +111,7 @@ public class SshConnection {
         // fingerprint makes JSch abort otherwise.
         jsch.setHostKeyRepository(new FingerprintRepository(jsch, fingerprint.trim()));
         Session s = jsch.getSession(user, host, port);
-        s.setPassword(pass);
+        s.setPassword(pass.getBytes(StandardCharsets.UTF_8));
         s.setConfig("StrictHostKeyChecking", "yes");
         try {
             s.connect(10000);

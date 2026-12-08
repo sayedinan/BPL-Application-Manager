@@ -85,7 +85,7 @@ public class HealthCheckService {
         this.contractParser = contractParser;
         this.readService = readService;
         // Own copy so omitting null fields doesn't change JSON output elsewhere.
-        this.payloadMapper = mapper.copy().setSerializationInclusion(JsonInclude.Include.NON_NULL);
+        this.payloadMapper = mapper.copy().setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL);
     }
 
     /**

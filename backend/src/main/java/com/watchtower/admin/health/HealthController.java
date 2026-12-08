@@ -76,7 +76,7 @@ public class HealthController {
         this.healthStatistics = new HealthStatistics(historyRepository);
         this.healthConfigService = healthConfigService;
         this.healthReadService = healthReadService;
-        this.compactMapper = mapper.copy().setSerializationInclusion(JsonInclude.Include.NON_NULL);
+        this.compactMapper = mapper.copy().setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL);
         this.userRepository = userRepository;
         this.applicationRepository = applicationRepository;
     }
