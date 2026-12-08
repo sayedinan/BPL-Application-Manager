@@ -25,13 +25,13 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.session.FindByIndexNameSessionRepository;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -43,28 +43,28 @@ class UserControllerTest {
     @Autowired
     private MockMvc mvc;
 
-    @MockBean
+    @MockitoBean
     private FindByIndexNameSessionRepository<?> sessionRepository;
 
-    @MockBean
+    @MockitoBean
     private com.watchtower.admin.websocket.LiveSocketRegistry liveSockets;
 
-    @MockBean
+    @MockitoBean
     private BCryptPasswordEncoder encoder;
 
-    @MockBean
+    @MockitoBean
     private UserRepository userRepository;
 
-    @MockBean
+    @MockitoBean
     private AuditWriter auditWriter;
 
-    @MockBean
+    @MockitoBean
     private ApplicationRepository applicationRepository;
 
-    @MockBean
+    @MockitoBean
     private UserApplicationAssignmentRepository assignmentRepository;
 
-    @MockBean
+    @MockitoBean
     private WebSocketConnectionRepository connectionRepository;
 
     private static final UUID TEST_USER_ID = UUID.fromString("12345678-1234-5678-1234-567812345678");

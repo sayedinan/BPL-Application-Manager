@@ -107,7 +107,7 @@ class SqliteTypeRoundTripTest {
     @Test
     void theDatabaseItselfRefusesUsernamesDifferingOnlyInCase() {
         users.saveAndFlush(newUser("twin", "t@example.com", null));
-        User other = users.saveAndFlush(newUser("other", "o@example.com", null));
+        users.saveAndFlush(newUser("other", "o@example.com", null));
 
         org.assertj.core.api.Assertions.assertThatThrownBy(
                         () -> users.saveAndFlush(newUser("TWIN", "u@example.com", null)))

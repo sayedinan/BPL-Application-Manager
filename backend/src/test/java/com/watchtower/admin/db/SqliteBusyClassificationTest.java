@@ -58,6 +58,7 @@ class SqliteBusyClassificationTest {
     }
 
     @Test
+    @SuppressWarnings("unused") // the resource is held, never read
     void jpaWriteWhileLockedIsClassifiedAsLockTimeout() throws Exception {
         try (Connection holder = holdWriteLock()) {
             Exception e =
@@ -67,6 +68,7 @@ class SqliteBusyClassificationTest {
     }
 
     @Test
+    @SuppressWarnings("unused") // the resource is held, never read
     void jdbcWriteWhileLockedIsClassifiedAsLockTimeout() throws Exception {
         try (Connection holder = holdWriteLock()) {
             Exception e = assertThrows(

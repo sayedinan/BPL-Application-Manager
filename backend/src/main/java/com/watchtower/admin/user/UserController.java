@@ -1,7 +1,6 @@
 package com.watchtower.admin.user;
 
 import com.watchtower.admin.accountDeletion.AccountDeletionGuard;
-import com.watchtower.admin.application.ApplicationRepository;
 import com.watchtower.admin.audit.AuditWriter;
 import com.watchtower.admin.common.AdminCeilingException;
 import com.watchtower.admin.common.DuplicateNameException;
@@ -66,7 +65,6 @@ public class UserController {
     private final AuditWriter auditWriter;
     private final BCryptPasswordEncoder encoder;
     private final UserRepository userRepository;
-    private final ApplicationRepository applicationRepository;
     private final UserApplicationAssignmentRepository assignmentRepository;
     private final WebSocketConnectionRepository connectionRepository;
     private final UserUpdateService userUpdateService;
@@ -77,7 +75,6 @@ public class UserController {
             BCryptPasswordEncoder encoder,
             AuditWriter auditWriter,
             UserRepository userRepository,
-            ApplicationRepository applicationRepository,
             UserApplicationAssignmentRepository assignmentRepository,
             WebSocketConnectionRepository connectionRepository,
             UserUpdateService userUpdateService,
@@ -89,7 +86,6 @@ public class UserController {
         this.encoder = encoder;
         this.auditWriter = auditWriter;
         this.userRepository = userRepository;
-        this.applicationRepository = applicationRepository;
         this.assignmentRepository = assignmentRepository;
     }
 
