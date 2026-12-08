@@ -1,4 +1,3 @@
-import { CONTROL } from '@/components/ui/Field';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, ApiError } from '@/api/client';
@@ -8,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { AuthLayout } from '@/auth/AuthLayout';
 import { Alert } from '@/components/ui/Alert';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 
 interface ChangePasswordResponse {
   id: string;
@@ -16,7 +16,6 @@ interface ChangePasswordResponse {
   mustChangePassword: boolean;
 }
 
-const inputClass = `mt-1 ${CONTROL}`;
 
 export function RealChangePasswordPage(): JSX.Element {
   const { user, setUser } = useAuth();
@@ -91,13 +90,12 @@ export function RealChangePasswordPage(): JSX.Element {
           <label htmlFor="oldPassword" className="block text-sm font-medium text-ink">
             Current password
           </label>
-          <input
+          <PasswordInput
             id="oldPassword"
-            type="password"
             autoComplete="current-password"
             value={oldPassword}
             onChange={(e) => setOldPassword(e.target.value)}
-            className={inputClass}
+            className="mt-1"
             required
             autoFocus
           />
@@ -107,13 +105,12 @@ export function RealChangePasswordPage(): JSX.Element {
           <label htmlFor="newPassword" className="block text-sm font-medium text-ink">
             New password
           </label>
-          <input
+          <PasswordInput
             id="newPassword"
-            type="password"
             autoComplete="new-password"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
-            className={inputClass}
+            className="mt-1"
             minLength={8}
             required
           />
@@ -123,13 +120,12 @@ export function RealChangePasswordPage(): JSX.Element {
           <label htmlFor="confirmPassword" className="block text-sm font-medium text-ink">
             Confirm new password
           </label>
-          <input
+          <PasswordInput
             id="confirmPassword"
-            type="password"
             autoComplete="new-password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
-            className={inputClass}
+            className="mt-1"
             minLength={8}
             required
           />

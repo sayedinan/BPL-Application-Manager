@@ -76,6 +76,12 @@ html.dark {
     -webkit-font-smoothing: antialiased;
   }
 
+  /* Edge's native reveal eye vanishes after blur; we render our own toggle. */
+  input::-ms-reveal,
+  input::-ms-clear {
+    display: none;
+  }
+
   html.dark {
     color-scheme: dark;
   }

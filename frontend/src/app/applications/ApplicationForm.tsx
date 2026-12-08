@@ -1,6 +1,7 @@
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 import { ConnectionTest } from './ConnectionTest';
 import { MessageFields } from './MessageFields';
 import { inputClass, labelClass } from './formStyles';
@@ -75,17 +76,19 @@ export function ApplicationForm({ controller }: { controller: ApplicationFormCon
                 required
               />
             </label>
-            <label className="block">
-              <span className={labelClass}>SSH Password</span>
-              <input
-                type="password"
+            {/* div + htmlFor, not a wrapping label: a label would also trigger the eye button. */}
+            <div>
+              <label htmlFor="sshPassword" className={labelClass}>
+                SSH Password
+              </label>
+              <PasswordInput
+                id="sshPassword"
                 value={form.sshPassword}
                 onChange={(e) => updateField('sshPassword', e.target.value)}
                 placeholder={keepsStoredConnection ? 'Leave empty to keep the saved password' : undefined}
-                className={inputClass}
                 required={!keepsStoredConnection}
               />
-            </label>
+            </div>
           </div>
 
           <label className="mb-3 block">
