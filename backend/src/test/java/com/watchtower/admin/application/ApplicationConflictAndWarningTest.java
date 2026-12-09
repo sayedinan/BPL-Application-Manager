@@ -365,6 +365,102 @@ class ApplicationConflictAndWarningTest {
         verify(applications, never()).save(any());
     }
 
+    private Map<String, Object> checkRequest(String fingerprint) {
+        Map<String, Object> req = new java.util.HashMap<>(Map.of(
+                "serverIp", "192.0.2.1",
+                "sshUsername", "u",
+                "sshPassword", "p",
+                "scriptType", "POWERSHELL",
+                "startScript", "true",
+                "stopScript", "true",
+                "logScript", "true"));
+        if (fingerprint != null) {
+            req.put("sshHostKeyFingerprint", fingerprint);
+        }
+        return req;
+    }
+
+    private Application storedPowershellApp(String ip) throws Exception {
+        Application stored = new Application();
+        stored.setServerIp(InetAddress.getByName(ip));
+        stored.setScriptType(ScriptType.POWERSHELL);
+        stored.setSshPasswordEnc("enc");
+        stored.setSshHostKeyFingerprint("SHA256:stored");
+        when(applications.findById(any())).thenReturn(Optional.of(stored));
+        return stored;
+    }
+
+    @Test
+    void checkReturnsPowershellFindingsWithoutSaving() {
+        List<Map<String, String>> findings = List.of(Map.of("script", "start", "line", "1", "message", "bad"));
+        when(powershellCheck.check(any(), any(), any(), any()))
+                .thenReturn(new PowerShellSyntaxCheck.Result(findings, true));
+
+        org.springframework.http.ResponseEntity<?> response =
+                controller.checkScripts(checkRequest("SHA256:x"), request);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
+        assertThat(response.getBody()).isEqualTo(new ApplicationResponses.ScriptCheck(findings, null));
+        verify(applications, never()).save(any());
+        org.mockito.Mockito.verifyNoInteractions(auditWriter);
+    }
+
+    @Test
+    void checkReturnsTheUncheckedWarning() {
+        when(powershellCheck.check(any(), any(), any(), any()))
+                .thenReturn(new PowerShellSyntaxCheck.Result(List.of(), false));
+
+        org.springframework.http.ResponseEntity<?> response =
+                controller.checkScripts(checkRequest("SHA256:x"), request);
+
+        assertThat(response.getBody())
+                .isEqualTo(new ApplicationResponses.ScriptCheck(
+                        List.of(), "PowerShell scripts could not be checked on the server: not checked."));
+    }
+
+    @Test
+    void checkOfANewPowershellAppNeedsAFingerprint() {
+        assertThatThrownBy(() -> controller.checkScripts(checkRequest(null), request))
+                .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class, e -> {
+                    assertThat(e.getStatusCode().value()).isEqualTo(400);
+                    assertThat(e.getReason())
+                            .isEqualTo("SSH host key fingerprint is required: run Test Connection first");
+                });
+        verify(powershellCheck, never()).check(any(), any(), any(), any());
+    }
+
+    @Test
+    void checkOfAnExistingAppUsesTheStoredPassword() throws Exception {
+        storedPowershellApp("192.0.2.1");
+        when(cipher.decrypt("enc")).thenReturn("stored-pw");
+        when(powershellCheck.check(any(), any(), any(), any()))
+                .thenReturn(new PowerShellSyntaxCheck.Result(List.of(), true));
+        Map<String, Object> req = checkRequest(null);
+        req.remove("sshPassword");
+
+        controller.checkScripts(1L, req, request);
+
+        org.mockito.ArgumentCaptor<ServerLogin> captor = org.mockito.ArgumentCaptor.forClass(ServerLogin.class);
+        verify(powershellCheck).check(captor.capture(), any(), any(), any());
+        assertThat(captor.getValue().password()).isEqualTo("stored-pw");
+    }
+
+    @Test
+    void checkOfAnExistingAppWithANewAddressNeedsThePassword() throws Exception {
+        storedPowershellApp("192.0.2.1");
+        Map<String, Object> req = checkRequest(null);
+        req.remove("sshPassword");
+        req.put("serverIp", "192.0.2.9");
+
+        assertThatThrownBy(() -> controller.checkScripts(1L, req, request))
+                .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class, e -> {
+                    assertThat(e.getStatusCode().value()).isEqualTo(400);
+                    assertThat(e.getReason())
+                            .isEqualTo("The server address or port changed. Enter the SSH password again.");
+                });
+        verify(powershellCheck, never()).check(any(), any(), any(), any());
+    }
+
     @Test
     void savingWithScriptValidationHasNoWarning() throws Exception {
         shellCheck(true);

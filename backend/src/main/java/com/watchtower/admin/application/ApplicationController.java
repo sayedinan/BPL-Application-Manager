@@ -129,6 +129,20 @@ public class ApplicationController {
         }
     }
 
+    @PostMapping("/check-scripts")
+    public ResponseEntity<ApplicationResponses.ScriptCheck> checkScripts(
+            @RequestBody Map<String, Object> body, HttpServletRequest httpRequest) {
+        accessGuard.require(Action.UPDATE_APPLICATION);
+        return ResponseEntity.ok(applications.checkScripts(ApplicationRequest.from(body)));
+    }
+
+    @PostMapping("/{id}/check-scripts")
+    public ResponseEntity<ApplicationResponses.ScriptCheck> checkScripts(
+            @PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest httpRequest) {
+        accessGuard.require(Action.UPDATE_APPLICATION);
+        return ResponseEntity.ok(applications.checkScripts(id, ApplicationRequest.from(body)));
+    }
+
     @PostMapping
     public ResponseEntity<ApplicationResponses.Saved> createApplication(
             @RequestBody Map<String, Object> body, HttpServletRequest httpRequest) {

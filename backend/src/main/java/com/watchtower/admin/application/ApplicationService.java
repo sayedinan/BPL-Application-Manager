@@ -125,6 +125,55 @@ class ApplicationService {
                 r);
     }
 
+    /** Checks the scripts of a not-yet-saved application. Saves and audits nothing. */
+    ApplicationResponses.ScriptCheck checkScripts(ApplicationRequest req) {
+        InetAddress serverAddress = IpAddresses.parseIpv4(req.serverIp());
+        String sshUsername = ApplicationInput.requireSshUsername(req.sshUsername());
+        Scripts scripts = Scripts.require(req);
+        String fingerprint = req.sshHostKeyFingerprint();
+        ApplicationInput.requireFingerprintShape(fingerprint);
+        int sshPort = ApplicationInput.optionalSshPort(req.sshPort());
+        ScriptType scriptType = ApplicationInput.optionalScriptType(req.scriptType(), ScriptType.BASH);
+        ServerLogin login = null;
+        if (scriptType == ScriptType.POWERSHELL) {
+            String sshPassword = ApplicationInput.requireNonBlank(req.sshPassword(), "SSH password");
+            if (!isPresent(fingerprint)) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "SSH host key fingerprint is required: run Test Connection first");
+            }
+            login = new ServerLogin(
+                    serverAddress.getHostAddress(), sshPort, sshUsername, sshPassword, fingerprint.trim());
+        }
+        ScriptCheckRun run = runChecks(scriptType, login, scripts);
+        return new ApplicationResponses.ScriptCheck(run.findings(), run.warning());
+    }
+
+    /** Checks the scripts of an existing application as {@link #update} would, without saving anything. */
+    ApplicationResponses.ScriptCheck checkScripts(Long id, ApplicationRequest req) {
+        String sshUsername = ApplicationInput.requireSshUsername(req.sshUsername());
+        Scripts scripts = Scripts.require(req);
+        InetAddress serverAddress = IpAddresses.parseIpv4(req.serverIp());
+        int sshPort = ApplicationInput.optionalSshPort(req.sshPort());
+        Application app = applicationRepository.findById(id).orElseThrow(NotFoundException::new);
+        ScriptType scriptType = ApplicationInput.optionalScriptType(req.scriptType(), app.getScriptType());
+        String newPassword = req.sshPassword();
+        String newFingerprint = req.sshHostKeyFingerprint();
+        requireCredentialsForChangedServer(app, serverAddress, sshPort, newPassword, newFingerprint);
+
+        ServerLogin login = null;
+        if (scriptType == ScriptType.POWERSHELL) {
+            String fingerprint = isPresent(newFingerprint) ? newFingerprint.trim() : app.getSshHostKeyFingerprint();
+            login = new ServerLogin(
+                    serverAddress.getHostAddress(),
+                    sshPort,
+                    sshUsername,
+                    isPresent(newPassword) ? newPassword : storedPassword(app),
+                    fingerprint);
+        }
+        ScriptCheckRun run = runChecks(scriptType, login, scripts);
+        return new ApplicationResponses.ScriptCheck(run.findings(), run.warning());
+    }
+
     /** Returns the warning to show the person saving, or null. */
     String create(ApplicationRequest req, HttpServletRequest httpRequest) {
         String name = ApplicationInput.requireName(req.name(), "Name");
