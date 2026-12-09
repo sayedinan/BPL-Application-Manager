@@ -8,6 +8,9 @@ import { FAILED_ATTEMPTS_BEFORE_BANNER, LiveStatus } from '../logs/LiveStatus';
 import { useFollowBottom } from '../logs/useFollowBottom';
 import { useLogFeed } from '../logs/useLogFeed';
 
+// Stable, so useFollowBottom does not re-run its scroll effect on every render.
+const NO_AUDIT_ROWS: never[] = [];
+
 export function AppLogs({ applicationId }: { applicationId: number }) {
   const toast = useToast();
   // Bumped by "Reconnect now" to start over with a fresh client.
@@ -21,7 +24,7 @@ export function AppLogs({ applicationId }: { applicationId: number }) {
   );
   const { scrollRef, contentRef, autoFollow, setAutoFollow, handleScroll, scrollToBottom } = useFollowBottom(
     lines,
-    [],
+    NO_AUDIT_ROWS,
     'application',
   );
 
