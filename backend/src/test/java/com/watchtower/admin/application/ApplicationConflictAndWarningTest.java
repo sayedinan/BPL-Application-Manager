@@ -117,6 +117,10 @@ class ApplicationConflictAndWarningTest {
     }
 
     private Object create(String scriptType, String startScript) {
+        return create(scriptType, startScript, "true");
+    }
+
+    private Object create(String scriptType, String startScript, String stopScript) {
         Map<String, Object> req = new java.util.HashMap<>(Map.of(
                 "name",
                 "a1",
@@ -131,7 +135,7 @@ class ApplicationConflictAndWarningTest {
                 "startScript",
                 startScript,
                 "stopScript",
-                "true",
+                stopScript,
                 "logScript",
                 "true"));
         if (scriptType != null) {
@@ -341,6 +345,24 @@ class ApplicationConflictAndWarningTest {
         shellCheck(false);
         assertThat(create("BASH").toString()).contains("Script validation unavailable: saved without checking.");
         verify(auditWriter).write(eq("SHELLCHECK_UNAVAILABLE"), any(), any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void bashFindingsFromEveryScriptAreTaggedAndRefuseTheSave() throws Exception {
+        ShellCheckValidator validator = mock(ShellCheckValidator.class);
+        List<Map<String, String>> one = List.of(Map.of("line", "1", "message", "m"));
+        when(validator.validate("bad1")).thenThrow(new ShellCheckValidator.ShellCheckFailedException(one));
+        when(validator.validate("bad2")).thenThrow(new ShellCheckValidator.ShellCheckFailedException(one));
+        controller = fixture.controller(validator, powershellCheck);
+
+        assertThatThrownBy(() -> create("BASH", "bad1", "bad2"))
+                .isInstanceOfSatisfying(
+                        ShellCheckValidator.ShellCheckFailedException.class,
+                        e -> assertThat(e.getFindings())
+                                .containsExactly(
+                                        Map.of("script", "start", "line", "1", "message", "m"),
+                                        Map.of("script", "stop", "line", "1", "message", "m")));
+        verify(applications, never()).save(any());
     }
 
     @Test
