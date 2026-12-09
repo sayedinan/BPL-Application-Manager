@@ -69,7 +69,7 @@ final class ApplicationResponses {
         }
     }
 
-    /** Snake-case keys: the frontend's LogsBox reads them. {@code captured_at} is ISO-8601 UTC. */
+    /** Snake-case keys: the frontend's AppLogs reads them. {@code captured_at} is ISO-8601 UTC. */
     record LogLine(
             @JsonProperty("line_number") long lineNumber,
             String content,

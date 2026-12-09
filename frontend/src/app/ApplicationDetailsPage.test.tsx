@@ -275,6 +275,20 @@ describe('Application page: logs', () => {
     );
   });
 
+  it('SYS_ADMIN sees View audit entries link', async () => {
+    role = 'SYS_ADMIN';
+    await show();
+
+    expect(screen.getByRole('link', { name: 'View audit entries' }).getAttribute('href')).toBe('/logs?app=Orders');
+  });
+
+  it('encodes an application name like "A & B" in the audit link', async () => {
+    apps[0]!.name = 'A & B';
+    await show('A & B');
+
+    expect(screen.getByRole('link', { name: 'View audit entries' }).getAttribute('href')).toBe('/logs?app=A%20%26%20B');
+  });
+
   it('plain user sees no audit link', async () => {
     role = 'USER';
     await show();

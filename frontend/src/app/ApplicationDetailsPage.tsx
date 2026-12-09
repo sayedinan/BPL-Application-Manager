@@ -159,7 +159,7 @@ export function ApplicationDetailsPage(): JSX.Element {
           )}
         </div>
         <Card className="overflow-hidden">
-          <AppLogs applicationId={app.id} />
+          <AppLogs key={app.id} applicationId={app.id} />
         </Card>
       </section>
     </div>
