@@ -4,6 +4,7 @@ import { Modal } from '@/components/ui/Modal';
 import { PasswordInput } from '@/components/ui/PasswordInput';
 import { ConnectionTest } from './ConnectionTest';
 import { MessageFields } from './MessageFields';
+import { ScriptCheck } from './ScriptCheck';
 import { inputClass, labelClass } from './formStyles';
 import { serverOsWarning } from './serverOsWarning';
 import { osOfScriptType, type ScriptType } from './types';
@@ -173,6 +174,7 @@ export function ApplicationForm({ controller }: { controller: ApplicationFormCon
               required
             />
           </label>
+          <ScriptCheck controller={controller} />
           <MessageFields values={form} onChange={updateField} />
 
           {controller.error && <Alert className="mb-4">{controller.error}</Alert>}

@@ -18,6 +18,8 @@ export const API = {
     LIST: '/applications',
     DETAIL: (id: number | string) => `/applications/${id}`,
     TEST_CONNECTION: '/applications/test-connection',
+    CHECK_SCRIPTS: '/applications/check-scripts',
+    CHECK_SCRIPTS_FOR: (id: number | string) => `/applications/${id}/check-scripts`,
     CREATE: '/applications',
     UPDATE: (id: number | string) => `/applications/${id}`,
     DELETE: (id: number | string) => `/applications/${id}`,

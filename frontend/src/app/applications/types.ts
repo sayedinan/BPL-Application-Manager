@@ -58,6 +58,16 @@ export const EMPTY_FORM: FormState = {
 
 export type TestStatus = 'untested' | 'testing' | 'confirm' | 'verified' | 'failed';
 
+/** What the Check scripts button last found. `message` is why the check itself failed. */
+export type ScriptCheckState = {
+  status: 'idle' | 'checking' | 'done' | 'failed';
+  findings: { script: string; line: string; message: string }[];
+  warning: string | null;
+  message: string | null;
+};
+
+export const IDLE_SCRIPT_CHECK: ScriptCheckState = { status: 'idle', findings: [], warning: null, message: null };
+
 /** The operating system the server reported in a successful connection test. */
 export type ServerOs = 'LINUX' | 'WINDOWS' | 'UNKNOWN';
 
