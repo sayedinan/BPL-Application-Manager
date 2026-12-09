@@ -13,6 +13,7 @@ import com.watchtower.admin.ssh.SshConnection;
 import com.watchtower.admin.status.StatusPollingOrchestrator;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.InetAddress;
+import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -293,25 +294,15 @@ class ApplicationService {
      */
     private String validateScripts(
             ScriptType scriptType, ServerLogin login, Scripts scripts, HttpServletRequest httpRequest) {
-        if (scriptType == ScriptType.POWERSHELL) {
-            PowerShellSyntaxCheck.Result result =
-                    powershellCheck.check(login, scripts.start(), scripts.stop(), scripts.log());
-            if (!result.findings().isEmpty()) {
-                throw new PowerShellSyntaxCheck.SyntaxErrorException(result.findings());
-            }
-            return result.allChecked()
-                    ? null
-                    : "PowerShell scripts could not be checked on the server: saved without checking.";
+        ScriptCheckRun run = runChecks(scriptType, login, scripts);
+        if (scriptType == ScriptType.POWERSHELL && !run.findings().isEmpty()) {
+            throw new PowerShellSyntaxCheck.SyntaxErrorException(run.findings());
         }
-        if (scriptType == ScriptType.CMD) {
-            return CmdScriptCheck.warning(scripts.start(), scripts.stop(), scripts.log());
+        if (run.shellCheckFailed()) {
+            throw new ShellCheckValidator.ShellCheckFailedException(run.findings());
         }
-        try {
-            for (String script : new String[] {scripts.start(), scripts.stop(), scripts.log()}) {
-                shellCheck.validate(script);
-            }
-        } catch (ShellCheckValidator.ShellCheckUnavailableException e) {
-            log.warn("ShellCheck unavailable; saving unvalidated scripts", e);
+        if (run.shellCheckUnavailable()) {
+            log.warn("ShellCheck unavailable; saving unvalidated scripts");
             audit(
                     "SHELLCHECK_UNAVAILABLE",
                     null,
@@ -319,9 +310,55 @@ class ApplicationService {
                     Map.of("note", "scripts saved without validation"),
                     "SUCCESS",
                     httpRequest);
-            return "Script validation unavailable: saved without checking.";
         }
-        return null;
+        return run.warning() == null ? null : run.warning().replace("not checked.", "saved without checking.");
+    }
+
+    /**
+     * Result of checking the scripts without saving. {@code warning} uses the check wording
+     * ("not checked."); shellCheckFailed is true when any bash script had findings.
+     */
+    private record ScriptCheckRun(
+            List<Map<String, String>> findings,
+            String warning,
+            boolean shellCheckUnavailable,
+            boolean shellCheckFailed) {}
+
+    /** Runs the checks for the script type. Never throws for findings and never audits. */
+    private ScriptCheckRun runChecks(ScriptType scriptType, ServerLogin login, Scripts scripts) {
+        if (scriptType == ScriptType.POWERSHELL) {
+            PowerShellSyntaxCheck.Result result =
+                    powershellCheck.check(login, scripts.start(), scripts.stop(), scripts.log());
+            return new ScriptCheckRun(
+                    result.findings(),
+                    result.allChecked() ? null : "PowerShell scripts could not be checked on the server: not checked.",
+                    false,
+                    false);
+        }
+        if (scriptType == ScriptType.CMD) {
+            String warning = CmdScriptCheck.warning(scripts.start(), scripts.stop(), scripts.log());
+            return new ScriptCheckRun(List.of(), warning, false, false);
+        }
+        List<Map<String, String>> findings = new java.util.ArrayList<>();
+        boolean failed = false;
+        String[] names = {"start", "stop", "log"};
+        String[] bodies = {scripts.start(), scripts.stop(), scripts.log()};
+        for (int i = 0; i < bodies.length; i++) {
+            try {
+                shellCheck.validate(bodies[i]);
+            } catch (ShellCheckValidator.ShellCheckFailedException e) {
+                failed = true;
+                for (Map<String, String> finding : e.getFindings()) {
+                    Map<String, String> tagged = new java.util.LinkedHashMap<>();
+                    tagged.put("script", names[i]);
+                    tagged.putAll(finding);
+                    findings.add(tagged);
+                }
+            } catch (ShellCheckValidator.ShellCheckUnavailableException e) {
+                return new ScriptCheckRun(List.of(), "Script validation unavailable: not checked.", true, false);
+            }
+        }
+        return new ScriptCheckRun(findings, null, false, failed);
     }
 
     /** The stored password, or null when there is none or it cannot be decrypted. */

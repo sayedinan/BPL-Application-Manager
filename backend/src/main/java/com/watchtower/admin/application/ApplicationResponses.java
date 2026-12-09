@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.watchtower.admin.log.ApplicationLogLine;
 import java.util.List;
+import java.util.Map;
 
 /** The JSON bodies of the application endpoints. Field order is the JSON key order. */
 final class ApplicationResponses {
@@ -115,4 +116,7 @@ final class ApplicationResponses {
 
     /** The body of a successful save: a warning to show, such as scripts saved without checking. */
     record Saved(String warning) {}
+
+    /** Outcome of checking the scripts without saving. */
+    record ScriptCheck(List<Map<String, String>> findings, String warning) {}
 }
