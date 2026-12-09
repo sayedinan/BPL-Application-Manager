@@ -1,7 +1,7 @@
 # Database operations (SQLite)
 
 The backend stores everything in one SQLite file. In Docker it lives on the named volume
-`bplData` as `/data/bpl.db` (plus `bpl.db-wal` and `bpl.db-shm` while the app runs).
+`watchtowerData` as `/data/watchtower.db` (plus `watchtower.db-wal` and `watchtower.db-shm` while the app runs).
 One backend instance only: SQLite allows a single writer process.
 
 ## First install
@@ -9,8 +9,8 @@ One backend instance only: SQLite allows a single writer process.
 Compose does not create the volumes. On a new server, create them once before the first
 `docker compose up`:
 
-    docker volume create bpl-application-manager_bplData
-    docker volume create bpl-application-manager_bplBackups
+    docker volume create bpl-application-manager_watchtowerData
+    docker volume create bpl-application-manager_watchtowerBackups
     docker volume create bpl-application-manager_caddy_data
 
 Skip this on a server that already has them.
@@ -19,7 +19,7 @@ Skip this on a server that already has them.
 
 - Keep `/data` on local disk or a Docker named volume. **Never on NFS/SMB**: SQLite file locking is
   unreliable there.
-- Never copy `bpl.db` while the app is running (a WAL database copied file-by-file can be corrupt).
+- Never copy `watchtower.db` while the app is running (a WAL database copied file-by-file can be corrupt).
   Use the nightly backup below.
 - Never delete the volumes: they hold the database and the backups. `docker compose down -v` leaves
   external volumes alone, but `docker volume rm` does not.
@@ -28,14 +28,14 @@ Skip this on a server that already has them.
 
 ## Backups
 
-The app writes `bpl-YYYYMMDD.db` into `/backups` (volume `bplBackups`) every night at 03:15, using
+The app writes `watchtower-YYYYMMDD.db` into `/backups` (volume `watchtowerBackups`) every night at 03:15, using
 `VACUUM INTO`, which makes a consistent copy while the app is running. Files older than 14 days
 are deleted. A failed backup run keeps the older files.
 
 **Backups on the same disk do not survive disk or host loss.** Copy them off the host regularly, for
 example with a scheduled job on the host:
 
-    docker compose cp backend:/backups/bpl-$(date +%Y%m%d).db <off-host location>
+    docker compose cp backend:/backups/watchtower-$(date +%Y%m%d).db <off-host location>
 
 (`docker compose cp` works on the distroless container; there is no shell or sqlite3 inside it.)
 
@@ -45,8 +45,8 @@ example with a scheduled job on the host:
 2. Put the chosen backup in place of the database. The container has no shell, so use a throwaway
    container on the same volumes:
 
-       docker run --rm -v bpl-application-manager_bplData:/data -v bpl-application-manager_bplBackups:/backups alpine \
-         sh -c "rm -f /data/bpl.db-wal /data/bpl.db-shm && cp /backups/bpl-YYYYMMDD.db /data/bpl.db && chown 65532:65532 /data/bpl.db"
+       docker run --rm -v bpl-application-manager_watchtowerData:/data -v bpl-application-manager_watchtowerBackups:/backups alpine \
+         sh -c "rm -f /data/watchtower.db-wal /data/watchtower.db-shm && cp /backups/watchtower-YYYYMMDD.db /data/watchtower.db && chown 65532:65532 /data/watchtower.db"
 
    The `-wal` and `-shm` files must be deleted, otherwise SQLite may replay a stale log over the restored file.
 3. `docker compose start backend`
@@ -58,8 +58,8 @@ itself is verified by `SqliteBackupServiceTest` (`integrity_check` ok, data pres
 
 ## Monitoring
 
-- Free disk space on the `bplData` volume.
-- The size of `bpl.db-wal`. A very large WAL means a long-lived reader is holding back checkpoints;
+- Free disk space on the `watchtowerData` volume.
+- The size of `watchtower.db-wal`. A very large WAL means a long-lived reader is holding back checkpoints;
   the app's transactions are short, so it should stay small.
 - Log lines `SQLite backup written:` (nightly) and `SQLite backup failed` (alert on this).
 - HTTP 503 with code `DATABASE_BUSY`: a request waited longer than `busy_timeout` (10 s) for the

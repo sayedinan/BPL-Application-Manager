@@ -25,7 +25,7 @@ const API_BASE = '/api/v1';
 const LOGIN_PATH = '/login';
 
 /** The server refuses state-changing requests without this (CSRF defence). */
-export const CSRF_HEADERS = { 'X-BPL-CSRF': '1' } as const;
+export const CSRF_HEADERS = { 'X-WATCHTOWER-CSRF': '1' } as const;
 
 export class ApiError extends Error {
   public readonly status: number;

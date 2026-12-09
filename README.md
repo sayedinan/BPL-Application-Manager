@@ -27,7 +27,7 @@ You do not install a database. SQLite creates its file on the first start, but
 
 The database folder `backend/data` is created for you when you start the backend with
 `./gradlew bootRun`. (If you start the backend another way and see
-`path to './data/bpl.db': ... does not exist`, run `mkdir backend/data` first.)
+`path to './data/watchtower.db': ... does not exist`, run `mkdir backend/data` first.)
 
 You need two terminals, both starting in the project folder.
 
@@ -74,7 +74,7 @@ and writes its password to `backend/data/initial-admin-password.txt`. Sign in
 with it. The app then makes you choose a new password. The backend deletes that
 file at its next start after the password has been changed.
 
-The local database is `backend/data/bpl.db`. To start again from nothing, stop
+The local database is `backend/data/watchtower.db`. To start again from nothing, stop
 the backend, delete the `backend/data` folder and create it again, empty. **This
 is for your local copy only.**
 
@@ -90,7 +90,7 @@ Set these as environment variables. Never commit real values.
 | Variable | Needed | If unset |
 |---|---|---|
 | `SSH_CIPHER_KEY` | always, 32+ characters | The backend does not start. Tests also refuse to run |
-| `DB_PATH` | required in production | Local default is `./data/bpl.db` |
+| `DB_PATH` | required in production | Local default is `./data/watchtower.db` |
 | `CORS_ORIGIN` | production (Compose needs it) | The address users open in the browser, such as `https://host:8443`. It is also the only page address the live connection accepts. A local run without it accepts only `http://localhost:5173`, so open the frontend on that port |
 | `SERVER_PORT` | no | Local default 8080; Compose sets 8080 |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | no | No email is sent, **and no SMS either** (next row). See the health check note below |
@@ -206,7 +206,7 @@ writing this README; only building the three images was checked.
 | The same message with another length | Use a key of at least 32 characters. The test command does not check the length |
 | Port 8080 already in use | Stop that program if it is yours. Otherwise set `SERVER_PORT` to a free port and change both proxy targets in `frontend/vite.config.ts` to match. Do not commit that change |
 | The page loads but requests fail | Check that the backend is running and the proxy port matches |
-| `path to './data/bpl.db': ... does not exist` | Only when not started with `./gradlew bootRun`: create the `backend/data` folder |
+| `path to './data/watchtower.db': ... does not exist` | Only when not started with `./gradlew bootRun`: create the `backend/data` folder |
 | No password file | The database already has a Sys.Admin. For a local copy only, delete `backend/data`, create it again and restart |
 | The first Gradle run is slow or fails offline | It downloads Gradle, libraries and possibly Java 25 |
 
@@ -218,4 +218,6 @@ writing this README; only building the three images was checked.
 | `docs/ARCHITECTURE.md` | Where things live and how requests flow |
 | `docs/HANDOVER.md` | Current state and what to avoid |
 | `docs/DB-OPERATIONS.md` | Running the database in production |
+| `frontend/src/guides/windows.md` | Preparing a client's Windows Server (OpenSSH, firewall, services, scripts) |
+| `frontend/src/guides/linux.md` | Linux server setup guide, shown in the app at /guides/linux |
 | `docs/design/` | Design documents (`SPEC.md`, `HEALTH-MONITORING.md`). Check the status line at the top; the code is the final authority |

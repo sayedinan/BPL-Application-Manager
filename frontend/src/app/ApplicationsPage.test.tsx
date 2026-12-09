@@ -23,8 +23,13 @@ describe('Add Application form', () => {
     const open = () => fireEvent.click(screen.getAllByRole('button', { name: /add application/i })[0]!);
     const inputs = () => [...document.querySelectorAll<HTMLInputElement>('[role="dialog"] input')];
 
+    const chooseLinux = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Linux server' }));
+      await flush();
+    };
     open();
     await flush();
+    await chooseLinux();
     fireEvent.change(inputs()[0]!, { target: { value: 'Old name' } });
     const password = inputs().find((i) => i.type === 'password')!;
     fireEvent.change(password, { target: { value: 'secret' } });
@@ -33,6 +38,7 @@ describe('Add Application form', () => {
     await flush();
     open();
     await flush();
+    await chooseLinux();
 
     expect(
       inputs()

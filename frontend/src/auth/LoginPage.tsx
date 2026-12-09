@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/ui/Alert';
 import { CONTROL } from '@/components/ui/Field';
 import { AuthLayout } from '@/auth/AuthLayout';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 
 interface LoginResponse {
   id: string;
@@ -91,15 +92,14 @@ export function LoginPage(): JSX.Element {
           <label htmlFor="password" className="block text-sm font-semibold text-ink">
             Password
           </label>
-          <input
+          <PasswordInput
             id="password"
             name="password"
-            type="password"
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             disabled={submitting}
-            className={`mt-1 ${CONTROL}`}
+            className="mt-1"
           />
         </div>
 

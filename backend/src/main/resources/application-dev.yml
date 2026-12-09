@@ -1,6 +1,6 @@
 # Dev profile — local SQLite file (SPEC §1, "no mock mode").
 #
-# The database is a single file, ./data/bpl.db by default (override with
+# The database is a single file, ./data/watchtower.db by default (override with
 # DB_PATH). Pragmas are set per connection through the JDBC URL:
 #   foreign_keys=on        cascades only work when this is on, per connection
 #   journal_mode=WAL       readers do not block the writer
@@ -11,7 +11,7 @@
 
 spring:
   datasource:
-    url: jdbc:sqlite:${DB_PATH:./data/bpl.db}?foreign_keys=on&busy_timeout=10000&journal_mode=WAL&synchronous=NORMAL&transaction_mode=IMMEDIATE
+    url: jdbc:sqlite:${DB_PATH:./data/watchtower.db}?foreign_keys=on&busy_timeout=10000&journal_mode=WAL&synchronous=NORMAL&transaction_mode=IMMEDIATE
     hikari:
       maximum-pool-size: 5
       minimum-idle: 1
@@ -66,4 +66,4 @@ websocket:
 
 logging:
   level:
-    com.bpl.orderapp.admin: DEBUG
+    com.watchtower.admin: DEBUG

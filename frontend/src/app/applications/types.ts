@@ -8,12 +8,17 @@ export interface ApplicationSummary {
   groupName: string | null;
 }
 
+export type ScriptType = 'BASH' | 'POWERSHELL' | 'CMD';
+
 export interface FormState {
   name: string;
   serverIp: string;
+  /** Blank means the default, 22. */
+  sshPort: string;
   sshUsername: string;
   sshPassword: string;
   sshHostKeyFingerprint: string;
+  scriptType: ScriptType;
   startScript: string;
   stopScript: string;
   logScript: string;
@@ -33,9 +38,11 @@ export type SaveResult = { warning?: string } | undefined;
 export const EMPTY_FORM: FormState = {
   name: '',
   serverIp: '',
+  sshPort: '',
   sshUsername: '',
   sshPassword: '',
   sshHostKeyFingerprint: '',
+  scriptType: 'BASH',
   startScript: '',
   stopScript: '',
   logScript: '',
@@ -50,3 +57,17 @@ export const EMPTY_FORM: FormState = {
 };
 
 export type TestStatus = 'untested' | 'testing' | 'confirm' | 'verified' | 'failed';
+
+/** The operating system the server reported in a successful connection test. */
+export type ServerOs = 'LINUX' | 'WINDOWS' | 'UNKNOWN';
+
+/** The kind of server the form is for. It is not stored: it follows from the script type. */
+export type ChosenOs = 'LINUX' | 'WINDOWS';
+
+export function osOfScriptType(scriptType: ScriptType): ChosenOs {
+  return scriptType === 'BASH' ? 'LINUX' : 'WINDOWS';
+}
+
+export function defaultScriptType(os: ChosenOs): ScriptType {
+  return os === 'LINUX' ? 'BASH' : 'POWERSHELL';
+}

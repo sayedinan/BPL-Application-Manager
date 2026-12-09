@@ -1,7 +1,5 @@
 import { Button } from '@/components/ui/Button';
-import { CONTROL } from '@/components/ui/Field';
-
-const inputClass = CONTROL;
+import { PasswordInput } from '@/components/ui/PasswordInput';
 const hintClass = 'mt-1 text-xs text-muted';
 
 interface ApiKeyFieldProps {
@@ -40,10 +38,8 @@ export function ApiKeyField({
           Generate a random key
         </button>
       </div>
-      <input
+      <PasswordInput
         id="health-key"
-        type="password"
-        className={inputClass}
         value={apiKey}
         onChange={(e) => onChange(e.target.value)}
         placeholder={hasApiKey ? 'A key is saved — leave blank to keep it' : 'Optional'}

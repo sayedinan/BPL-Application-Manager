@@ -62,7 +62,7 @@ describe('apiFetch — 401 handling', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(
         JSON.stringify({
-          type: 'https://errors.bpl-orderapp.com/INVALID_CREDENTIALS',
+          type: 'https://errors.watchtower.app/INVALID_CREDENTIALS',
           title: 'Invalid Credentials',
           status: 401,
           detail: 'Invalid credentials',
@@ -98,7 +98,7 @@ describe('apiFetch — non-401 error handling', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(
         JSON.stringify({
-          type: 'https://errors.bpl-orderapp.com/VALIDATION_FAILED',
+          type: 'https://errors.watchtower.app/VALIDATION_FAILED',
           title: 'Validation Failed',
           status: 400,
           detail: 'Request body validation failed',
@@ -174,6 +174,6 @@ describe('apiFetch — CSRF header', () => {
 
     await apiFetch('/auth/logout', { method: 'POST' });
 
-    expect(spy.mock.calls[0]?.[1]?.headers).toMatchObject({ 'X-BPL-CSRF': '1' });
+    expect(spy.mock.calls[0]?.[1]?.headers).toMatchObject({ 'X-WATCHTOWER-CSRF': '1' });
   });
 });

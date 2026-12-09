@@ -1,7 +1,7 @@
 # `api/`
 
 - `client.ts`: the shared request function (`apiFetch`, `api`). It sends the
-  session cookie and the `X-BPL-CSRF` header, turns error responses into
+  session cookie and the `X-WATCHTOWER-CSRF` header, turns error responses into
   `ApiError` (with a `code`), and reloads to `/login` on a `401` unless the call
   sets `skipAuthRedirect`.
 - `endpoints.ts`: endpoint paths.
