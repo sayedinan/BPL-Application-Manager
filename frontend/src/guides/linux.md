@@ -182,6 +182,7 @@ When you save the application, every script is checked with **ShellCheck**, a to
 
 - If ShellCheck finds an **error**, the save is refused. The form shows the line number and the message for each finding. Fix the script and save again. Warnings and hints of lower severity do not block the save.
 - If ShellCheck is **not available** on the application manager's server, or did not answer in time, the scripts are **saved without checking**, and the form shows the note "Script validation unavailable: saved without checking." The application is then saved, but a mistake in a script is only found when the script runs. Test the scripts by hand, or ask the operator of the application manager to install ShellCheck.
+- The **Check scripts** button in the form runs the same ShellCheck check without saving.
 
 ## 5. Firewall
 

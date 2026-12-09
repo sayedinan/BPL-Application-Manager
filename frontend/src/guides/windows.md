@@ -190,6 +190,7 @@ How the application manager runs them:
 - It runs the script on the server through SSH. Long logic can still live in a file on the server that the script calls.
 - When you save, PowerShell scripts are **syntax-checked on the server**. The check only parses the script (it does not run it). A syntax error is shown in the form with the script name and line, and the save is refused. cmd scripts get only basic checks (for example unbalanced parentheses, `%0`, and `pause`) and are always saved, with a warning. `pause` is flagged because it is not needed: it does not wait here and only adds "Press any key to continue" to the output.
 - If the server cannot be reached for the PowerShell check, the script is saved with a warning that it was not checked.
+- The **Check scripts** button in the form runs the same check without saving. For PowerShell it needs a successful Test connection first (or the saved connection when editing).
 
 ### PowerShell (recommended)
 
