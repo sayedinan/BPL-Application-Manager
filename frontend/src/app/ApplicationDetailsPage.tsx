@@ -12,6 +12,7 @@ import { HealthPanel } from '@/health/HealthPanel';
 import { HealthSettingsModal } from '@/health/HealthSettingsModal';
 import { MaintenanceModal } from '@/health/MaintenanceModal';
 import { useHealthLive } from '@/health/useHealthLive';
+import { AppLogs } from './applicationDetails/AppLogs';
 import { formatRunningTime } from './applicationDetails/format';
 import { MaintenanceNotices } from './applicationDetails/MaintenanceNotices';
 import { StatusSection } from './applicationDetails/StatusSection';
@@ -142,6 +143,25 @@ export function ApplicationDetailsPage(): JSX.Element {
           <HealthPanel applicationId={app.id} data={healthLive} />
         </div>
       </div>
+
+      <section aria-labelledby="app-logs-heading" className="mt-6">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 id="app-logs-heading" className="text-base font-semibold text-ink">
+            Logs
+          </h2>
+          {(user?.role === 'ADMIN' || user?.role === 'SYS_ADMIN') && (
+            <Link
+              to={`/logs?app=${encodeURIComponent(app.name)}`}
+              className="text-sm font-semibold text-accent hover:underline"
+            >
+              View audit entries
+            </Link>
+          )}
+        </div>
+        <Card className="overflow-hidden">
+          <AppLogs applicationId={app.id} />
+        </Card>
+      </section>
     </div>
   );
 }

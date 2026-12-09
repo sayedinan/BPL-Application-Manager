@@ -14,6 +14,17 @@ let role: string;
 vi.mock('@/auth/AuthContext', () => ({ useAuth: () => ({ user: { role } }) }));
 
 let latest: Record<string, unknown> | null;
+vi.mock('@/app/logs/useLogFeed', () => ({
+  useLogFeed: () => ({
+    lines: [],
+    auditRows: [],
+    auditTotal: 0,
+    historyError: null,
+    historyLoading: false,
+    reconnectAttempt: 0,
+  }),
+}));
+vi.mock('@/components/ui/Toast', () => ({ useToast: () => ({ push: vi.fn() }) }));
 vi.mock('@/health/useHealthLive', () => ({ useHealthLive: () => ({ latest }) }));
 vi.mock('@/health/UptimeBar', () => ({
   UptimeBar: ({ applicationId }: { applicationId: number }) => <p>uptime bar {applicationId}</p>,
@@ -244,5 +255,30 @@ describe('Application page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Maintenance' }));
 
     expect(text()).toContain('maintenance dialog null');
+  });
+});
+
+describe('Application page: logs', () => {
+  it('shows a Logs section', async () => {
+    await show();
+
+    expect(screen.getByRole('heading', { name: 'Logs' })).toBeTruthy();
+  });
+
+  it('admin sees View audit entries link', async () => {
+    role = 'ADMIN';
+    apps[0]!.name = 'BPL Order Engine';
+    await show('BPL Order Engine');
+
+    expect(screen.getByRole('link', { name: 'View audit entries' }).getAttribute('href')).toBe(
+      '/logs?app=BPL%20Order%20Engine',
+    );
+  });
+
+  it('plain user sees no audit link', async () => {
+    role = 'USER';
+    await show();
+
+    expect(screen.queryByRole('link', { name: 'View audit entries' })).toBeNull();
   });
 });
