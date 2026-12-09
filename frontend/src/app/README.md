@@ -13,4 +13,4 @@ Layout, routes and most pages.
 | `ApplicationDetailsPage.tsx`, `applicationDetails/` | The page for one application, and its loading and sections |
 | `ApplicationsPage.tsx`, `applications/`, `ApplicationGroupModal.tsx` | Management of applications and groups; the form, its connection test and the table are in `applications/` |
 | `UsersPage.tsx`, `users/` | User management; the table and the dialogs are in `users/` |
-| `LogsPage.tsx`, `LogsBox.tsx`, `logs/`, `AuditList.tsx`, `auditFormat.ts` | Audit and application logs; loading, the live connection and the filters are in `logs/` |
+| `LogsPage.tsx`, `logs/`, `AuditList.tsx`, `auditFormat.ts` | The audit log page; `logs/AuditLogBox.tsx` holds the box, and loading, the live connection and the filters are in `logs/` |

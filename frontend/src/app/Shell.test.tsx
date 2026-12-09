@@ -31,12 +31,12 @@ afterEach(cleanup);
 describe('Shell', () => {
   it('shows every section to a Sys.Admin', () => {
     show('SYS_ADMIN');
-    expect(linkNames()).toEqual(['Dashboard', 'Logs', 'Applications', 'Users']);
+    expect(linkNames()).toEqual(['Dashboard', 'Audit log', 'Applications', 'Users']);
   });
 
   it('hides Applications from an Admin', () => {
     show('ADMIN');
-    expect(linkNames()).toEqual(['Dashboard', 'Logs', 'Users']);
+    expect(linkNames()).toEqual(['Dashboard', 'Audit log', 'Users']);
   });
 
   it('shows a User only the Dashboard, with no empty Manage heading', () => {
