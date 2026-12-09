@@ -16,11 +16,12 @@ import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
 import { AuditFilterBar } from './logs/AuditFilterBar';
+import { DisconnectedBanner } from './logs/DisconnectedBanner';
+import { JumpToLatest } from './logs/JumpToLatest';
+import { FAILED_ATTEMPTS_BEFORE_BANNER, LiveStatus } from './logs/LiveStatus';
 import type { ApplicationSummary, LogSource } from './logs/types';
 import { useFollowBottom } from './logs/useFollowBottom';
 import { useLogFeed } from './logs/useLogFeed';
-
-const FAILED_ATTEMPTS_BEFORE_BANNER = 10;
 
 export function LogsBox({ role }: { role?: string }) {
   const toast = useToast();
@@ -62,8 +63,6 @@ export function LogsBox({ role }: { role?: string }) {
   );
 
   const showBanner = reconnectAttempt >= FAILED_ATTEMPTS_BEFORE_BANNER;
-  // Say so as soon as the connection is retrying, not only after ten failed attempts.
-  const reconnecting = reconnectAttempt >= 1 && !showBanner;
 
   const visibleAudit = useMemo(() => filterAuditRows(auditRows, filters), [auditRows, filters]);
   const options = useMemo(() => filterOptions(auditRows), [auditRows]);
@@ -119,16 +118,7 @@ export function LogsBox({ role }: { role?: string }) {
               Copy log
             </Button>
           )}
-          <span
-            role="status"
-            className={`flex items-center gap-1.5 text-xs ${showBanner ? 'text-danger' : reconnecting ? 'text-warn' : 'text-muted'}`}
-          >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${showBanner ? 'bg-danger' : reconnecting ? 'bg-warn' : 'bg-ok animate-pulse-soft'}`}
-              aria-hidden="true"
-            />
-            {showBanner ? 'Disconnected' : reconnecting ? 'Reconnecting…' : 'Live'}
-          </span>
+          <LiveStatus reconnectAttempt={reconnectAttempt} />
         </div>
       </div>
 
@@ -187,42 +177,16 @@ export function LogsBox({ role }: { role?: string }) {
         </div>
 
         {!autoFollow && (
-          <button
+          <JumpToLatest
             onClick={() => {
               setAutoFollow(true);
               scrollToBottom();
             }}
-            className="absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-brand-600 px-3 py-1.5 text-xs font-medium text-white shadow-popover transition-theme hover:bg-brand-700"
-          >
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M12 5v14M6 13l6 6 6-6" />
-            </svg>
-            Jump to latest
-          </button>
+          />
         )}
       </div>
 
-      {showBanner && (
-        <div
-          role="alert"
-          className="flex items-center justify-between gap-3 border-t border-warn/30 bg-warn-bg px-4 py-2 text-xs text-warn"
-        >
-          <span>WebSocket disconnected — still retrying every 30s.</span>
-          <Button size="sm" variant="secondary" onClick={() => setConnectionNonce((n) => n + 1)}>
-            Reconnect now
-          </Button>
-        </div>
-      )}
+      {showBanner && <DisconnectedBanner onReconnect={() => setConnectionNonce((n) => n + 1)} />}
     </div>
   );
 }
