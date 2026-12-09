@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 
 class CmdScriptCheckTest {
 
-    private static final String BASE = "cmd scripts get only basic checks: saved.";
+    private static final String BASE = "cmd scripts get only basic checks.";
 
     @Test
     void balancedParenthesesGiveNoFinding() {
