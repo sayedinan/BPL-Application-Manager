@@ -1135,3 +1135,122 @@ describe('Setup guide link', () => {
     expect(guide().getAttribute('href')).toBe('/guides/linux');
   });
 });
+
+describe('Applications page: check scripts', () => {
+  const checkButton = () => dialog().getByRole<HTMLButtonElement>('button', { name: /^Check/ });
+
+  it('checks scripts of a new application', async () => {
+    await openNew();
+    fill();
+    vi.mocked(api.post).mockResolvedValueOnce({ findings: [], warning: null } as never);
+
+    await press(checkButton());
+
+    expect(api.post).toHaveBeenCalledWith(
+      '/applications/check-scripts',
+      expect.objectContaining({ startScript: 'a', stopScript: 'b', logScript: 'c', sshPort: undefined }),
+    );
+    expect(dialog().getByText('No problems found.')).toBeTruthy();
+  });
+
+  it('shows each finding', async () => {
+    await openNew();
+    fill();
+    vi.mocked(api.post).mockResolvedValueOnce({
+      findings: [{ script: 'stop', line: '4', message: "Missing closing '}'." }],
+      warning: null,
+    } as never);
+
+    await press(checkButton());
+
+    expect(dialog().getByText(/stop script, line 4: Missing closing '}'\./)).toBeTruthy();
+    expect(dialog().queryByText('No problems found.')).toBeNull();
+  });
+
+  it('shows the warning', async () => {
+    await openNew();
+    fill();
+    vi.mocked(api.post).mockResolvedValueOnce({ findings: [], warning: 'Script validation unavailable: not checked.' } as never);
+
+    await press(checkButton());
+
+    expect(dialog().getByText('Script validation unavailable: not checked.')).toBeTruthy();
+    expect(dialog().queryByText('No problems found.')).toBeNull();
+  });
+
+  it('checks an existing application by id', async () => {
+    await show();
+    await click('Edit Orders');
+    vi.mocked(api.post).mockResolvedValueOnce({ findings: [], warning: null } as never);
+
+    await press(checkButton());
+
+    const [path, body] = vi.mocked(api.post).mock.calls[0]!;
+    expect(path).toBe('/applications/1/check-scripts');
+    expect((body as Record<string, unknown>).sshPassword).toBeUndefined();
+    expect((body as Record<string, unknown>).sshHostKeyFingerprint).toBeUndefined();
+    expect(dialog().getByText('No problems found.')).toBeTruthy();
+  });
+
+  it('editing a script clears the result', async () => {
+    await openNew();
+    fill();
+    vi.mocked(api.post).mockResolvedValueOnce({ findings: [], warning: null } as never);
+    await press(checkButton());
+    expect(dialog().getByText('No problems found.')).toBeTruthy();
+
+    type('Stop Script', 'b2');
+
+    expect(dialog().queryByText('No problems found.')).toBeNull();
+  });
+
+  it('drops an answer that arrives after the script was edited', async () => {
+    await openNew();
+    fill();
+    let answer: (v: unknown) => void = () => {};
+    vi.mocked(api.post).mockImplementationOnce(() => new Promise((r) => (answer = r as (v: unknown) => void)));
+    await press(checkButton());
+    type('Start Script', 'a2');
+
+    answer({ findings: [], warning: null });
+    await flush();
+
+    expect(dialog().queryByText('No problems found.')).toBeNull();
+  });
+
+  it('drops an answer that arrives after the form closed', async () => {
+    await openNew();
+    fill();
+    let answer: (v: unknown) => void = () => {};
+    vi.mocked(api.post).mockImplementationOnce(() => new Promise((r) => (answer = r as (v: unknown) => void)));
+    await press(checkButton());
+    await click('Close', dialog());
+    await addApp();
+    fill();
+
+    answer({ findings: [], warning: null });
+    await flush();
+
+    expect(dialog().queryByText('No problems found.')).toBeNull();
+  });
+
+  it('shows the error message when the check fails', async () => {
+    await openNew();
+    fill();
+    vi.mocked(api.post).mockRejectedValueOnce(failure('SSH host key fingerprint is required: run Test Connection first'));
+
+    await press(checkButton());
+
+    expect(dialog().getByText('SSH host key fingerprint is required: run Test Connection first')).toBeTruthy();
+  });
+
+  it('needs all three scripts, and a tested connection for PowerShell', async () => {
+    await openNew('Windows');
+    fill();
+    expect(checkButton().disabled).toBe(true); // PowerShell, not verified
+    await verify();
+    expect(checkButton().disabled).toBe(false);
+    type('Log Script', '  ');
+    expect(checkButton().disabled).toBe(true);
+  });
+});

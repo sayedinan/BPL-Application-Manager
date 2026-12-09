@@ -8,11 +8,13 @@ import { API } from '@/api/endpoints';
 import { useToast } from '@/components/ui/Toast';
 import {
   EMPTY_FORM,
+  IDLE_SCRIPT_CHECK,
   defaultScriptType,
   type ApplicationSummary,
   type ChosenOs,
   type FormState,
   type SaveResult,
+  type ScriptCheckState,
   type ServerOs,
   type TestStatus,
 } from './types';
@@ -41,6 +43,9 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
   // Counts the connection tests, and changes when a test no longer fits the form: a new address,
   // username or password, or another form. Only the answer to the newest test of the current form counts.
   const testRequest = useRef(0);
+  // Same idea for the script check: only the answer to the newest check of the current, unedited scripts counts.
+  const checkRequest = useRef(0);
+  const [scriptCheck, setScriptCheck] = useState<ScriptCheckState>(IDLE_SCRIPT_CHECK);
   const [testStatus, setTestStatus] = useState<TestStatus>('untested');
   const [testMessage, setTestMessage] = useState<string | null>(null);
   const [serverOs, setServerOs] = useState<ServerOs | null>(null);
@@ -56,16 +61,49 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
   function startNewFormSession() {
     formSession.current++;
     testRequest.current++;
+    checkRequest.current++;
+    setScriptCheck(IDLE_SCRIPT_CHECK);
   }
 
   function updateField<K extends keyof FormState>(key: K, value: FormState[K]) {
     // A fingerprint belongs to one server: a new address or port has to show its own.
     const newServer = key === 'serverIp' || key === 'sshPort';
     setForm((f) => ({ ...f, [key]: value, ...(newServer ? { sshHostKeyFingerprint: '' } : {}) }));
+    if (key === 'startScript' || key === 'stopScript' || key === 'logScript' || key === 'scriptType') {
+      checkRequest.current++; // the result no longer describes what is typed
+      setScriptCheck(IDLE_SCRIPT_CHECK);
+    }
     if (newServer || key === 'sshUsername' || key === 'sshPassword') {
       testRequest.current++; // a test of the old details says nothing about the new ones
       setTestStatus('untested');
       setServerOs(null);
+    }
+  }
+
+  async function checkScripts() {
+    const thisCheck = ++checkRequest.current;
+    setScriptCheck({ ...IDLE_SCRIPT_CHECK, status: 'checking' });
+    const body = {
+      ...form,
+      sshPort: form.sshPort.trim() || undefined,
+      ...(editingId !== null
+        ? { sshPassword: form.sshPassword || undefined, sshHostKeyFingerprint: form.sshHostKeyFingerprint || undefined }
+        : {}),
+    };
+    try {
+      const result = await api.post<{ findings?: ScriptCheckState['findings']; warning?: string | null }>(
+        editingId !== null ? API.APPLICATIONS.CHECK_SCRIPTS_FOR(editingId) : API.APPLICATIONS.CHECK_SCRIPTS,
+        body,
+      );
+      if (thisCheck !== checkRequest.current) return;
+      setScriptCheck({ status: 'done', findings: result?.findings ?? [], warning: result?.warning ?? null, message: null });
+    } catch (err) {
+      if (thisCheck !== checkRequest.current) return;
+      setScriptCheck({
+        ...IDLE_SCRIPT_CHECK,
+        status: 'failed',
+        message: err instanceof ApiError ? err.message : 'Failed to check the scripts.',
+      });
     }
   }
 
@@ -267,6 +305,8 @@ export function useApplicationForm(reloadList: () => Promise<void>, onLoadError:
     serverOs,
     updateField,
     testConnection: handleTestConnection,
+    scriptCheck,
+    checkScripts,
     submit: editingId !== null ? handleUpdate : handleCreate,
     openNew,
     openEdit: handleEditClick,
