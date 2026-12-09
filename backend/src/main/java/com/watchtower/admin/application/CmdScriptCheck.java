@@ -12,7 +12,9 @@ final class CmdScriptCheck {
 
     static final int MAX_FINDINGS_SHOWN = 5;
 
-    private static final String BASE = "cmd scripts get only basic checks: saved.";
+    // The check wording; forSave turns it into the wording shown after a save.
+    private static final String BASE = "cmd scripts get only basic checks.";
+    private static final String SAVED_BASE = "cmd scripts get only basic checks: saved.";
     private static final Pattern SELF_PATH = Pattern.compile("(?i)%(~[a-z]*)?0");
     private static final Pattern PAUSE = Pattern.compile("(?i)(^|[&|(])\\s*@?pause(\\s|$)");
 
@@ -84,6 +86,11 @@ final class CmdScriptCheck {
             out.add(messages.get(k));
         }
         return out;
+    }
+
+    /** The {@link #warning} text as shown after a save. */
+    static String forSave(String warning) {
+        return warning.startsWith(BASE) ? SAVED_BASE + warning.substring(BASE.length()) : warning;
     }
 
     /** Never null. */

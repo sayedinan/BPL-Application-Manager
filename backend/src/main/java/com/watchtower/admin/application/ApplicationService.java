@@ -360,7 +360,13 @@ class ApplicationService {
                     "SUCCESS",
                     httpRequest);
         }
-        return run.warning() == null ? null : run.warning().replace("not checked.", "saved without checking.");
+        if (run.warning() == null) {
+            return null;
+        }
+        if (scriptType == ScriptType.CMD) {
+            return CmdScriptCheck.forSave(run.warning());
+        }
+        return run.warning().replace("not checked.", "saved without checking.");
     }
 
     /**

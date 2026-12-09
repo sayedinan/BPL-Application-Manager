@@ -419,6 +419,22 @@ class ApplicationConflictAndWarningTest {
     }
 
     @Test
+    void checkOfCmdScriptsDoesNotSayTheyWereSaved() {
+        Map<String, Object> req = checkRequest(null);
+        req.put("scriptType", "CMD");
+        req.put("startScript", "if exist x (\n  echo a");
+
+        org.springframework.http.ResponseEntity<?> response = controller.checkScripts(req, request);
+
+        assertThat(response.getBody())
+                .isEqualTo(new ApplicationResponses.ScriptCheck(
+                        List.of(),
+                        "cmd scripts get only basic checks."
+                                + " Possible problems: start script line 1: \"(\" is never closed."));
+        verify(applications, never()).save(any());
+    }
+
+    @Test
     void checkOfANewPowershellAppNeedsAFingerprint() {
         assertThatThrownBy(() -> controller.checkScripts(checkRequest(null), request))
                 .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class, e -> {
