@@ -247,6 +247,14 @@ describe('AuditLogBox filters', () => {
     expect(entries()).not.toContain('alice');
   });
 
+  it('shows the selected app in the dropdown even when no loaded entry has it', async () => {
+    await show('Nope');
+
+    const select = screen.getByLabelText<HTMLSelectElement>('Filter by application');
+    expect(select.value).toBe('Nope');
+    expect(select.selectedOptions[0]!.textContent).toBe('Nope');
+  });
+
   it('unknown app in URL shows no-match message and can be cleared', async () => {
     await show('Nope');
 

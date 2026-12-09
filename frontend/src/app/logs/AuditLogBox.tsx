@@ -31,7 +31,10 @@ export function AuditLogBox({ initialApp = '' }: { initialApp?: string }) {
   const showBanner = reconnectAttempt >= FAILED_ATTEMPTS_BEFORE_BANNER;
 
   const visibleAudit = useMemo(() => filterAuditRows(auditRows, filters), [auditRows, filters]);
-  const options = useMemo(() => filterOptions(auditRows), [auditRows]);
+  const options = useMemo(
+    () => filterOptions(auditRows, filters),
+    [auditRows, filters],
+  );
   const { scrollRef, contentRef, autoFollow, setAutoFollow, handleScroll, scrollToBottom } = useFollowBottom(
     lines,
     visibleAudit,

@@ -110,8 +110,14 @@ export function filterAuditRows(rows: AuditLogRow[], f: AuditFilters): AuditLogR
   });
 }
 
-/** Distinct, sorted values for the filter dropdowns. */
-export function filterOptions(rows: AuditLogRow[]): { users: string[]; actions: string[]; apps: string[] } {
+/**
+ * Distinct, sorted values for the filter dropdowns. Values currently selected in
+ * `selected` are always included, so a filter set from the URL still shows.
+ */
+export function filterOptions(
+  rows: AuditLogRow[],
+  selected: Pick<AuditFilters, 'user' | 'action' | 'app'> = { user: '', action: '', app: '' },
+): { users: string[]; actions: string[]; apps: string[] } {
   const users = new Set<string>();
   const actions = new Set<string>();
   const apps = new Set<string>();
@@ -120,6 +126,9 @@ export function filterOptions(rows: AuditLogRow[]): { users: string[]; actions: 
     actions.add(r.actionType);
     if (r.targetApplicationName) apps.add(r.targetApplicationName);
   }
+  if (selected.user) users.add(selected.user);
+  if (selected.action) actions.add(selected.action);
+  if (selected.app) apps.add(selected.app);
   const sort = (s: Set<string>) => [...s].sort((a, b) => a.localeCompare(b));
   return {
     users: sort(users),
