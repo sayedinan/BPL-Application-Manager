@@ -37,4 +37,7 @@ public final class ErrorCode {
     public static final String DATA_CONFLICT = "DATA_CONFLICT";
     public static final String INTERNAL_ERROR = "INTERNAL_ERROR";
     public static final String NOT_FOUND = "NOT_FOUND";
+    // Password reset link that is unknown, used or expired; and a new password that fails the policy.
+    public static final String INVALID_RESET_TOKEN = "INVALID_RESET_TOKEN";
+    public static final String WEAK_PASSWORD = "WEAK_PASSWORD";
 }

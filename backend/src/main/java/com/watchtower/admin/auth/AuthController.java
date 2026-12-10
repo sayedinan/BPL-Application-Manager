@@ -2,10 +2,16 @@ package com.watchtower.admin.auth;
 
 import com.watchtower.admin.audit.AuditWriter;
 import com.watchtower.admin.auth.dto.ChangePasswordRequest;
+import com.watchtower.admin.auth.dto.ForgotPasswordRequest;
 import com.watchtower.admin.auth.dto.LoginRequest;
 import com.watchtower.admin.auth.dto.LoginResponse;
 import com.watchtower.admin.auth.dto.MeResponse;
+import com.watchtower.admin.auth.dto.ResetPasswordRequest;
+import com.watchtower.admin.auth.reset.InvalidResetTokenException;
+import com.watchtower.admin.auth.reset.PasswordResetRequester;
+import com.watchtower.admin.auth.reset.PasswordResetService;
 import com.watchtower.admin.common.InvalidCredentialsException;
+import com.watchtower.admin.ratelimit.ClientAddress;
 import com.watchtower.admin.ratelimit.LoginAttemptLimiter;
 import com.watchtower.admin.user.User;
 import com.watchtower.admin.user.UserApplicationAssignmentRepository;
@@ -58,6 +64,9 @@ public class AuthController {
 
     private static final Logger log = LoggerFactory.getLogger(AuthController.class);
 
+    private static final String FORGOT_PASSWORD_ANSWER =
+            "If the account exists and has an email, we've sent a link. Otherwise, ask an admin to reset your password.";
+
     private final UserApplicationAssignmentRepository assignmentRepository;
     private final BCryptPasswordEncoder encoder;
     private final AuditWriter auditWriter;
@@ -66,6 +75,10 @@ public class AuthController {
     private final LiveSocketRegistry liveSockets;
     private final SignInSession signInSession;
     private final PasswordChange passwordChange;
+    private final PasswordResetService passwordResetService;
+    private final SessionRevoker sessionRevoker;
+    private final PasswordResetRequester passwordResetRequester;
+    private final ClientAddress clientAddress;
 
     public AuthController(
             UserApplicationAssignmentRepository assignmentRepository,
@@ -75,7 +88,15 @@ public class AuthController {
             UserRepository userRepository,
             FindByIndexNameSessionRepository<?> sessionRepository,
             LoginAttemptLimiter attemptLimiter,
-            LiveSocketRegistry liveSockets) {
+            LiveSocketRegistry liveSockets,
+            PasswordResetService passwordResetService,
+            SessionRevoker sessionRevoker,
+            PasswordResetRequester passwordResetRequester,
+            ClientAddress clientAddress) {
+        this.clientAddress = clientAddress;
+        this.passwordResetService = passwordResetService;
+        this.sessionRevoker = sessionRevoker;
+        this.passwordResetRequester = passwordResetRequester;
         this.liveSockets = liveSockets;
         this.attemptLimiter = attemptLimiter;
         this.assignmentRepository = assignmentRepository;
@@ -170,6 +191,57 @@ public class AuthController {
                 "CHANGE_PASSWORD (user id=" + id + ")",
                 otherSessionsEnded ? Map.of() : Map.of("otherSessionsEnded", false));
         return ResponseEntity.ok(new LoginResponse(id, username, role, false));
+    }
+
+    /**
+     * Starts a password reset. The answer is the same for every input, so it cannot be used to find out
+     * which accounts exist. The only difference is whether an email is handed to the background sender.
+     * Neither the typed text, the token nor the link is logged or audited.
+     */
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Map<String, String>> forgotPassword(
+            @Valid @RequestBody ForgotPasswordRequest request, HttpServletRequest httpRequest) {
+        // Everything else happens in the background, so the answer and its timing are the same for every input.
+        passwordResetRequester.request(request.usernameOrEmail(), clientAddress.of(httpRequest));
+        return ResponseEntity.ok(Map.of("message", FORGOT_PASSWORD_ANSWER));
+    }
+
+    /** Sets a new password from an emailed token, and ends every session of the user. 204 on success. */
+    @PostMapping("/reset-password")
+    public ResponseEntity<Void> resetPassword(
+            @Valid @RequestBody ResetPasswordRequest request, HttpServletRequest httpRequest) {
+        String username;
+        try {
+            username = passwordResetService.consume(request.token(), request.newPassword());
+        } catch (InvalidResetTokenException e) {
+            audit(
+                    "PASSWORD_RESET",
+                    "(unknown user)",
+                    "UNKNOWN",
+                    null,
+                    "FAILURE",
+                    httpRequest,
+                    "failed PASSWORD_RESET (invalid token)");
+            throw e;
+        }
+        // Only the name the service returned is used from here on.
+        try {
+            sessionRevoker.revoke(username);
+        } catch (RuntimeException e) {
+            // The password is already changed, so the request succeeded; an Admin can end the sessions.
+            log.error("Password reset for user '{}' done, but ending the user's sessions failed", username, e);
+        }
+        log.info("Password reset for user '{}'", username);
+        User target = userRepository.findByUsername(username).orElse(null);
+        audit(
+                "PASSWORD_RESET",
+                username,
+                target == null ? "UNKNOWN" : target.getRole(),
+                target == null ? null : target.getId(),
+                "SUCCESS",
+                httpRequest,
+                "PASSWORD_RESET (user='" + username + "')");
+        return ResponseEntity.noContent().build();
     }
 
     /**

@@ -56,14 +56,20 @@ public class SecurityConfig {
             UserRepository userRepository,
             @Value("${rate-limit.login-per-second:10}") int loginPerSecond,
             @Value("${rate-limit.api-per-ip-per-minute:6000}") int apiPerAddressPerMinute,
-            @Value("${rate-limit.api-per-user-per-minute:1200}") int apiPerUserPerMinute)
+            @Value("${rate-limit.api-per-user-per-minute:1200}") int apiPerUserPerMinute,
+            @Value("${rate-limit.password-reset-per-minute:5}") int passwordResetPerMinute)
             throws Exception {
         http
                 // Spring's token-based CSRF is off; CsrfHeaderFilter below requires a
                 // custom header on every state-changing request instead.
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth.requestMatchers(
-                                "/api/v1/auth/login", "/api/v1/auth/me", "/api/v1/auth/logout", "/actuator/health")
+                                "/api/v1/auth/login",
+                                "/api/v1/auth/me",
+                                "/api/v1/auth/logout",
+                                "/api/v1/auth/forgot-password",
+                                "/api/v1/auth/reset-password",
+                                "/actuator/health")
                         .permitAll()
                         // Checked here so a non-Sys.Admin is refused before the request body is validated.
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/users/create-admin")
@@ -88,7 +94,12 @@ public class SecurityConfig {
 
                 // After the session's user is loaded, so limits can be per user.
                 .addFilterAfter(
-                        new RateLimitFilter(clientAddress, loginPerSecond, apiPerAddressPerMinute, apiPerUserPerMinute),
+                        new RateLimitFilter(
+                                clientAddress,
+                                loginPerSecond,
+                                apiPerAddressPerMinute,
+                                apiPerUserPerMinute,
+                                passwordResetPerMinute),
                         SecurityContextHolderFilter.class)
 
                 // CSRF defence (see CsrfHeaderFilter). Both run in the order added here.

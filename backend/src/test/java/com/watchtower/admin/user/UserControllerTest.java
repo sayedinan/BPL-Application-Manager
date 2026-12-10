@@ -37,7 +37,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(UserController.class)
 @AutoConfigureMockMvc(addFilters = false)
-@Import({GlobalExceptionHandler.class, UserUpdateService.class})
+@Import({GlobalExceptionHandler.class, UserUpdateService.class, com.watchtower.admin.auth.SessionRevoker.class})
 class UserControllerTest {
 
     @Autowired

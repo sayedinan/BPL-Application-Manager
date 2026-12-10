@@ -4,7 +4,7 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /** Rejects passwords that are easy to guess, on top of the character-class rule on the request. */
-final class PasswordPolicy {
+public final class PasswordPolicy {
 
     private static final Pattern WORD_SYMBOL_FEW_DIGITS = Pattern.compile("^[A-Za-z]+[^A-Za-z0-9]\\d{1,4}$");
     private static final Pattern COMMON_START = Pattern.compile(
@@ -13,7 +13,7 @@ final class PasswordPolicy {
     private PasswordPolicy() {}
 
     /** Returns why the password is too guessable, or null if it is acceptable. */
-    static String weakness(String password, String username) {
+    public static String weakness(String password, String username) {
         if (username != null
                 && !username.isBlank()
                 && password.toLowerCase(Locale.ROOT).contains(username.toLowerCase(Locale.ROOT))) {

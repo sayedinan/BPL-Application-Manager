@@ -61,7 +61,7 @@ class ApplicationBootTest {
         try (ConfigurableApplicationContext ctx = boot()) {
             JdbcTemplate jdbc = ctx.getBean(JdbcTemplate.class);
             assertEquals(
-                    4,
+                    5,
                     jdbc.queryForObject("select count(*) from flyway_schema_history where success = 1", Integer.class));
             assertEquals(1, jdbc.queryForObject("select count(*) from users where role = 'SYS_ADMIN'", Integer.class));
 
@@ -93,7 +93,7 @@ class ApplicationBootTest {
         try (ConfigurableApplicationContext ctx = boot()) {
             JdbcTemplate jdbc = ctx.getBean(JdbcTemplate.class);
             assertEquals(
-                    4,
+                    5,
                     jdbc.queryForObject("select count(*) from flyway_schema_history where success = 1", Integer.class),
                     "second boot must not apply any migration");
             assertEquals(

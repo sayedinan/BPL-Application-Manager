@@ -38,14 +38,20 @@ public final class TestApp implements AutoCloseable {
     private final String hostAndPort;
 
     public TestApp(Path dir) {
-        ctx = new SpringApplicationBuilder(WatchtowerApplication.class)
-                .run(
-                        "--spring.profiles.active=test",
-                        "--server.port=0",
-                        "--spring.datasource.url=jdbc:sqlite:"
-                                + dir.resolve("app.db").toAbsolutePath()
-                                + "?foreign_keys=on&busy_timeout=10000&journal_mode=WAL&transaction_mode=IMMEDIATE",
-                        "--spring.cors.allowed-origins=" + ORIGIN);
+        this(dir, new String[0]);
+    }
+
+    /** {@code extraArgs} are further command-line properties, such as {@code --rate-limit.login-per-second=2}. */
+    public TestApp(Path dir, String... extraArgs) {
+        java.util.List<String> args = new java.util.ArrayList<>(java.util.List.of(
+                "--spring.profiles.active=test",
+                "--server.port=0",
+                "--spring.datasource.url=jdbc:sqlite:"
+                        + dir.resolve("app.db").toAbsolutePath()
+                        + "?foreign_keys=on&busy_timeout=10000&journal_mode=WAL&transaction_mode=IMMEDIATE",
+                "--spring.cors.allowed-origins=" + ORIGIN));
+        args.addAll(java.util.List.of(extraArgs));
+        ctx = new SpringApplicationBuilder(WatchtowerApplication.class).run(args.toArray(new String[0]));
         hostAndPort = "localhost:" + ctx.getEnvironment().getProperty("local.server.port");
         ctx.getBean(JdbcTemplate.class)
                 .update(

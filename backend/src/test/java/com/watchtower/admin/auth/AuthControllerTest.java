@@ -96,6 +96,15 @@ class AuthControllerTest {
     @MockitoBean
     private com.watchtower.admin.websocket.LiveSocketRegistry liveSockets;
 
+    @MockitoBean
+    private com.watchtower.admin.auth.reset.PasswordResetService passwordResetService;
+
+    @MockitoBean
+    private SessionRevoker sessionRevoker;
+
+    @MockitoBean
+    private com.watchtower.admin.auth.reset.PasswordResetRequester passwordResetRequester;
+
     private static final String TEST_PASSWORD = "The-real-password1";
     private static final String TEST_HASH = new BCryptPasswordEncoder(10).encode(TEST_PASSWORD);
     private static final UUID ADMIN_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
@@ -703,5 +712,17 @@ class AuthControllerTest {
         } finally {
             SecurityContextHolder.clearContext();
         }
+    }
+
+    @Test
+    void forgotPassword_returnsFixedAnswer_andOnlyHandsTheInputToTheRequester() throws Exception {
+        mvc.perform(post("/api/v1/auth/forgot-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usernameOrEmail\":\"someone\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.startsWith("If the account exists")));
+
+        verify(passwordResetRequester).request("someone", "127.0.0.1");
+        verify(passwordResetService, never()).issue(anyString());
     }
 }

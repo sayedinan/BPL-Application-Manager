@@ -48,6 +48,8 @@ class AuditWriterActionGuardTest {
                 "DELETE_USER",
                 "RESET_PASSWORD",
                 "CHANGE_PASSWORD",
+                "PASSWORD_RESET_REQUEST",
+                "PASSWORD_RESET",
                 "LOGIN",
                 "LOGOUT",
                 "SHELLCHECK_UNAVAILABLE",

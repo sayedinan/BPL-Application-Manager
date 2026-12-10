@@ -23,7 +23,7 @@ import org.springframework.scheduling.annotation.Async;
  *
  * <p>A failure to send is logged and never thrown. The layout is in {@link EmailHtmlTemplate}.
  */
-public class EmailNotificationService implements Notifier {
+public class EmailNotificationService implements Notifier, PasswordResetMailer {
 
     private static final Logger log = LoggerFactory.getLogger(EmailNotificationService.class);
 
@@ -146,6 +146,26 @@ public class EmailNotificationService implements Notifier {
         Set<String> admins = recipientResolver.resolveAdminEmails();
         String html = EmailHtmlTemplate.render(true, subject, EmailHtmlTemplate.row("Details", body), null, null);
         sendToAll(admins, subject, html);
+    }
+
+    /** Sends one reset link to one address. The link holds the secret, so it is never logged. */
+    @Async
+    @Override
+    public void sendPasswordReset(String to, String username, String link) {
+        String subject = "Watchtower: reset your password";
+        String html = EmailHtmlTemplate.render(
+                false,
+                "Reset your Watchtower password",
+                EmailHtmlTemplate.row("User", username)
+                        + EmailHtmlTemplate.row("Expires", "in 30 minutes")
+                        // The template escapes its call-to-action, so the button is a row of its own.
+                        + "<tr><td colspan=\"2\" style=\"padding:14px 0 0 0;\"><a href=\""
+                        + EmailHtmlTemplate.escape(link)
+                        + "\" style=\"background:#1565c0;color:#ffffff;padding:10px 18px;border-radius:4px;"
+                        + "text-decoration:none;font-weight:bold;\">Choose a new password</a></td></tr>",
+                null,
+                null);
+        sendToAll(Set.of(to), subject, html);
     }
 
     // One message per recipient, so one bad address does not stop the others.

@@ -1,4 +1,9 @@
 spring:
+  task:
+    execution:
+      shutdown:
+        await-termination: true
+        await-termination-period: 10s
   application:
     name: watchtower
   profiles:
@@ -42,6 +47,10 @@ spring:
           connectiontimeout: 5000
           timeout: 3000
           writetimeout: 5000
+
+app:
+  # Base address of the web app, used in password reset links.
+  public-url: ${APP_PUBLIC_URL:https://localhost:8443}
 
 durbar:
   sms:
