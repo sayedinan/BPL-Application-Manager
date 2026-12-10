@@ -26,6 +26,8 @@ public class PasswordChangeRequiredFilter extends OncePerRequestFilter {
             "/api/v1/auth/me",
             "/api/v1/auth/change-password",
             "/api/v1/auth/logout",
+            "/api/v1/auth/forgot-password",
+            "/api/v1/auth/reset-password",
             "/actuator/health");
 
     private static final String REJECTION_BODY = """

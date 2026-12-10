@@ -42,7 +42,8 @@ class ForgotPasswordApiTest {
 
     @BeforeAll
     static void start() {
-        app = new TestApp(dir);
+        // The limit is per address and all tests share one, so it is lifted here and tested on its own app.
+        app = new TestApp(dir, "--rate-limit.password-reset-per-minute=1000");
     }
 
     @AfterAll
@@ -58,20 +59,24 @@ class ForgotPasswordApiTest {
         return "{\"token\":\"" + token + "\",\"newPassword\":\"" + password + "\"}";
     }
 
-    /** Registers a mock mail service for the duration of {@code body}, and returns what it was asked to send. */
-    private static List<String[]> withMailBean(ThrowingRunnable body) throws Exception {
+    /**
+     * Registers a mock mail service while {@code body} runs and waits for {@code expected} emails: the
+     * request is handled in the background, so the mail arrives after the answer.
+     */
+    private static List<String[]> withMailBean(int expected, ThrowingRunnable body) throws Exception {
         EmailNotificationService mail = mock(EmailNotificationService.class);
         DefaultListableBeanFactory factory = (DefaultListableBeanFactory) app.ctx.getBeanFactory();
         factory.registerSingleton("emailNotificationService", mail);
-        try {
-            body.run();
-        } finally {
-            factory.destroySingleton("emailNotificationService");
-        }
         ArgumentCaptor<String> to = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> user = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> link = ArgumentCaptor.forClass(String.class);
-        verify(mail, org.mockito.Mockito.atLeast(0)).sendPasswordReset(to.capture(), user.capture(), link.capture());
+        try {
+            body.run();
+            verify(mail, org.mockito.Mockito.timeout(5000).times(expected))
+                    .sendPasswordReset(to.capture(), user.capture(), link.capture());
+        } finally {
+            factory.destroySingleton("emailNotificationService");
+        }
         List<String[]> sent = new ArrayList<>();
         for (int i = 0; i < to.getAllValues().size(); i++) {
             sent.add(new String[] {
@@ -81,6 +86,11 @@ class ForgotPasswordApiTest {
             });
         }
         return sent;
+    }
+
+    private static void awaitTrue(java.util.function.BooleanSupplier condition) throws Exception {
+        long end = System.currentTimeMillis() + 5000;
+        while (!condition.getAsBoolean() && System.currentTimeMillis() < end) Thread.sleep(50);
     }
 
     private interface ThrowingRunnable {
@@ -119,7 +129,7 @@ class ForgotPasswordApiTest {
     void forgot_knownUser_sendsEmailWithFragmentLink() throws Exception {
         app.createUser("mailed", "USER", false);
 
-        List<String[]> sent = withMailBean(() -> app.send("POST", FORGOT, null, forgot("MAILED")));
+        List<String[]> sent = withMailBean(1, () -> app.send("POST", FORGOT, null, forgot("MAILED")));
 
         assertThat(sent).hasSize(1);
         assertThat(sent.get(0)[0]).isEqualTo("mailed@example.com");
@@ -137,6 +147,7 @@ class ForgotPasswordApiTest {
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).contains(FIXED);
+        awaitTrue(() -> output.getAll().contains("password reset email"));
         assertThat(output.getAll()).contains("WARN").contains("password reset email");
     }
 
@@ -144,9 +155,17 @@ class ForgotPasswordApiTest {
     void forgot_audited_withoutToken(CapturedOutput output) throws Exception {
         app.createUser("audited2", "USER", false);
 
-        List<String[]> sent = withMailBean(() -> {
+        List<String[]> sent = withMailBean(1, () -> {
             app.send("POST", FORGOT, null, forgot("Audited2"));
+            long unknownBefore = audit("PASSWORD_RESET_REQUEST").stream()
+                    .filter(e -> e.startsWith("(unknown user)"))
+                    .count();
             app.send("POST", FORGOT, null, forgot("typed-name-nobody"));
+            awaitTrue(() -> audit("PASSWORD_RESET_REQUEST").contains("audited2|USER|SUCCESS|{}")
+                    && audit("PASSWORD_RESET_REQUEST").stream()
+                                    .filter(e -> e.startsWith("(unknown user)"))
+                                    .count()
+                            > unknownBefore);
         });
         String token = tokenOf(sent.get(0)[2]);
 
@@ -162,7 +181,7 @@ class ForgotPasswordApiTest {
         String cookie = app.login("resetme");
         assertThat(app.send("GET", ME, cookie, null).statusCode()).isEqualTo(200);
 
-        List<String[]> sent = withMailBean(() -> app.send("POST", FORGOT, null, forgot("resetme")));
+        List<String[]> sent = withMailBean(1, () -> app.send("POST", FORGOT, null, forgot("resetme")));
         String token = tokenOf(sent.get(0)[2]);
 
         HttpResponse<String> response = app.send("POST", RESET, null, reset(token, NEW_PASSWORD));
@@ -190,7 +209,7 @@ class ForgotPasswordApiTest {
 
         // A weak password is also a 400, and the link stays usable.
         app.createUser("weakone", "USER", false);
-        List<String[]> sent = withMailBean(() -> app.send("POST", FORGOT, null, forgot("weakone")));
+        List<String[]> sent = withMailBean(1, () -> app.send("POST", FORGOT, null, forgot("weakone")));
         String token = tokenOf(sent.get(0)[2]);
         HttpResponse<String> weak = app.send("POST", RESET, null, reset(token, "Xx-weakone-9!"));
         assertThat(weak.statusCode()).isEqualTo(400);
@@ -201,7 +220,7 @@ class ForgotPasswordApiTest {
 
     @Test
     void forgot_overRateLimit_429() throws Exception {
-        try (TestApp limited = new TestApp(limitedDir, "--rate-limit.login-per-second=2")) {
+        try (TestApp limited = new TestApp(limitedDir, "--rate-limit.password-reset-per-minute=2")) {
             List<Integer> statuses = new ArrayList<>();
             for (int i = 0; i < 12; i++) {
                 statuses.add(limited.send("POST", FORGOT, null, forgot("u" + i)).statusCode());
@@ -223,5 +242,17 @@ class ForgotPasswordApiTest {
         // Like sign-in, they still need the CSRF header.
         assertThat(app.sendWithoutCsrfHeader("POST", FORGOT, null).statusCode()).isEqualTo(403);
         assertThat(app.sendWithoutCsrfHeader("POST", RESET, null).statusCode()).isEqualTo(403);
+    }
+
+    @Test
+    void reset_byUserWhoMustChangePassword_isNotBlocked() throws Exception {
+        app.createUser("mustchange", "USER", true);
+        String cookie = app.login("mustchange");
+        List<String[]> sent = withMailBean(1, () -> app.send("POST", FORGOT, cookie, forgot("mustchange")));
+        String token = tokenOf(sent.get(0)[2]);
+
+        HttpResponse<String> response = app.send("POST", RESET, cookie, reset(token, NEW_PASSWORD));
+
+        assertThat(response.statusCode()).isEqualTo(204);
     }
 }

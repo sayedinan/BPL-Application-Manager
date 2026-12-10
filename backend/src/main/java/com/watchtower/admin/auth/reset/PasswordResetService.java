@@ -23,8 +23,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class PasswordResetService {
 
     static final Duration TOKEN_LIFETIME = Duration.ofMinutes(30);
+    static final Duration COOLDOWN = Duration.ofSeconds(60);
 
-    public record IssuedReset(String username, String email, String rawToken) {}
+    public record IssuedReset(String username, String email, String rawToken) {
+        /** Without the token, so it cannot reach a log line by accident. */
+        @Override
+        public String toString() {
+            return "IssuedReset[username=" + username + "]";
+        }
+    }
 
     private final SecureRandom random = new SecureRandom();
     private final PasswordResetTokenRepository tokens;
@@ -40,7 +47,10 @@ public class PasswordResetService {
         this.clock = clock;
     }
 
-    /** Empty if there is no such user, the user has no email, or the email is shared by several users. */
+    /**
+     * Empty if there is no such user, the user has no email, the email is shared by several users, or a link
+     * was issued for the user in the last 60 seconds.
+     */
     @Transactional
     public Optional<IssuedReset> issue(String usernameOrEmail) {
         if (usernameOrEmail == null || usernameOrEmail.isBlank()) {
@@ -68,7 +78,17 @@ public class PasswordResetService {
         User user = found.get();
 
         Instant now = clock.instant();
-        for (PasswordResetToken old : tokens.findByUserIdAndUsedAtIsNull(user.getId())) {
+        List<PasswordResetToken> open = tokens.findByUserIdAndUsedAtIsNull(user.getId());
+        // A request made just after another one does nothing: no new link, and the earlier one stays valid.
+        // This stops one account from being flooded with emails.
+        Instant cooldownStart = now.minus(COOLDOWN);
+        boolean tooSoon = open.stream()
+                .anyMatch(
+                        t -> now.isBefore(t.getExpiresAt()) && t.getCreatedAt().isAfter(cooldownStart));
+        if (tooSoon) {
+            return Optional.empty();
+        }
+        for (PasswordResetToken old : open) {
             old.setUsedAt(now);
             tokens.save(old);
         }
@@ -80,6 +100,7 @@ public class PasswordResetService {
         PasswordResetToken token = new PasswordResetToken();
         token.setUserId(user.getId());
         token.setTokenHash(sha256Hex(raw));
+        token.setCreatedAt(now);
         token.setExpiresAt(now.plus(TOKEN_LIFETIME));
         tokens.save(token);
         return Optional.of(new IssuedReset(user.getUsername(), user.getEmail(), raw));

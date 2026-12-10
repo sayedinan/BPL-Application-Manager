@@ -144,9 +144,39 @@ class PasswordResetServiceTest {
     void issue_twice_oldTokenRejected() {
         user("twice", "t@example.com");
         String first = service.issue("twice").orElseThrow().rawToken();
+        clock.now = clock.now.plusSeconds(61);
         String second = service.issue("twice").orElseThrow().rawToken();
         assertThrows(InvalidResetTokenException.class, () -> service.consume(first, STRONG));
         assertEquals("twice", service.consume(second, STRONG));
+    }
+
+    @Test
+    void issue_within60Seconds_isSilentlyEmpty_andFirstTokenStillWorks() {
+        user("cool", "c@example.com");
+        String first = service.issue("cool").orElseThrow().rawToken();
+        clock.now = clock.now.plusSeconds(59);
+
+        assertTrue(service.issue("cool").isEmpty());
+
+        assertEquals("cool", service.consume(first, STRONG));
+    }
+
+    @Test
+    void issue_after61Seconds_issuesNewAndCancelsOld() {
+        user("cool2", "c2@example.com");
+        String first = service.issue("cool2").orElseThrow().rawToken();
+        clock.now = clock.now.plusSeconds(61);
+
+        String second = service.issue("cool2").orElseThrow().rawToken();
+
+        assertThrows(InvalidResetTokenException.class, () -> service.consume(first, STRONG));
+        assertEquals("cool2", service.consume(second, STRONG));
+    }
+
+    @Test
+    void issuedReset_toString_omitsTheToken() {
+        var issued = new PasswordResetService.IssuedReset("u", "u@example.com", "secret-raw-token");
+        assertTrue(!issued.toString().contains("secret-raw-token"));
     }
 
     @Test

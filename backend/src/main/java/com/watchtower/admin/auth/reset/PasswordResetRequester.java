@@ -1,0 +1,80 @@
+package com.watchtower.admin.auth.reset;
+
+import com.watchtower.admin.audit.AuditWriter;
+import com.watchtower.admin.notification.EmailNotificationService;
+import com.watchtower.admin.user.User;
+import com.watchtower.admin.user.UserRepository;
+import java.util.Map;
+import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Component;
+
+/**
+ * Does all the work of a forgot-password request in the background, so the time the caller waits is the
+ * same for every input. Neither the typed text, the token nor the link is logged or audited.
+ */
+@Component
+public class PasswordResetRequester {
+
+    private static final Logger log = LoggerFactory.getLogger(PasswordResetRequester.class);
+
+    private final PasswordResetService service;
+    private final UserRepository users;
+    private final AuditWriter auditWriter;
+    private final ObjectProvider<EmailNotificationService> emailService;
+    private final String publicUrl;
+
+    public PasswordResetRequester(
+            PasswordResetService service,
+            UserRepository users,
+            AuditWriter auditWriter,
+            ObjectProvider<EmailNotificationService> emailService,
+            @Value("${app.public-url:https://localhost:8443}") String publicUrl) {
+        this.service = service;
+        this.users = users;
+        this.auditWriter = auditWriter;
+        this.emailService = emailService;
+        this.publicUrl = publicUrl.endsWith("/") ? publicUrl.substring(0, publicUrl.length() - 1) : publicUrl;
+    }
+
+    @Async
+    public void request(String usernameOrEmail) {
+        try {
+            Optional<PasswordResetService.IssuedReset> issued = service.issue(usernameOrEmail);
+            if (issued.isEmpty()) {
+                audit("(unknown user)", "UNKNOWN", null, "FAILURE", "failed PASSWORD_RESET_REQUEST (unknown user)");
+                return;
+            }
+            PasswordResetService.IssuedReset reset = issued.get();
+            EmailNotificationService mail = emailService.getIfAvailable();
+            if (mail == null) {
+                log.warn("Password reset requested but email is not configured; no password reset email was sent");
+            } else {
+                mail.sendPasswordReset(
+                        reset.email(), reset.username(), publicUrl + "/reset-password#token=" + reset.rawToken());
+            }
+            // The canonical name from the service, never the typed text.
+            User target = users.findByUsername(reset.username()).orElse(null);
+            audit(
+                    reset.username(),
+                    target == null ? "UNKNOWN" : target.getRole(),
+                    target == null ? null : target.getId(),
+                    "SUCCESS",
+                    "PASSWORD_RESET_REQUEST (user='" + reset.username() + "')");
+        } catch (RuntimeException e) {
+            // Nobody is waiting for the answer; the message names no input.
+            log.error("Password reset request failed", e);
+        }
+    }
+
+    private void audit(String actor, String role, java.util.UUID targetUserId, String result, String what) {
+        AuditWriter.bestEffort(
+                what,
+                () -> auditWriter.write(
+                        "PASSWORD_RESET_REQUEST", actor, role, null, null, targetUserId, Map.of(), result));
+    }
+}

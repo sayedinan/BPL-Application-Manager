@@ -35,7 +35,7 @@ public class PasswordResetToken {
 
     @PrePersist
     void onCreate() {
-        this.createdAt = Instant.now();
+        if (createdAt == null) createdAt = Instant.now();
     }
 
     public Long getId() {
@@ -72,6 +72,10 @@ public class PasswordResetToken {
 
     public void setUsedAt(Instant usedAt) {
         this.usedAt = usedAt;
+    }
+
+    public void setCreatedAt(Instant createdAt) {
+        this.createdAt = createdAt;
     }
 
     public Instant getCreatedAt() {

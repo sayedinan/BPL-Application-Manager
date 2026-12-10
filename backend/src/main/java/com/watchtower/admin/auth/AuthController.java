@@ -8,9 +8,9 @@ import com.watchtower.admin.auth.dto.LoginResponse;
 import com.watchtower.admin.auth.dto.MeResponse;
 import com.watchtower.admin.auth.dto.ResetPasswordRequest;
 import com.watchtower.admin.auth.reset.InvalidResetTokenException;
+import com.watchtower.admin.auth.reset.PasswordResetRequester;
 import com.watchtower.admin.auth.reset.PasswordResetService;
 import com.watchtower.admin.common.InvalidCredentialsException;
-import com.watchtower.admin.notification.EmailNotificationService;
 import com.watchtower.admin.ratelimit.LoginAttemptLimiter;
 import com.watchtower.admin.user.User;
 import com.watchtower.admin.user.UserApplicationAssignmentRepository;
@@ -27,8 +27,6 @@ import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -78,8 +76,7 @@ public class AuthController {
     private final PasswordChange passwordChange;
     private final PasswordResetService passwordResetService;
     private final SessionRevoker sessionRevoker;
-    private final ObjectProvider<EmailNotificationService> emailService;
-    private final String publicUrl;
+    private final PasswordResetRequester passwordResetRequester;
 
     public AuthController(
             UserApplicationAssignmentRepository assignmentRepository,
@@ -92,12 +89,10 @@ public class AuthController {
             LiveSocketRegistry liveSockets,
             PasswordResetService passwordResetService,
             SessionRevoker sessionRevoker,
-            ObjectProvider<EmailNotificationService> emailService,
-            @Value("${app.public-url:https://localhost:8443}") String publicUrl) {
+            PasswordResetRequester passwordResetRequester) {
         this.passwordResetService = passwordResetService;
         this.sessionRevoker = sessionRevoker;
-        this.emailService = emailService;
-        this.publicUrl = publicUrl.endsWith("/") ? publicUrl.substring(0, publicUrl.length() - 1) : publicUrl;
+        this.passwordResetRequester = passwordResetRequester;
         this.liveSockets = liveSockets;
         this.attemptLimiter = attemptLimiter;
         this.assignmentRepository = assignmentRepository;
@@ -202,35 +197,8 @@ public class AuthController {
     @PostMapping("/forgot-password")
     public ResponseEntity<Map<String, String>> forgotPassword(
             @Valid @RequestBody ForgotPasswordRequest request, HttpServletRequest httpRequest) {
-        Optional<PasswordResetService.IssuedReset> issued = passwordResetService.issue(request.usernameOrEmail());
-        if (issued.isPresent()) {
-            PasswordResetService.IssuedReset reset = issued.get();
-            EmailNotificationService mail = emailService.getIfAvailable();
-            if (mail == null) {
-                log.warn("Password reset requested but email is not configured; no password reset email was sent");
-            } else {
-                mail.sendPasswordReset(
-                        reset.email(), reset.username(), publicUrl + "/reset-password#token=" + reset.rawToken());
-            }
-            User target = userRepository.findByUsername(reset.username()).orElse(null);
-            audit(
-                    "PASSWORD_RESET_REQUEST",
-                    reset.username(),
-                    target == null ? "UNKNOWN" : target.getRole(),
-                    target == null ? null : target.getId(),
-                    "SUCCESS",
-                    httpRequest,
-                    "PASSWORD_RESET_REQUEST (user='" + reset.username() + "')");
-        } else {
-            audit(
-                    "PASSWORD_RESET_REQUEST",
-                    "(unknown user)",
-                    "UNKNOWN",
-                    null,
-                    "FAILURE",
-                    httpRequest,
-                    "failed PASSWORD_RESET_REQUEST (unknown user)");
-        }
+        // Everything else happens in the background, so the answer and its timing are the same for every input.
+        passwordResetRequester.request(request.usernameOrEmail());
         return ResponseEntity.ok(Map.of("message", FORGOT_PASSWORD_ANSWER));
     }
 
@@ -253,7 +221,12 @@ public class AuthController {
             throw e;
         }
         // Only the name the service returned is used from here on.
-        sessionRevoker.revoke(username);
+        try {
+            sessionRevoker.revoke(username);
+        } catch (RuntimeException e) {
+            // The password is already changed, so the request succeeded; an Admin can end the sessions.
+            log.error("Password reset for user '{}' done, but ending the user's sessions failed", username, e);
+        }
         log.info("Password reset for user '{}'", username);
         User target = userRepository.findByUsername(username).orElse(null);
         audit(

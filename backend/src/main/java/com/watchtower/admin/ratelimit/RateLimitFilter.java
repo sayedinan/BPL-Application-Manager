@@ -31,13 +31,19 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private final ClientAddress clientAddress;
     private final RateLimiter loginByAddress;
+    private final RateLimiter resetByAddress;
     private final RateLimiter apiByAddress;
     private final RateLimiter apiByUser;
 
     public RateLimitFilter(
-            ClientAddress clientAddress, int loginPerSecond, int apiPerAddressPerMinute, int apiPerUserPerMinute) {
+            ClientAddress clientAddress,
+            int loginPerSecond,
+            int apiPerAddressPerMinute,
+            int apiPerUserPerMinute,
+            int passwordResetPerMinute) {
         this.clientAddress = clientAddress;
         this.loginByAddress = new RateLimiter(loginPerSecond, Duration.ofSeconds(1));
+        this.resetByAddress = new RateLimiter(passwordResetPerMinute, Duration.ofMinutes(1));
         this.apiByAddress = new RateLimiter(apiPerAddressPerMinute, Duration.ofMinutes(1));
         this.apiByUser = new RateLimiter(apiPerUserPerMinute, Duration.ofMinutes(1));
     }
@@ -53,8 +59,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
         String address = clientAddress.of(request);
         long wait = apiByAddress.tryAcquire(address);
         String path = path(request);
-        if (wait == 0 && (path.startsWith(LOGIN_PATH) || path.startsWith(FORGOT_PATH) || path.startsWith(RESET_PATH))) {
+        if (wait == 0 && path.startsWith(LOGIN_PATH)) {
             wait = loginByAddress.tryAcquire(address);
+        }
+        // Its own bucket: spam here must not lock the same address out of signing in.
+        if (wait == 0 && (path.startsWith(FORGOT_PATH) || path.startsWith(RESET_PATH))) {
+            wait = resetByAddress.tryAcquire(address);
         }
         if (wait == 0) {
             Authentication auth = SecurityContextHolder.getContext().getAuthentication();
