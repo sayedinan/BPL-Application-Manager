@@ -87,6 +87,19 @@ describe('apiFetch — 401 handling', () => {
     expect((caught as ApiError).status).toBe(401);
     expect((caught as ApiError).code).toBe('INVALID_CREDENTIALS');
   });
+
+  it.each(['/forgot-password', '/reset-password'])(
+    'does NOT redirect a signed-out visitor away from %s',
+    async (pathname) => {
+      window.location.pathname = pathname;
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 401 }));
+
+      await expect(apiFetch('/auth/me')).rejects.toBeInstanceOf(ApiError);
+
+      expect(assignMock).not.toHaveBeenCalled();
+      window.location.pathname = '/something';
+    },
+  );
 });
 
 describe('apiFetch — non-401 error handling', () => {

@@ -23,6 +23,9 @@
 
 const API_BASE = '/api/v1';
 const LOGIN_PATH = '/login';
+// Pages a signed-out visitor must be able to stay on. The reset
+// link in the email lands on /reset-password with no session.
+const PUBLIC_PATHS = new Set([LOGIN_PATH, '/forgot-password', '/reset-password']);
 
 /** The server refuses state-changing requests without this (CSRF defence). */
 export const CSRF_HEADERS = { 'X-WATCHTOWER-CSRF': '1' } as const;
@@ -80,7 +83,7 @@ function redirectToLogin(): void {
   // out in the skill ("Do NOT allow any page other than the
   // change-password screen to render while mustChangePassword =
   // true" — same spirit: trust the server, not client memory).
-  if (typeof window !== 'undefined' && window.location.pathname !== LOGIN_PATH) {
+  if (typeof window !== 'undefined' && !PUBLIC_PATHS.has(window.location.pathname)) {
     window.location.assign(LOGIN_PATH);
   }
 }
