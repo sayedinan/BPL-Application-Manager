@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.watchtower.admin.user.User;
 import com.watchtower.admin.user.UserRepository;
+import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -21,6 +22,7 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -60,11 +62,6 @@ class PasswordResetServiceTest {
         }
 
         @Bean
-        Clock clock(MutableClock c) {
-            return c;
-        }
-
-        @Bean
         BCryptPasswordEncoder encoder() {
             return new BCryptPasswordEncoder(4);
         }
@@ -81,6 +78,12 @@ class PasswordResetServiceTest {
 
     @Autowired
     MutableClock clock;
+
+    @Autowired
+    EntityManager em;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     @Autowired
     BCryptPasswordEncoder encoder;
@@ -152,6 +155,8 @@ class PasswordResetServiceTest {
         String raw = service.issue("valid").orElseThrow().rawToken();
 
         assertEquals("valid", service.consume(raw, STRONG));
+        em.flush();
+        em.clear();
 
         User u = users.findByUsername("valid").orElseThrow();
         assertTrue(encoder.matches(STRONG, u.getPasswordHash()));
@@ -181,12 +186,50 @@ class PasswordResetServiceTest {
     void consume_weakPassword_throwsAndTokenStillUsable() {
         user("weakling", "w@example.com");
         String raw = service.issue("weakling").orElseThrow().rawToken();
+        String hashBefore = users.findByUsername("weakling").orElseThrow().getPasswordHash();
         assertThrows(WeakPasswordException.class, () -> service.consume(raw, "Password-12345"));
+        em.flush();
+        em.clear();
+        assertEquals(hashBefore, users.findByUsername("weakling").orElseThrow().getPasswordHash());
         assertEquals("weakling", service.consume(raw, STRONG));
     }
 
     @Test
     void consume_unknownToken_throwsInvalid() {
         assertThrows(InvalidResetTokenException.class, () -> service.consume("nope", STRONG));
+    }
+
+    @Test
+    void consume_exactlyAt30Minutes_throwsInvalid() {
+        user("edge1", "e1@example.com");
+        String raw = service.issue("edge1").orElseThrow().rawToken();
+        clock.now = clock.now.plus(Duration.ofMinutes(30));
+        assertThrows(InvalidResetTokenException.class, () -> service.consume(raw, STRONG));
+    }
+
+    @Test
+    void consume_at29m59s_succeeds() {
+        user("edge2", "e2@example.com");
+        String raw = service.issue("edge2").orElseThrow().rawToken();
+        clock.now = clock.now.plus(Duration.ofMinutes(29).plusSeconds(59));
+        assertEquals("edge2", service.consume(raw, STRONG));
+    }
+
+    @Test
+    void consume_nullOrBlankToken_throwsInvalid() {
+        assertThrows(InvalidResetTokenException.class, () -> service.consume(null, STRONG));
+        assertThrows(InvalidResetTokenException.class, () -> service.consume("  ", STRONG));
+    }
+
+    @Test
+    void issue_caseDuplicateUsernames_exactCaseWinsElseEmpty() {
+        // Legacy data: V2 triggers only block new clashes, so drop the insert trigger to build the pair.
+        jdbc.execute("DROP TRIGGER users_username_nocase_insert");
+        user("Admin", "upper@example.com");
+        user("admin", "lower@example.com");
+
+        assertTrue(service.issue("ADMIN").isEmpty());
+        assertEquals("upper@example.com", service.issue("Admin").orElseThrow().email());
+        assertEquals("lower@example.com", service.issue("admin").orElseThrow().email());
     }
 }

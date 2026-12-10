@@ -47,8 +47,14 @@ public class PasswordResetService {
             return Optional.empty();
         }
         String input = usernameOrEmail.trim();
-        Optional<User> found = users.findByUsernameIgnoreCase(input);
-        if (found.isEmpty()) {
+        // Legacy data may hold names that differ only in case: an exact match wins, else it must be unique.
+        List<User> byName = users.findAllByUsernameIgnoreCase(input);
+        Optional<User> found =
+                byName.stream().filter(u -> u.getUsername().equals(input)).findFirst();
+        if (found.isEmpty() && byName.size() == 1) {
+            found = Optional.of(byName.get(0));
+        }
+        if (found.isEmpty() && byName.isEmpty()) {
             List<User> byEmail = users.findAllByEmailIgnoreCase(input);
             if (byEmail.size() == 1) {
                 found = Optional.of(byEmail.get(0));
@@ -82,6 +88,9 @@ public class PasswordResetService {
     /**
      * Sets the new password and marks the token used.
      *
+     * <p>{@code noRollbackFor} keeps a weak-password rejection from marking a joining outer
+     * transaction rollback-only; nothing has been written by then.
+     *
      * @return the username
      * @throws InvalidResetTokenException unknown, used or expired token
      * @throws WeakPasswordException the password fails the policy; the token stays usable
@@ -91,6 +100,7 @@ public class PasswordResetService {
         if (rawToken == null || rawToken.isBlank()) {
             throw new InvalidResetTokenException();
         }
+        // Double use is safe because SQLite runs with transaction_mode=IMMEDIATE (JDBC URL): writers serialize.
         Instant now = clock.instant();
         PasswordResetToken token = tokens.findByTokenHash(sha256Hex(rawToken))
                 .filter(t -> t.getUsedAt() == null && now.isBefore(t.getExpiresAt()))
