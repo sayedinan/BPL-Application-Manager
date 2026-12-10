@@ -92,6 +92,7 @@ Set these as environment variables. Never commit real values.
 | `SSH_CIPHER_KEY` | always, 32+ characters | The backend does not start. Tests also refuse to run |
 | `DB_PATH` | required in production | Local default is `./data/watchtower.db` |
 | `CORS_ORIGIN` | production (Compose needs it) | The address users open in the browser, such as `https://host:8443`. It is also the only page address the live connection accepts. A local run without it accepts only `http://localhost:5173`, so open the frontend on that port |
+| `APP_PUBLIC_URL` | production (Compose passes it) | The same address as `CORS_ORIGIN`, such as `https://host:8443`. Password reset emails link to `<APP_PUBLIC_URL>/reset-password`. Without it the link points to `https://localhost:8443` |
 | `SERVER_PORT` | no | Local default 8080; Compose sets 8080 |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | no | No email is sent, **and no SMS either** (next row). See the health check note below |
 | `SMS_USER_ID`, `SMS_PASSWORD`, `SMS_BASE_URL` | no | No SMS is sent. **SMS also needs `MAIL_USERNAME`:** with SMS settings alone, no SMS alert is sent. `docker-compose.yml` does not pass `SMS_BASE_URL` to the container |
