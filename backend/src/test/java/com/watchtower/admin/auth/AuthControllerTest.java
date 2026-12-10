@@ -722,7 +722,7 @@ class AuthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.startsWith("If the account exists")));
 
-        verify(passwordResetRequester).request("someone");
+        verify(passwordResetRequester).request("someone", "127.0.0.1");
         verify(passwordResetService, never()).issue(anyString());
     }
 }

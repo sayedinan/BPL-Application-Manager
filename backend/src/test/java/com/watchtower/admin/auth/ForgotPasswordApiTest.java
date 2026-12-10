@@ -14,7 +14,6 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -32,23 +31,38 @@ class ForgotPasswordApiTest {
             + "Otherwise, ask an admin to reset your password.";
     private static final String NEW_PASSWORD = "Quite-New-Secret-7!x";
 
-    @TempDir
+    // Not @TempDir: on Windows the database file can stay locked for a moment after the app closes when the
+    // whole suite is busy, and JUnit then fails the class. Cleaning up is best effort here.
     static Path dir;
-
-    @TempDir
     static Path limitedDir;
 
     private static TestApp app;
 
     @BeforeAll
-    static void start() {
+    static void start() throws java.io.IOException {
+        dir = java.nio.file.Files.createTempDirectory("forgot-password-");
+        limitedDir = java.nio.file.Files.createTempDirectory("forgot-password-limited-");
         // The limit is per address and all tests share one, so it is lifted here and tested on its own app.
         app = new TestApp(dir, "--rate-limit.password-reset-per-minute=1000");
     }
 
     @AfterAll
-    static void stop() {
+    static void stop() throws Exception {
+        drainBackgroundWork(app);
         app.close();
+        for (Path d : List.of(dir, limitedDir)) {
+            try (var files = java.nio.file.Files.walk(d)) {
+                files.sorted(java.util.Comparator.reverseOrder())
+                        .forEach(f -> f.toFile().delete());
+            }
+        }
+    }
+
+    /** Forgot-password work runs in the background; it must be finished before the database file is closed. */
+    private static void drainBackgroundWork(TestApp target) throws Exception {
+        var executor = target.ctx.getBean(org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor.class);
+        executor.shutdown();
+        executor.getThreadPoolExecutor().awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS);
     }
 
     private static String forgot(String who) {
@@ -99,6 +113,13 @@ class ForgotPasswordApiTest {
 
     private static String tokenOf(String link) {
         return link.substring(link.indexOf("#token=") + "#token=".length());
+    }
+
+    /** The stored source address of every entry of this action. */
+    private static List<String> sourceAddresses(String action) {
+        return app.ctx
+                .getBean(JdbcTemplate.class)
+                .query("select source_ip from audit_logs where action_type = ?", (rs, n) -> rs.getString(1), action);
     }
 
     private static List<String> audit(String action) {
@@ -171,6 +192,12 @@ class ForgotPasswordApiTest {
 
         assertThat(audit("PASSWORD_RESET_REQUEST"))
                 .contains("audited2|USER|SUCCESS|{}", "(unknown user)|UNKNOWN|FAILURE|{}");
+        // Known and unknown account alike carry the caller's address (the test client is on this machine).
+        assertThat(sourceAddresses("PASSWORD_RESET_REQUEST"))
+                .isNotEmpty()
+                .allMatch(ip -> ip != null
+                        && java.util.Set.of("127.0.0.1", "0:0:0:0:0:0:0:1", "::1")
+                                .contains(ip));
         assertThat(audit("PASSWORD_RESET_REQUEST")).noneMatch(e -> e.contains(token) || e.contains("typed-name"));
         assertThat(output.getAll()).doesNotContain(token);
     }

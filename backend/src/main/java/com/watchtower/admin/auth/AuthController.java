@@ -11,6 +11,7 @@ import com.watchtower.admin.auth.reset.InvalidResetTokenException;
 import com.watchtower.admin.auth.reset.PasswordResetRequester;
 import com.watchtower.admin.auth.reset.PasswordResetService;
 import com.watchtower.admin.common.InvalidCredentialsException;
+import com.watchtower.admin.ratelimit.ClientAddress;
 import com.watchtower.admin.ratelimit.LoginAttemptLimiter;
 import com.watchtower.admin.user.User;
 import com.watchtower.admin.user.UserApplicationAssignmentRepository;
@@ -77,6 +78,7 @@ public class AuthController {
     private final PasswordResetService passwordResetService;
     private final SessionRevoker sessionRevoker;
     private final PasswordResetRequester passwordResetRequester;
+    private final ClientAddress clientAddress;
 
     public AuthController(
             UserApplicationAssignmentRepository assignmentRepository,
@@ -89,7 +91,9 @@ public class AuthController {
             LiveSocketRegistry liveSockets,
             PasswordResetService passwordResetService,
             SessionRevoker sessionRevoker,
-            PasswordResetRequester passwordResetRequester) {
+            PasswordResetRequester passwordResetRequester,
+            ClientAddress clientAddress) {
+        this.clientAddress = clientAddress;
         this.passwordResetService = passwordResetService;
         this.sessionRevoker = sessionRevoker;
         this.passwordResetRequester = passwordResetRequester;
@@ -198,7 +202,7 @@ public class AuthController {
     public ResponseEntity<Map<String, String>> forgotPassword(
             @Valid @RequestBody ForgotPasswordRequest request, HttpServletRequest httpRequest) {
         // Everything else happens in the background, so the answer and its timing are the same for every input.
-        passwordResetRequester.request(request.usernameOrEmail());
+        passwordResetRequester.request(request.usernameOrEmail(), clientAddress.of(httpRequest));
         return ResponseEntity.ok(Map.of("message", FORGOT_PASSWORD_ANSWER));
     }
 

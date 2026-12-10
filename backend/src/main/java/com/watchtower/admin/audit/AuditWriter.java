@@ -120,6 +120,31 @@ public class AuditWriter {
                 null);
     }
 
+    /** For work done after the request has gone: the caller read the address from the request earlier. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void writeWithAddress(
+            String actionType,
+            String actorUsername,
+            String actorRole,
+            Long targetAppId,
+            String targetAppName,
+            UUID targetUserId,
+            Map<String, Object> detail,
+            String result,
+            String sourceIp) {
+        insert(
+                Instant.now(),
+                actionType,
+                actorUsername,
+                actorRole,
+                targetAppId,
+                targetAppName,
+                targetUserId,
+                detail,
+                result,
+                sourceIp);
+    }
+
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void write(
             String actionType,

@@ -42,11 +42,18 @@ public class PasswordResetRequester {
     }
 
     @Async
-    public void request(String usernameOrEmail) {
+    /** @param sourceAddress read from the request by the caller, because the request is gone by now */
+    public void request(String usernameOrEmail, String sourceAddress) {
         try {
             Optional<PasswordResetService.IssuedReset> issued = service.issue(usernameOrEmail);
             if (issued.isEmpty()) {
-                audit("(unknown user)", "UNKNOWN", null, "FAILURE", "failed PASSWORD_RESET_REQUEST (unknown user)");
+                audit(
+                        "(unknown user)",
+                        "UNKNOWN",
+                        null,
+                        "FAILURE",
+                        sourceAddress,
+                        "failed PASSWORD_RESET_REQUEST (unknown user)");
                 return;
             }
             PasswordResetService.IssuedReset reset = issued.get();
@@ -64,6 +71,7 @@ public class PasswordResetRequester {
                     target == null ? "UNKNOWN" : target.getRole(),
                     target == null ? null : target.getId(),
                     "SUCCESS",
+                    sourceAddress,
                     "PASSWORD_RESET_REQUEST (user='" + reset.username() + "')");
         } catch (RuntimeException e) {
             // Nobody is waiting for the answer; the message names no input.
@@ -71,10 +79,19 @@ public class PasswordResetRequester {
         }
     }
 
-    private void audit(String actor, String role, java.util.UUID targetUserId, String result, String what) {
+    private void audit(
+            String actor, String role, java.util.UUID targetUserId, String result, String sourceAddress, String what) {
         AuditWriter.bestEffort(
                 what,
-                () -> auditWriter.write(
-                        "PASSWORD_RESET_REQUEST", actor, role, null, null, targetUserId, Map.of(), result));
+                () -> auditWriter.writeWithAddress(
+                        "PASSWORD_RESET_REQUEST",
+                        actor,
+                        role,
+                        null,
+                        null,
+                        targetUserId,
+                        Map.of(),
+                        result,
+                        sourceAddress));
     }
 }

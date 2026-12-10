@@ -49,11 +49,11 @@ class PasswordResetRequesterTest {
                 .thenReturn(Optional.of(new PasswordResetService.IssuedReset("inan", "i@example.com", "tok123")));
         when(users.findByUsername("inan")).thenReturn(Optional.of(user()));
 
-        requester.request("INAN");
+        requester.request("INAN", "203.0.113.5");
 
         verify(mail).sendPasswordReset("i@example.com", "inan", "https://app.example/reset-password#token=tok123");
         verify(audit)
-                .write(
+                .writeWithAddress(
                         eq("PASSWORD_RESET_REQUEST"),
                         eq("inan"),
                         eq("USER"),
@@ -61,18 +61,19 @@ class PasswordResetRequesterTest {
                         any(),
                         any(),
                         argThat(d -> !d.toString().contains("tok123")),
-                        eq("SUCCESS"));
+                        eq("SUCCESS"),
+                        eq("203.0.113.5"));
     }
 
     @Test
     void unknownUser_auditsUnknownUser_andSendsNothing() {
         when(service.issue("ghost")).thenReturn(Optional.empty());
 
-        requester.request("ghost");
+        requester.request("ghost", "203.0.113.5");
 
         verify(mail, never()).sendPasswordReset(any(), any(), any());
         verify(audit)
-                .write(
+                .writeWithAddress(
                         eq("PASSWORD_RESET_REQUEST"),
                         eq("(unknown user)"),
                         eq("UNKNOWN"),
@@ -80,7 +81,8 @@ class PasswordResetRequesterTest {
                         any(),
                         any(),
                         any(),
-                        eq("FAILURE"));
+                        eq("FAILURE"),
+                        eq("203.0.113.5"));
     }
 
     @Test
@@ -89,7 +91,7 @@ class PasswordResetRequesterTest {
         when(service.issue("inan"))
                 .thenReturn(Optional.of(new PasswordResetService.IssuedReset("inan", "i@example.com", "tok")));
 
-        requester.request("inan");
+        requester.request("inan", "203.0.113.5");
 
         verify(mail, never()).sendPasswordReset(any(), any(), any());
     }
