@@ -2,6 +2,7 @@ package com.watchtower.admin.user;
 
 import com.watchtower.admin.accountDeletion.AccountDeletionGuard;
 import com.watchtower.admin.audit.AuditWriter;
+import com.watchtower.admin.auth.SessionRevoker;
 import com.watchtower.admin.common.AdminCeilingException;
 import com.watchtower.admin.common.DuplicateNameException;
 import com.watchtower.admin.common.InvalidCredentialsException;
@@ -15,7 +16,6 @@ import com.watchtower.admin.websocket.WebSocketConnection;
 import com.watchtower.admin.websocket.WebSocketConnectionRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -30,7 +30,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -61,7 +60,7 @@ public class UserController {
 
     private static final Logger log = LoggerFactory.getLogger(UserController.class);
 
-    private final FindByIndexNameSessionRepository<?> sessionRepository;
+    private final SessionRevoker sessionRevoker;
     private final AuditWriter auditWriter;
     private final BCryptPasswordEncoder encoder;
     private final UserRepository userRepository;
@@ -71,7 +70,7 @@ public class UserController {
     private final LiveSocketRegistry liveSockets;
 
     public UserController(
-            FindByIndexNameSessionRepository<?> sessionRepository,
+            SessionRevoker sessionRevoker,
             BCryptPasswordEncoder encoder,
             AuditWriter auditWriter,
             UserRepository userRepository,
@@ -82,7 +81,7 @@ public class UserController {
         this.liveSockets = liveSockets;
         this.userUpdateService = userUpdateService;
         this.connectionRepository = connectionRepository;
-        this.sessionRepository = sessionRepository;
+        this.sessionRevoker = sessionRevoker;
         this.encoder = encoder;
         this.auditWriter = auditWriter;
         this.userRepository = userRepository;
@@ -172,14 +171,6 @@ public class UserController {
         return ResponseEntity.ok(new CreateUserResponse(newId, username, role, temporaryPassword));
     }
 
-    /** Deletes every live session whose principal is {@code username}. No-op for null. */
-    private void revokeSessions(String username) {
-        if (username == null) return;
-        new ArrayList<>(sessionRepository.findByPrincipalName(username).keySet())
-                .forEach(sessionRepository::deleteById);
-        liveSockets.closeForUser(username);
-    }
-
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN') or hasRole('SYS_ADMIN')")
     public ResponseEntity<Void> deleteUser(@PathVariable UUID id, HttpServletRequest httpRequest) {
@@ -194,7 +185,7 @@ public class UserController {
 
         // Kill live sessions so a deleted user's cookie can't authenticate as a
         // new user later created with the same username.
-        revokeSessions(deletedUsername);
+        sessionRevoker.revoke(deletedUsername);
 
         AuditWriter.bestEffort("DELETE_USER (user id=" + id + ")", () -> {
             audit(
@@ -231,7 +222,7 @@ public class UserController {
 
         // Sign the user out everywhere: a "remember me" session would otherwise keep
         // working for up to 30 days on the password that was just reset.
-        revokeSessions(username);
+        sessionRevoker.revoke(username);
         log.info("Reset-password succeeded for user '{}' (id={})", username, id);
 
         AuditWriter.bestEffort("RESET_PASSWORD (user id=" + id + ")", () -> {
@@ -250,7 +241,7 @@ public class UserController {
 
         UserUpdateService.Result result = userUpdateService.update(id, req, actor.isSysAdmin());
         // Must run after the update has committed.
-        revokeSessions(result.usernameToRevoke());
+        sessionRevoker.revoke(result.usernameToRevoke());
         // New assignments do not sign the user out, but the live stream must be re-checked.
         liveSockets.closeForUser(result.usernameToDisconnect());
 

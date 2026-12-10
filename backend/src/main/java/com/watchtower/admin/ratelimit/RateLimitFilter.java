@@ -22,6 +22,8 @@ import org.springframework.web.util.UrlPathHelper;
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final String LOGIN_PATH = "/api/v1/auth/login";
+    private static final String FORGOT_PATH = "/api/v1/auth/forgot-password";
+    private static final String RESET_PATH = "/api/v1/auth/reset-password";
 
     private static final String REJECTION_BODY = """
         {"type":"https://errors.watchtower.app/RATE_LIMITED","title":"Rate limited","status":429,\
@@ -50,7 +52,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String address = clientAddress.of(request);
         long wait = apiByAddress.tryAcquire(address);
-        if (wait == 0 && path(request).startsWith(LOGIN_PATH)) {
+        String path = path(request);
+        if (wait == 0 && (path.startsWith(LOGIN_PATH) || path.startsWith(FORGOT_PATH) || path.startsWith(RESET_PATH))) {
             wait = loginByAddress.tryAcquire(address);
         }
         if (wait == 0) {

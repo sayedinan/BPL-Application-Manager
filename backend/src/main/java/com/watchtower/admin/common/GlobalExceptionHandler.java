@@ -4,6 +4,8 @@ import com.watchtower.admin.accountDeletion.SelfDeleteForbiddenException;
 import com.watchtower.admin.application.ApplicationBusyException;
 import com.watchtower.admin.application.PowerShellSyntaxCheck;
 import com.watchtower.admin.application.ShellCheckValidator;
+import com.watchtower.admin.auth.reset.InvalidResetTokenException;
+import com.watchtower.admin.auth.reset.WeakPasswordException;
 import com.watchtower.admin.ratelimit.TooManyRequestsException;
 import com.watchtower.admin.status.StatusConfirmationTimeoutException;
 import com.watchtower.admin.user.LastSysAdminException;
@@ -81,6 +83,18 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ProblemDetail> handleInvalidCredentials(InvalidCredentialsException ex) {
         // Deliberately does not say whether the username or the password was wrong.
         return problem(HttpStatus.UNAUTHORIZED, ErrorCode.INVALID_CREDENTIALS, "Invalid credentials");
+    }
+
+    @ExceptionHandler(InvalidResetTokenException.class)
+    public ResponseEntity<ProblemDetail> handleInvalidResetToken(InvalidResetTokenException ex) {
+        // The message is a fixed sentence, written for people.
+        return problem(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_RESET_TOKEN, ex.getMessage());
+    }
+
+    @ExceptionHandler(WeakPasswordException.class)
+    public ResponseEntity<ProblemDetail> handleWeakPassword(WeakPasswordException ex) {
+        // The message says which rule failed and never holds the password.
+        return problem(HttpStatus.BAD_REQUEST, ErrorCode.WEAK_PASSWORD, ex.getMessage());
     }
 
     @ExceptionHandler(StatusConfirmationTimeoutException.class)

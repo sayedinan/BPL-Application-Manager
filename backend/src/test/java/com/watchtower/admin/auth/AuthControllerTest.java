@@ -96,6 +96,12 @@ class AuthControllerTest {
     @MockitoBean
     private com.watchtower.admin.websocket.LiveSocketRegistry liveSockets;
 
+    @MockitoBean
+    private com.watchtower.admin.auth.reset.PasswordResetService passwordResetService;
+
+    @MockitoBean
+    private SessionRevoker sessionRevoker;
+
     private static final String TEST_PASSWORD = "The-real-password1";
     private static final String TEST_HASH = new BCryptPasswordEncoder(10).encode(TEST_PASSWORD);
     private static final UUID ADMIN_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");

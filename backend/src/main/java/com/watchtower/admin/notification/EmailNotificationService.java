@@ -148,6 +148,25 @@ public class EmailNotificationService implements Notifier {
         sendToAll(admins, subject, html);
     }
 
+    /** Sends one reset link to one address. The link holds the secret, so it is never logged. */
+    @Async
+    public void sendPasswordReset(String to, String username, String link) {
+        String subject = "Watchtower: reset your password";
+        String html = EmailHtmlTemplate.render(
+                false,
+                "Reset your Watchtower password",
+                EmailHtmlTemplate.row("User", username)
+                        + EmailHtmlTemplate.row("Expires", "in 30 minutes")
+                        // The template escapes its call-to-action, so the button is a row of its own.
+                        + "<tr><td colspan=\"2\" style=\"padding:14px 0 0 0;\"><a href=\""
+                        + EmailHtmlTemplate.escape(link)
+                        + "\" style=\"background:#1565c0;color:#ffffff;padding:10px 18px;border-radius:4px;"
+                        + "text-decoration:none;font-weight:bold;\">Choose a new password</a></td></tr>",
+                null,
+                null);
+        sendToAll(Set.of(to), subject, html);
+    }
+
     // One message per recipient, so one bad address does not stop the others.
     private void sendToAll(Set<String> recipients, String subject, String html) {
         for (String recipient : recipients) {

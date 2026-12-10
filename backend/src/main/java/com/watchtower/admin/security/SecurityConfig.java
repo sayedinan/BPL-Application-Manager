@@ -63,7 +63,12 @@ public class SecurityConfig {
                 // custom header on every state-changing request instead.
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth.requestMatchers(
-                                "/api/v1/auth/login", "/api/v1/auth/me", "/api/v1/auth/logout", "/actuator/health")
+                                "/api/v1/auth/login",
+                                "/api/v1/auth/me",
+                                "/api/v1/auth/logout",
+                                "/api/v1/auth/forgot-password",
+                                "/api/v1/auth/reset-password",
+                                "/actuator/health")
                         .permitAll()
                         // Checked here so a non-Sys.Admin is refused before the request body is validated.
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/users/create-admin")
