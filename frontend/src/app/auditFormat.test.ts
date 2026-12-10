@@ -139,3 +139,10 @@ describe('isReversedRange', () => {
     expect(range('', '2026-11-19')).toBe(false);
   });
 });
+
+describe('password reset audit labels', () => {
+  it('labels the email reset actions', () => {
+    expect(actionLabel('PASSWORD_RESET_REQUEST')).toBe('Requested password reset');
+    expect(actionLabel('PASSWORD_RESET')).toBe('Reset password by email link');
+  });
+});

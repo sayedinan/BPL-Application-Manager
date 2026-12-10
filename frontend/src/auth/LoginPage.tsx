@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { apiFetch, ApiError } from '@/api/client';
 import { API } from '@/api/endpoints';
 import { useAuth, type CurrentUser } from '@/auth/AuthContext';
@@ -28,6 +28,7 @@ export function LoginPage(): JSX.Element {
   const [submitting, setSubmitting] = useState(false);
   const { setUser, setStatus } = useAuth();
   const navigate = useNavigate();
+  const notice = (useLocation().state as { notice?: string } | null)?.notice;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -70,6 +71,8 @@ export function LoginPage(): JSX.Element {
     <AuthLayout>
       <h1 className="mb-1 text-2xl font-bold tracking-tight text-ink">Sign in to Watchtower</h1>
       <p className="mb-6 text-sm text-muted">Use your account username and password.</p>
+
+      {notice && <p role="status" className="mb-4 text-sm font-medium text-ink">{notice}</p>}
 
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div>
@@ -119,6 +122,12 @@ export function LoginPage(): JSX.Element {
         <Button type="submit" loading={submitting} className="w-full">
           {submitting ? 'Signing in…' : 'Sign in'}
         </Button>
+
+        <p className="text-center text-sm">
+          <Link to="/forgot-password" className="font-medium text-brand-600 hover:underline">
+            Forgot password?
+          </Link>
+        </p>
       </form>
     </AuthLayout>
   );

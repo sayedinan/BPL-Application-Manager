@@ -28,6 +28,8 @@ const ACTION_LABELS: Record<string, string> = {
   DELETE_USER: 'Deleted user',
   RESET_PASSWORD: 'Reset password',
   CHANGE_PASSWORD: 'Changed password',
+  PASSWORD_RESET_REQUEST: 'Requested password reset',
+  PASSWORD_RESET: 'Reset password by email link',
   APPLICATION_ONLINE: 'Came online (outside the web app)',
   APPLICATION_OFFLINE: 'Went offline (outside the web app)',
 };

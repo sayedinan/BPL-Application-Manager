@@ -6,6 +6,8 @@ import { AuthHydrator } from '@/app/AuthHydrator';
 import { AuthProvider } from '@/auth/AuthContext';
 import { ThemeProvider } from '@/lib/theme';
 import { LoginPage } from '@/auth/LoginPage';
+import { ForgotPasswordPage } from '@/auth/ForgotPasswordPage';
+import { ResetPasswordPage } from '@/auth/ResetPasswordPage';
 import { RealChangePasswordPage } from '@/auth/ChangePasswordPage';
 import { Dashboard } from '@/app/Dashboard';
 import { ApplicationsPage } from '@/app/ApplicationsPage';
@@ -118,6 +120,8 @@ function AppRoutes() {
         }
       />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route
         path="/change-password"
         element={
