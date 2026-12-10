@@ -1,6 +1,7 @@
 package com.watchtower.admin.auth.reset;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.watchtower.admin.user.User;
@@ -52,7 +53,7 @@ class PasswordResetTokenRepositoryTest {
 
         PasswordResetToken found = tokens.findByTokenHash(hash).orElseThrow();
         assertEquals(u.getId(), found.getUserId());
-        assertTrue(found.getUsedAt() == null);
+        assertNull(found.getUsedAt());
         assertEquals(1, tokens.findByUserIdAndUsedAtIsNull(u.getId()).size());
     }
 
@@ -64,5 +65,15 @@ class PasswordResetTokenRepositoryTest {
         jdbc.update("DELETE FROM users WHERE id = ?", u.getId().toString());
 
         assertTrue(tokens.findByTokenHash("b".repeat(64)).isEmpty());
+    }
+
+    @Test
+    void usedTokenIsExcludedFromUnused() {
+        User u = newUser("reset-c");
+        PasswordResetToken t = newToken(u, "c".repeat(64));
+        t.setUsedAt(Instant.now());
+        tokens.saveAndFlush(t);
+
+        assertTrue(tokens.findByUserIdAndUsedAtIsNull(u.getId()).isEmpty());
     }
 }

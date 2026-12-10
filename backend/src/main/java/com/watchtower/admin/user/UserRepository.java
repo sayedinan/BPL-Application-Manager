@@ -11,6 +11,10 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     Optional<User> findByUsername(String username);
 
+    Optional<User> findByUsernameIgnoreCase(String username);
+
+    List<User> findAllByEmailIgnoreCase(String email);
+
     /** For duplicate checks: names that differ only in case would pass for each other. */
     boolean existsByUsernameIgnoreCase(String username);
 
