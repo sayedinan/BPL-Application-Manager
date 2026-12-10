@@ -46,7 +46,8 @@ class PasswordResetRequesterTest {
     void knownUser_sendsFragmentLink_andAuditsWithoutToken() {
         when(provider.getIfAvailable()).thenReturn(mail);
         when(service.issue("INAN"))
-                .thenReturn(Optional.of(new PasswordResetService.IssuedReset("inan", "i@example.com", "tok123")));
+                .thenReturn(new PasswordResetService.IssueResult(
+                        new PasswordResetService.IssuedReset("inan", "i@example.com", "tok123"), null));
         when(users.findByUsername("inan")).thenReturn(Optional.of(user()));
 
         requester.request("INAN", "203.0.113.5");
@@ -67,7 +68,7 @@ class PasswordResetRequesterTest {
 
     @Test
     void unknownUser_auditsUnknownUser_andSendsNothing() {
-        when(service.issue("ghost")).thenReturn(Optional.empty());
+        when(service.issue("ghost")).thenReturn(new PasswordResetService.IssueResult(null, null));
 
         requester.request("ghost", "203.0.113.5");
 
@@ -86,10 +87,32 @@ class PasswordResetRequesterTest {
     }
 
     @Test
+    void cooldown_auditsRealUserWithCooldownDetail_andSendsNothing() {
+        when(service.issue("inan")).thenReturn(new PasswordResetService.IssueResult(null, "inan"));
+        when(users.findByUsername("inan")).thenReturn(Optional.of(user()));
+
+        requester.request("inan", "203.0.113.5");
+
+        verify(mail, never()).sendPasswordReset(any(), any(), any());
+        verify(audit)
+                .writeWithAddress(
+                        eq("PASSWORD_RESET_REQUEST"),
+                        eq("inan"),
+                        eq("USER"),
+                        any(),
+                        any(),
+                        any(),
+                        eq(java.util.Map.of("reason", "cooldown")),
+                        eq("FAILURE"),
+                        eq("203.0.113.5"));
+    }
+
+    @Test
     void noMailBean_doesNotThrow() {
         when(provider.getIfAvailable()).thenReturn(null);
         when(service.issue("inan"))
-                .thenReturn(Optional.of(new PasswordResetService.IssuedReset("inan", "i@example.com", "tok")));
+                .thenReturn(new PasswordResetService.IssueResult(
+                        new PasswordResetService.IssuedReset("inan", "i@example.com", "tok"), null));
 
         requester.request("inan", "203.0.113.5");
 

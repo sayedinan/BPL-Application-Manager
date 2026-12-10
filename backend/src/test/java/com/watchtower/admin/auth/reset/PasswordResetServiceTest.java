@@ -14,7 +14,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
@@ -112,10 +111,9 @@ class PasswordResetServiceTest {
     @Test
     void issue_matchesUsernameCaseInsensitively() {
         user("inan", "inan@example.com");
-        Optional<PasswordResetService.IssuedReset> r = service.issue("Inan");
-        assertTrue(r.isPresent());
-        assertEquals("inan", r.get().username());
-        assertEquals("inan@example.com", r.get().email());
+        PasswordResetService.IssuedReset r = service.issue("Inan").orElseThrow();
+        assertEquals("inan", r.username());
+        assertEquals("inan@example.com", r.email());
     }
 
     @Test
@@ -156,7 +154,10 @@ class PasswordResetServiceTest {
         String first = service.issue("cool").orElseThrow().rawToken();
         clock.now = clock.now.plusSeconds(59);
 
-        assertTrue(service.issue("cool").isEmpty());
+        PasswordResetService.IssueResult skipped = service.issue("cool");
+        assertTrue(skipped.isEmpty());
+        assertTrue(skipped.isCooldown());
+        assertEquals("cool", skipped.cooldownUsername());
 
         assertEquals("cool", service.consume(first, STRONG));
     }

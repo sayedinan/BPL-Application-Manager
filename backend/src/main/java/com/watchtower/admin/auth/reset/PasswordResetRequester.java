@@ -5,7 +5,6 @@ import com.watchtower.admin.notification.EmailNotificationService;
 import com.watchtower.admin.user.User;
 import com.watchtower.admin.user.UserRepository;
 import java.util.Map;
-import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -41,11 +40,24 @@ public class PasswordResetRequester {
         this.publicUrl = publicUrl.endsWith("/") ? publicUrl.substring(0, publicUrl.length() - 1) : publicUrl;
     }
 
-    @Async
     /** @param sourceAddress read from the request by the caller, because the request is gone by now */
+    @Async("passwordResetExecutor")
     public void request(String usernameOrEmail, String sourceAddress) {
         try {
-            Optional<PasswordResetService.IssuedReset> issued = service.issue(usernameOrEmail);
+            PasswordResetService.IssueResult issued = service.issue(usernameOrEmail);
+            if (issued.isCooldown()) {
+                // Real canonical user, but no token and nothing sent.
+                User target = users.findByUsername(issued.cooldownUsername()).orElse(null);
+                audit(
+                        issued.cooldownUsername(),
+                        target == null ? "UNKNOWN" : target.getRole(),
+                        target == null ? null : target.getId(),
+                        "FAILURE",
+                        sourceAddress,
+                        "failed PASSWORD_RESET_REQUEST (cooldown)",
+                        Map.of("reason", "cooldown"));
+                return;
+            }
             if (issued.isEmpty()) {
                 audit(
                         "(unknown user)",
@@ -56,7 +68,7 @@ public class PasswordResetRequester {
                         "failed PASSWORD_RESET_REQUEST (unknown user)");
                 return;
             }
-            PasswordResetService.IssuedReset reset = issued.get();
+            PasswordResetService.IssuedReset reset = issued.orElseThrow();
             EmailNotificationService mail = emailService.getIfAvailable();
             if (mail == null) {
                 log.warn("Password reset requested but email is not configured; no password reset email was sent");
@@ -81,6 +93,17 @@ public class PasswordResetRequester {
 
     private void audit(
             String actor, String role, java.util.UUID targetUserId, String result, String sourceAddress, String what) {
+        audit(actor, role, targetUserId, result, sourceAddress, what, Map.of());
+    }
+
+    private void audit(
+            String actor,
+            String role,
+            java.util.UUID targetUserId,
+            String result,
+            String sourceAddress,
+            String what,
+            Map<String, Object> detail) {
         AuditWriter.bestEffort(
                 what,
                 () -> auditWriter.writeWithAddress(
@@ -90,7 +113,7 @@ public class PasswordResetRequester {
                         null,
                         null,
                         targetUserId,
-                        Map.of(),
+                        detail,
                         result,
                         sourceAddress));
     }

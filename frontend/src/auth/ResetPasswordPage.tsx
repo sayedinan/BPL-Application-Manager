@@ -11,7 +11,7 @@ import { AuthLayout } from '@/auth/AuthLayout';
 function takeTokenFromHash(): string | null {
   const token = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('token');
   if (window.location.hash) {
-    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
   }
   return token;
 }

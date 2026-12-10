@@ -10,15 +10,18 @@ import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 /** Forgot and reset password against the running app. */
 @ExtendWith(OutputCaptureExtension.class)
@@ -31,17 +34,16 @@ class ForgotPasswordApiTest {
             + "Otherwise, ask an admin to reset your password.";
     private static final String NEW_PASSWORD = "Quite-New-Secret-7!x";
 
-    // Not @TempDir: on Windows the database file can stay locked for a moment after the app closes when the
-    // whole suite is busy, and JUnit then fails the class. Cleaning up is best effort here.
+    @TempDir
     static Path dir;
+
+    @TempDir
     static Path limitedDir;
 
     private static TestApp app;
 
     @BeforeAll
-    static void start() throws java.io.IOException {
-        dir = java.nio.file.Files.createTempDirectory("forgot-password-");
-        limitedDir = java.nio.file.Files.createTempDirectory("forgot-password-limited-");
+    static void start() {
         // The limit is per address and all tests share one, so it is lifted here and tested on its own app.
         app = new TestApp(dir, "--rate-limit.password-reset-per-minute=1000");
     }
@@ -50,19 +52,14 @@ class ForgotPasswordApiTest {
     static void stop() throws Exception {
         drainBackgroundWork(app);
         app.close();
-        for (Path d : List.of(dir, limitedDir)) {
-            try (var files = java.nio.file.Files.walk(d)) {
-                files.sorted(java.util.Comparator.reverseOrder())
-                        .forEach(f -> f.toFile().delete());
-            }
-        }
     }
 
     /** Forgot-password work runs in the background; it must be finished before the database file is closed. */
     private static void drainBackgroundWork(TestApp target) throws Exception {
-        var executor = target.ctx.getBean(org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor.class);
+        var executor = target.ctx.getBean("passwordResetExecutor", ThreadPoolTaskExecutor.class);
         executor.shutdown();
-        executor.getThreadPoolExecutor().awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS);
+        assertThat(executor.getThreadPoolExecutor().awaitTermination(10, TimeUnit.SECONDS))
+                .isTrue();
     }
 
     private static String forgot(String who) {
@@ -203,6 +200,22 @@ class ForgotPasswordApiTest {
     }
 
     @Test
+    void forgot_withinCooldown_auditsRealUserWithCooldownDetail_andSameResponse() throws Exception {
+        app.createUser("coolaudit", "USER", false);
+
+        List<String[]> sent = withMailBean(1, () -> {
+            app.send("POST", FORGOT, null, forgot("coolaudit"));
+        });
+        HttpResponse<String> second = app.send("POST", FORGOT, null, forgot("coolaudit"));
+
+        assertThat(second.statusCode()).isEqualTo(200);
+        assertThat(second.body()).contains(FIXED);
+        awaitTrue(() -> audit("PASSWORD_RESET_REQUEST").contains("coolaudit|USER|FAILURE|{\"reason\":\"cooldown\"}"));
+        assertThat(audit("PASSWORD_RESET_REQUEST")).contains("coolaudit|USER|FAILURE|{\"reason\":\"cooldown\"}");
+        assertThat(audit("PASSWORD_RESET_REQUEST")).noneMatch(e -> e.contains(tokenOf(sent.get(0)[2])));
+    }
+
+    @Test
     void reset_valid_204_andOldSessionRevoked() throws Exception {
         app.createUser("resetme", "USER", false);
         String cookie = app.login("resetme");
@@ -246,6 +259,20 @@ class ForgotPasswordApiTest {
     }
 
     @Test
+    void reset_passwordRulesOfChangePasswordApply_andTokenSurvives() throws Exception {
+        app.createUser("rulesuser", "USER", false);
+        List<String[]> sent = withMailBean(1, () -> app.send("POST", FORGOT, null, forgot("rulesuser")));
+        String token = tokenOf(sent.get(0)[2]);
+
+        assertThat(app.send("POST", RESET, null, reset(token, "short")).statusCode())
+                .isEqualTo(400);
+        assertThat(app.send("POST", RESET, null, reset(token, "alllowercase1")).statusCode())
+                .isEqualTo(400);
+        assertThat(app.send("POST", RESET, null, reset(token, NEW_PASSWORD)).statusCode())
+                .isEqualTo(204);
+    }
+
+    @Test
     void forgot_overRateLimit_429() throws Exception {
         try (TestApp limited = new TestApp(limitedDir, "--rate-limit.password-reset-per-minute=2")) {
             List<Integer> statuses = new ArrayList<>();
@@ -257,6 +284,7 @@ class ForgotPasswordApiTest {
             assertThat(limited.send("POST", RESET, null, reset("x", NEW_PASSWORD))
                             .statusCode())
                     .isEqualTo(429);
+            drainBackgroundWork(limited);
         }
     }
 

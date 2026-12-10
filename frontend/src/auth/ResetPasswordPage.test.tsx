@@ -53,6 +53,13 @@ describe('reset password', () => {
     expect((init.headers as Record<string, string>)['X-WATCHTOWER-CSRF']).toBe('1');
   });
 
+  it('reset keeps the history state when removing the token from the URL', () => {
+    window.history.replaceState({ idx: 7 }, '', '/reset-password#token=abc123');
+    wrap();
+    expect(window.location.hash).toBe('');
+    expect(window.history.state).toEqual({ idx: 7 });
+  });
+
   it('reset mismatched confirm shows error, no request', () => {
     const spy = vi.spyOn(globalThis, 'fetch');
     wrap();

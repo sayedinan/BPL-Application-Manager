@@ -33,6 +33,31 @@ public class PasswordResetService {
         }
     }
 
+    /**
+     * What {@link #issue} did. {@code reset} is set when a link was issued; otherwise {@code cooldownUsername}
+     * is set when the request was skipped by the cooldown, and both are null for anything else.
+     */
+    public record IssueResult(IssuedReset reset, String cooldownUsername) {
+        static IssueResult none() {
+            return new IssueResult(null, null);
+        }
+
+        public boolean isEmpty() {
+            return reset == null;
+        }
+
+        public boolean isCooldown() {
+            return reset == null && cooldownUsername != null;
+        }
+
+        public IssuedReset orElseThrow() {
+            if (reset == null) {
+                throw new java.util.NoSuchElementException("no reset issued");
+            }
+            return reset;
+        }
+    }
+
     private final SecureRandom random = new SecureRandom();
     private final PasswordResetTokenRepository tokens;
     private final UserRepository users;
@@ -48,13 +73,13 @@ public class PasswordResetService {
     }
 
     /**
-     * Empty if there is no such user, the user has no email, the email is shared by several users, or a link
+     * Empty (see {@link IssueResult}) if there is no such user, the user has no email, the email is shared by several users, or a link
      * was issued for the user in the last 60 seconds.
      */
     @Transactional
-    public Optional<IssuedReset> issue(String usernameOrEmail) {
+    public IssueResult issue(String usernameOrEmail) {
         if (usernameOrEmail == null || usernameOrEmail.isBlank()) {
-            return Optional.empty();
+            return IssueResult.none();
         }
         String input = usernameOrEmail.trim();
         // Legacy data may hold names that differ only in case: an exact match wins, else it must be unique.
@@ -73,7 +98,7 @@ public class PasswordResetService {
         if (found.isEmpty()
                 || found.get().getEmail() == null
                 || found.get().getEmail().isBlank()) {
-            return Optional.empty();
+            return IssueResult.none();
         }
         User user = found.get();
 
@@ -86,7 +111,7 @@ public class PasswordResetService {
                 .anyMatch(
                         t -> now.isBefore(t.getExpiresAt()) && t.getCreatedAt().isAfter(cooldownStart));
         if (tooSoon) {
-            return Optional.empty();
+            return new IssueResult(null, user.getUsername());
         }
         for (PasswordResetToken old : open) {
             old.setUsedAt(now);
@@ -103,7 +128,7 @@ public class PasswordResetService {
         token.setCreatedAt(now);
         token.setExpiresAt(now.plus(TOKEN_LIFETIME));
         tokens.save(token);
-        return Optional.of(new IssuedReset(user.getUsername(), user.getEmail(), raw));
+        return new IssueResult(new IssuedReset(user.getUsername(), user.getEmail(), raw), null);
     }
 
     /**

@@ -29,7 +29,7 @@ export function ForgotPasswordPage(): JSX.Element {
       setMessage(FORGOT_PASSWORD_MESSAGE);
     } catch (err) {
       if (err instanceof ApiError && err.status === 429) {
-        setError('Too many attempts. Please wait a few minutes and try again.');
+        setError('Too many requests. Wait a minute and try again.');
       } else {
         // Same text for every other outcome so nothing reveals whether the account exists.
         setMessage(FORGOT_PASSWORD_MESSAGE);
