@@ -40,7 +40,10 @@ class FlywayFromScratchTest {
     @Test
     void baselineAppliesAndSecondRunIsNoOp() throws Exception {
         var first = flyway().migrate();
-        assertEquals(4, first.migrationsExecuted, "V1 baseline, V2 username triggers, V3 ssh_port, V4 script_type");
+        assertEquals(
+                5,
+                first.migrationsExecuted,
+                "V1 baseline, V2 username triggers, V3 ssh_port, V4 script_type, V5 password_reset_token");
 
         var second = flyway().migrate();
         assertEquals(0, second.migrationsExecuted, "second run must be a no-op");
