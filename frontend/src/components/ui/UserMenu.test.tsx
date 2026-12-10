@@ -136,9 +136,13 @@ describe('Toasts', () => {
 
   it('must be used inside the provider', () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // jsdom also reports the throw as an uncaught window error; it is expected here.
+    const swallow = (e: ErrorEvent) => e.preventDefault();
+    window.addEventListener('error', swallow);
 
     expect(() => render(<Buttons />)).toThrow('useToast must be used inside <ToastProvider>');
 
+    window.removeEventListener('error', swallow);
     quiet.mockRestore();
   });
 });
