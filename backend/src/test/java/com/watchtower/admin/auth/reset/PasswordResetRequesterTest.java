@@ -9,7 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.watchtower.admin.audit.AuditWriter;
-import com.watchtower.admin.notification.EmailNotificationService;
+import com.watchtower.admin.notification.PasswordResetMailer;
 import com.watchtower.admin.user.User;
 import com.watchtower.admin.user.UserRepository;
 import java.util.Optional;
@@ -23,10 +23,10 @@ class PasswordResetRequesterTest {
     PasswordResetService service = mock(PasswordResetService.class);
     UserRepository users = mock(UserRepository.class);
     AuditWriter audit = mock(AuditWriter.class);
-    EmailNotificationService mail = mock(EmailNotificationService.class);
+    PasswordResetMailer mail = mock(PasswordResetMailer.class);
 
     @SuppressWarnings("unchecked")
-    ObjectProvider<EmailNotificationService> provider = mock(ObjectProvider.class);
+    ObjectProvider<PasswordResetMailer> provider = mock(ObjectProvider.class);
 
     PasswordResetRequester requester;
 

@@ -23,7 +23,7 @@ import org.springframework.scheduling.annotation.Async;
  *
  * <p>A failure to send is logged and never thrown. The layout is in {@link EmailHtmlTemplate}.
  */
-public class EmailNotificationService implements Notifier {
+public class EmailNotificationService implements Notifier, PasswordResetMailer {
 
     private static final Logger log = LoggerFactory.getLogger(EmailNotificationService.class);
 
@@ -150,6 +150,7 @@ public class EmailNotificationService implements Notifier {
 
     /** Sends one reset link to one address. The link holds the secret, so it is never logged. */
     @Async
+    @Override
     public void sendPasswordReset(String to, String username, String link) {
         String subject = "Watchtower: reset your password";
         String html = EmailHtmlTemplate.render(

@@ -1,7 +1,7 @@
 package com.watchtower.admin.auth.reset;
 
 import com.watchtower.admin.audit.AuditWriter;
-import com.watchtower.admin.notification.EmailNotificationService;
+import com.watchtower.admin.notification.PasswordResetMailer;
 import com.watchtower.admin.user.User;
 import com.watchtower.admin.user.UserRepository;
 import java.util.Map;
@@ -24,14 +24,14 @@ public class PasswordResetRequester {
     private final PasswordResetService service;
     private final UserRepository users;
     private final AuditWriter auditWriter;
-    private final ObjectProvider<EmailNotificationService> emailService;
+    private final ObjectProvider<PasswordResetMailer> emailService;
     private final String publicUrl;
 
     public PasswordResetRequester(
             PasswordResetService service,
             UserRepository users,
             AuditWriter auditWriter,
-            ObjectProvider<EmailNotificationService> emailService,
+            ObjectProvider<PasswordResetMailer> emailService,
             @Value("${app.public-url:https://localhost:8443}") String publicUrl) {
         this.service = service;
         this.users = users;
@@ -69,7 +69,7 @@ public class PasswordResetRequester {
                 return;
             }
             PasswordResetService.IssuedReset reset = issued.orElseThrow();
-            EmailNotificationService mail = emailService.getIfAvailable();
+            PasswordResetMailer mail = emailService.getIfAvailable();
             if (mail == null) {
                 log.warn("Password reset requested but email is not configured; no password reset email was sent");
             } else {
