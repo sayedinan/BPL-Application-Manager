@@ -8,4 +8,4 @@
 - `client.test.ts`: tests for the client.
 
 The live (WebSocket) connection is not here; see `../lib/liveStream.ts` and
-`../app/LogsBox.tsx`.
+`../app/logs/useLogFeed.ts`.

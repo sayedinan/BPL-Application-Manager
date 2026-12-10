@@ -60,7 +60,7 @@ new one.
 | `components/ui` | Reusable buttons, dialogs, form fields and similar |
 | `styles` | Global styles |
 
-`LogsBox.tsx` (through `app/logs/useLogFeed.ts`) also subscribes to the log and audit topics.
+`logs/AuditLogBox.tsx` and `applicationDetails/AppLogs.tsx` (through `app/logs/useLogFeed.ts`) also subscribe to the log and audit topics.
 
 ## Flow: sign-in and every later request
 

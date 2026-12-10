@@ -1,16 +1,17 @@
-import { useAuth } from '@/auth/AuthContext';
-import { LogsBox } from '@/app/LogsBox';
+import { useSearchParams } from 'react-router-dom';
+import { AuditLogBox } from '@/app/logs/AuditLogBox';
 import { Card, PageHeader } from '@/components/ui/Card';
 
 export function LogsPage(): JSX.Element {
-  const { user } = useAuth();
+  const [params] = useSearchParams();
+  const app = params.get('app') ?? '';
 
   return (
     <div className="page">
-      <PageHeader title="Logs" description="Who did what, and what each application is writing. Updates live." />
+      <PageHeader title="Audit log" description="Who did what. Updates live." />
 
       <Card className="overflow-hidden">
-        <LogsBox role={user?.role} />
+        <AuditLogBox key={app} initialApp={app} />
       </Card>
     </div>
   );

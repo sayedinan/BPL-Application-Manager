@@ -27,7 +27,7 @@ interface NavItem {
 function navSections(role: CurrentUser['role']): { title: string; items: NavItem[] }[] {
   const adminPlus = role === 'SYS_ADMIN' || role === 'ADMIN';
   const monitor: NavItem[] = [{ to: '/', label: 'Dashboard', icon: 'dashboard' }];
-  if (adminPlus) monitor.push({ to: '/logs', label: 'Logs', icon: 'logs' });
+  if (adminPlus) monitor.push({ to: '/logs', label: 'Audit log', icon: 'logs' });
 
   const manage: NavItem[] = [];
   if (role === 'SYS_ADMIN') manage.push({ to: '/applications', label: 'Applications', icon: 'applications' });
