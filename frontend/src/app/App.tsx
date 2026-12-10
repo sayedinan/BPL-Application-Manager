@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Link, Route, Routes, Navigate } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
@@ -8,15 +9,19 @@ import { ThemeProvider } from '@/lib/theme';
 import { LoginPage } from '@/auth/LoginPage';
 import { RealChangePasswordPage } from '@/auth/ChangePasswordPage';
 import { Dashboard } from '@/app/Dashboard';
-import { ApplicationsPage } from '@/app/ApplicationsPage';
-import { ApplicationDetailsPage } from '@/app/ApplicationDetailsPage';
-import { UsersPage } from '@/app/UsersPage';
-import { GuidePage } from '@/app/GuidePage';
-import { LogsPage } from '@/app/LogsPage';
 import { PresenceConnection } from '@/app/PresenceConnection';
 import { RequireAuth } from '@/app/RequireAuth';
 import { Shell } from '@/app/Shell';
 import { ToastProvider } from '@/components/ui/Toast';
+
+// Pages not needed at sign-in load on first visit, keeping the main bundle small.
+const ApplicationsPage = lazy(() => import('@/app/ApplicationsPage').then((m) => ({ default: m.ApplicationsPage })));
+const ApplicationDetailsPage = lazy(() =>
+  import('@/app/ApplicationDetailsPage').then((m) => ({ default: m.ApplicationDetailsPage })),
+);
+const UsersPage = lazy(() => import('@/app/UsersPage').then((m) => ({ default: m.UsersPage })));
+const GuidePage = lazy(() => import('@/app/GuidePage').then((m) => ({ default: m.GuidePage })));
+const LogsPage = lazy(() => import('@/app/LogsPage').then((m) => ({ default: m.LogsPage })));
 
 const queryClient = new QueryClient();
 
@@ -62,80 +67,82 @@ function AdminPlus({ children }: { children: React.ReactNode }) {
 
 function AppRoutes() {
   return (
-    <Routes>
-      <Route
-        path="/"
-        element={
-          <RequireAuth>
-            <Dashboard />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/apps/:name"
-        element={
-          <RequireAuth>
-            <ApplicationDetailsPage />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/applications"
-        element={
-          <RequireAuth>
-            <SysAdminOnly>
-              <ApplicationsPage />
-            </SysAdminOnly>
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/users"
-        element={
-          <RequireAuth>
-            <AdminPlus>
-              <UsersPage />
-            </AdminPlus>
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/logs"
-        element={
-          <RequireAuth>
-            <AdminPlus>
-              <LogsPage />
-            </AdminPlus>
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/guides/:os"
-        element={
-          <RequireAuth>
-            <GuidePage />
-          </RequireAuth>
-        }
-      />
-      <Route path="/login" element={<LoginPage />} />
-      <Route
-        path="/change-password"
-        element={
-          <RequireAuth>
-            <RealChangePasswordPage />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/force-change-password"
-        element={
-          <RequireAuth>
-            <Navigate to="/change-password" />
-          </RequireAuth>
-        }
-      />
-      <Route path="*" element={<Navigate to="/" />} />
-    </Routes>
+    <Suspense fallback={null}>
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <RequireAuth>
+              <Dashboard />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/apps/:name"
+          element={
+            <RequireAuth>
+              <ApplicationDetailsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/applications"
+          element={
+            <RequireAuth>
+              <SysAdminOnly>
+                <ApplicationsPage />
+              </SysAdminOnly>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/users"
+          element={
+            <RequireAuth>
+              <AdminPlus>
+                <UsersPage />
+              </AdminPlus>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/logs"
+          element={
+            <RequireAuth>
+              <AdminPlus>
+                <LogsPage />
+              </AdminPlus>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/guides/:os"
+          element={
+            <RequireAuth>
+              <GuidePage />
+            </RequireAuth>
+          }
+        />
+        <Route path="/login" element={<LoginPage />} />
+        <Route
+          path="/change-password"
+          element={
+            <RequireAuth>
+              <RealChangePasswordPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/force-change-password"
+          element={
+            <RequireAuth>
+              <Navigate to="/change-password" />
+            </RequireAuth>
+          }
+        />
+        <Route path="*" element={<Navigate to="/" />} />
+      </Routes>
+    </Suspense>
   );
 }
 
