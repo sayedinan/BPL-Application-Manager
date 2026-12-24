@@ -1,5 +1,5 @@
 import { CONTROL } from '@/components/ui/Field';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/api/client';
 import { API } from '@/api/endpoints';
 import { Alert } from '@/components/ui/Alert';
@@ -7,10 +7,6 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 
 const inputClass = CONTROL;
-const NOTE_SUGGESTIONS = [
-  'Monthly update',
-  'Security patch',
-];
 
 function pad(n: number): string {
   return String(n).padStart(2, '0');
@@ -40,6 +36,14 @@ export function MaintenanceModal({
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState<'start' | 'end' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+
+  useEffect(() => {
+    api
+      .get<string[]>(API.MAINTENANCE_NOTES)
+      .then((list) => setSuggestions(Array.isArray(list) ? list : []))
+      .catch(() => setSuggestions([])); // typing a note still works
+  }, []);
 
   async function run(action: 'start' | 'end') {
     setError(null);
@@ -142,7 +146,7 @@ export function MaintenanceModal({
             autoComplete="off"
           />
           <datalist id="maintenance-note-suggestions">
-            {NOTE_SUGGESTIONS.map((s) => (
+            {suggestions.map((s) => (
               <option key={s} value={s} />
             ))}
           </datalist>

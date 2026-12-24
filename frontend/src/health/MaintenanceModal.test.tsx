@@ -7,7 +7,7 @@ import { ApiError, api } from '@/api/client';
 
 vi.mock('@/api/client', () => {
   class FakeApiError extends Error {}
-  return { ApiError: FakeApiError, api: { put: vi.fn(), delete: vi.fn() } };
+  return { ApiError: FakeApiError, api: { get: vi.fn(), put: vi.fn(), delete: vi.fn() } };
 });
 
 const NOW = new Date(2026, 2, 1, 12, 0, 0); // local time, because the inputs are in local time
@@ -33,6 +33,7 @@ async function show(current: Current = null) {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
+  vi.mocked(api.get).mockResolvedValue([] as never);
   vi.mocked(api.put).mockResolvedValue(undefined as never);
   vi.mocked(api.delete).mockResolvedValue(undefined as never);
 });

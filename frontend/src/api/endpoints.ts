@@ -46,4 +46,5 @@ export const API = {
     RESET_PASSWORD: (id: number | string) => `/users/${id}/reset-password`,
   },
   AUDIT_LOGS: '/audit-logs',
+  MAINTENANCE_NOTES: '/maintenance-notes',
 } as const;
