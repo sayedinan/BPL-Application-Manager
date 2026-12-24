@@ -14,7 +14,7 @@ const NOW = new Date(2026, 2, 1, 12, 0, 0); // local time, because the inputs ar
 const onClose = vi.fn();
 const MAINTENANCE = '/applications/7/maintenance';
 
-type Current = { startsAt: string | null; endsAt: string; active: boolean } | null;
+type Current = { startsAt: string | null; endsAt: string; active: boolean; note: string | null } | null;
 
 const dialog = () => within(screen.getByRole('dialog'));
 const field = (label: string | RegExp) => dialog().getByLabelText<HTMLInputElement>(label);
@@ -66,6 +66,18 @@ describe('Maintenance dialog: a new window', () => {
       note: 'patching',
     });
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('sends a note picked from the server list', async () => {
+    vi.mocked(api.get).mockResolvedValue(['Monthly update', 'Security patch'] as never);
+    await show();
+
+    await press('Show suggestions');
+    fireEvent.click(dialog().getByRole('option', { name: 'Security patch' }));
+    await press('Save maintenance');
+
+    expect(api.get).toHaveBeenCalledWith('/maintenance-notes');
+    expect(vi.mocked(api.put).mock.calls[0]![1]).toMatchObject({ note: 'Security patch' });
   });
 
   it('leaves a blank note out', async () => {
@@ -121,11 +133,13 @@ describe('Maintenance dialog: a window that is already set', () => {
     startsAt: new Date(2026, 2, 2, 9, 0).toISOString(),
     endsAt: new Date(2026, 2, 2, 10, 0).toISOString(),
     active: false,
+    note: null,
   };
   const running: Current = {
     startsAt: new Date(2026, 2, 1, 11, 0).toISOString(),
     endsAt: new Date(2026, 2, 1, 14, 0).toISOString(),
     active: true,
+    note: 'patching',
   };
 
   it('shows a scheduled window and can change or cancel it', async () => {
@@ -141,7 +155,7 @@ describe('Maintenance dialog: a window that is already set', () => {
     expect(api.delete).toHaveBeenCalledWith(MAINTENANCE);
   });
 
-  it('keeps a running window running: only its end and note change', async () => {
+  it('keeps a running window running, and its note, when only the end changes', async () => {
     await show(running);
 
     expect(dialog().getByText(/Maintenance is on until/)).toBeTruthy();
@@ -152,8 +166,18 @@ describe('Maintenance dialog: a window that is already set', () => {
     expect(api.put).toHaveBeenCalledWith(MAINTENANCE, {
       startsAt: undefined,
       endsAt: new Date(2026, 2, 1, 15, 0).toISOString(),
-      note: undefined,
+      note: 'patching',
     });
+  });
+
+  it('shows the saved note, and clearing it removes it', async () => {
+    await show(running);
+    expect(field('Note (optional)').value).toBe('patching');
+
+    type('Note (optional)', '');
+    await press('Update');
+
+    expect(vi.mocked(api.put).mock.calls[0]![1]).toMatchObject({ note: undefined });
   });
 
   it('refuses an end that is already past, for a running window', async () => {

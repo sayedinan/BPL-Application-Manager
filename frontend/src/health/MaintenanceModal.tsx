@@ -5,6 +5,7 @@ import { API } from '@/api/endpoints';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
+import { SuggestInput } from '@/components/ui/SuggestInput';
 
 const inputClass = CONTROL;
 
@@ -26,14 +27,14 @@ export function MaintenanceModal({
   applicationId: number;
   applicationName: string;
   /** The open or scheduled window, or null when there is none. */
-  current: { startsAt: string | null; endsAt: string; active: boolean } | null;
+  current: { startsAt: string | null; endsAt: string; active: boolean; note: string | null } | null;
   onClose: () => void;
 }): JSX.Element {
   const [from, setFrom] = useState(() => toLocalInput(current?.startsAt ? new Date(current.startsAt) : new Date()));
   const [to, setTo] = useState(() =>
     toLocalInput(current ? new Date(current.endsAt) : new Date(Date.now() + 3600_000)),
   );
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState(current?.note ?? '');
   const [busy, setBusy] = useState<'start' | 'end' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -135,21 +136,14 @@ export function MaintenanceModal({
           <label className="mb-1 block text-sm font-medium text-ink" htmlFor="maintenance-note">
             Note (optional)
           </label>
-          <input
+          <SuggestInput
             id="maintenance-note"
-            className={inputClass}
-            list="maintenance-note-suggestions"
             value={note}
+            onChange={setNote}
+            suggestions={suggestions}
             maxLength={200}
-            onChange={(e) => setNote(e.target.value)}
             placeholder="Choose or type a note"
-            autoComplete="off"
           />
-          <datalist id="maintenance-note-suggestions">
-            {suggestions.map((s) => (
-              <option key={s} value={s} />
-            ))}
-          </datalist>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-4">

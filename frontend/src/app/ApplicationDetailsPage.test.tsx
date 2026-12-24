@@ -233,7 +233,7 @@ describe('Application page', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Maintenance on' }));
     expect(text()).toContain(
-      'maintenance dialog {"startsAt":"2026-03-01T11:00:00Z","endsAt":"2026-03-01T13:00:00Z","active":true}',
+      'maintenance dialog {"startsAt":"2026-03-01T11:00:00Z","endsAt":"2026-03-01T13:00:00Z","active":true,"note":"patching"}',
     );
   });
 

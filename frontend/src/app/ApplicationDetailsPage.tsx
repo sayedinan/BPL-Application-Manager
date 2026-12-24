@@ -118,6 +118,7 @@ export function ApplicationDetailsPage(): JSX.Element {
                   startsAt: healthLive.latest.maintenanceStartsAt ?? null,
                   endsAt: healthLive.latest.maintenanceUntil,
                   active: inMaintenance,
+                  note: healthLive.latest.maintenanceNote ?? null,
                 }
               : null
           }
