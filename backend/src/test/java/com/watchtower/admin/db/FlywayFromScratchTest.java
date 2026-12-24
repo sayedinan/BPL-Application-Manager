@@ -41,9 +41,9 @@ class FlywayFromScratchTest {
     void baselineAppliesAndSecondRunIsNoOp() throws Exception {
         var first = flyway().migrate();
         assertEquals(
-                6,
+                7,
                 first.migrationsExecuted,
-                "V1 baseline, V2 username triggers, V3 ssh_port, V4 script_type, V5 password_reset_token, V6 maintenance_note_option");
+                "V1 baseline, V2 username triggers, V3 ssh_port, V4 script_type, V5 password_reset_token, V6 maintenance_note_option, V7 default maintenance notes");
 
         var second = flyway().migrate();
         assertEquals(0, second.migrationsExecuted, "second run must be a no-op");
@@ -57,6 +57,13 @@ class FlywayFromScratchTest {
             try (ResultSet rs = st.executeQuery("PRAGMA foreign_key_check")) {
                 assertFalse(rs.next(), "foreign_key_check must return no rows");
             }
+            Set<String> notes = new HashSet<>();
+            try (ResultSet rs = st.executeQuery("SELECT note FROM maintenance_note_option")) {
+                while (rs.next()) {
+                    notes.add(rs.getString(1));
+                }
+            }
+            assertEquals(Set.of("Monthly update", "Security patch"), notes);
             Set<String> tables = new HashSet<>();
             try (ResultSet rs = st.executeQuery("SELECT name FROM sqlite_master WHERE type='table'")) {
                 while (rs.next()) {
