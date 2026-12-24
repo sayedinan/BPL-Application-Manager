@@ -7,6 +7,10 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 
 const inputClass = CONTROL;
+const NOTE_SUGGESTIONS = [
+  'Monthly update',
+  'Security patch',
+];
 
 function pad(n: number): string {
   return String(n).padStart(2, '0');
@@ -130,12 +134,18 @@ export function MaintenanceModal({
           <input
             id="maintenance-note"
             className={inputClass}
+            list="maintenance-note-suggestions"
             value={note}
             maxLength={200}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="e.g. Monthly update"
+            placeholder="Choose or type a note"
             autoComplete="off"
           />
+          <datalist id="maintenance-note-suggestions">
+            {NOTE_SUGGESTIONS.map((s) => (
+              <option key={s} value={s} />
+            ))}
+          </datalist>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-4">
