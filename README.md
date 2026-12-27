@@ -91,7 +91,7 @@ Set these as environment variables. Never commit real values.
 |---|---|---|
 | `SSH_CIPHER_KEY` | always, 32+ characters | The backend does not start. Tests also refuse to run |
 | `DB_PATH` | required in production | Local default is `./data/watchtower.db` |
-| `CORS_ORIGIN` | production (Compose needs it) | The address users open in the browser, such as `https://host:8443`. It is also the only page address the live connection accepts. A local run without it accepts only `http://localhost:5173`, so open the frontend on that port |
+| `CORS_ORIGIN` | production (Compose needs it) | The address users open in the browser, such as `https://host:8443`. It is also the only page address the live connection accepts, and in production the only address the site opens on (besides `localhost` on the server): Caddy disconnects any other. Write it exactly as in the browser, without a slash at the end. A local run without it accepts only `http://localhost:5173`, so open the frontend on that port |
 | `APP_PUBLIC_URL` | production (Compose passes it) | The same address as `CORS_ORIGIN`, such as `https://host:8443`. Password reset emails link to `<APP_PUBLIC_URL>/reset-password`. Without it the link points to `https://localhost:8443` |
 | `SERVER_PORT` | no | Local default 8080; Compose sets 8080 |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | no | No email is sent, **and no SMS either** (next row). See the health check note below |

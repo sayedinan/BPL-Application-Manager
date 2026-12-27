@@ -88,6 +88,9 @@ services:
       context: ./caddy
       provenance: false
     image: watchtower-caddy
+    environment:
+      # The only address the site opens on, besides localhost (see Caddyfile).
+      CORS_ORIGIN: ${CORS_ORIGIN}
     ports:
       - "8443:443"
     volumes:
