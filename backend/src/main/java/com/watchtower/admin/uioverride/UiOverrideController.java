@@ -5,10 +5,12 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /** The overrides that exist, by key. Read on every request, so a database change shows at once. */
 @RestController
+@RequestMapping("/api/v1")
 public class UiOverrideController {
 
     /** Readable without a session: only the texts and names the sign-in and password pages show. */
@@ -55,12 +57,12 @@ public class UiOverrideController {
         this.jdbc = jdbc;
     }
 
-    @GetMapping("/api/v1/ui-overrides")
+    @GetMapping("/ui-overrides")
     public Map<String, String> list() {
         return read("SELECT key, value FROM ui_override ORDER BY key", Map.of());
     }
 
-    @GetMapping("/api/v1/public/ui-overrides")
+    @GetMapping("/public/ui-overrides")
     public Map<String, String> listPublic() {
         return read(
                 "SELECT key, value FROM ui_override WHERE key IN (:keys) ORDER BY key", Map.of("keys", PUBLIC_KEYS));

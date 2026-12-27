@@ -15,12 +15,12 @@ spring:
         dialect: com.watchtower.admin.config.WatchtowerSQLiteDialect
         # UUIDs are stored as 36-char TEXT in SQLite.
         type:
-          preferred_uuid_jdbc_type: CHAR
+          "[preferred_uuid_jdbc_type]": CHAR
           # The default for Instant reads through one shared Calendar, which sqlite-jdbc writes to, so
           # parallel reads swapped values. TIMESTAMP makes a Calendar per call (zone: jdbc.time_zone).
-          preferred_instant_jdbc_type: TIMESTAMP
+          "[preferred_instant_jdbc_type]": TIMESTAMP
         jdbc:
-          time_zone: UTC
+          "[time_zone]": UTC
   flyway:
     enabled: true
     baseline-on-migrate: true
@@ -77,4 +77,4 @@ management:
 logging:
   level:
     root: INFO
-    com.watchtower.admin: INFO
+    "[com.watchtower.admin]": INFO

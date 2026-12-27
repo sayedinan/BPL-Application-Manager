@@ -1,0 +1,74 @@
+{
+  "properties": [
+    {
+      "name": "app.public-url",
+      "type": "java.lang.String",
+      "description": "Base address of the web app, used in password reset links."
+    },
+    {
+      "name": "app.bootstrap.sysadmin.password-file",
+      "type": "java.lang.String",
+      "description": "File the first Sys.Admin's password is written to, once, on the first start."
+    },
+    {
+      "name": "app.backup.dir",
+      "type": "java.lang.String",
+      "description": "Folder for the nightly SQLite backups."
+    },
+    {
+      "name": "app.backup.retention-days",
+      "type": "java.lang.Integer",
+      "description": "Days a backup is kept."
+    },
+    {
+      "name": "durbar.sms.base-url",
+      "type": "java.lang.String",
+      "description": "Address of the Durbar SMS service."
+    },
+    {
+      "name": "durbar.sms.user-id",
+      "type": "java.lang.String",
+      "description": "Durbar SMS account."
+    },
+    {
+      "name": "durbar.sms.password",
+      "type": "java.lang.String",
+      "description": "Durbar SMS password. Set it in the environment only."
+    },
+    {
+      "name": "spring.cors.allowed-origins",
+      "type": "java.lang.String",
+      "description": "The one page address the WebSocket connection accepts. Not a Spring Boot setting."
+    },
+    {
+      "name": "spring.session.cookie.secure",
+      "type": "java.lang.Boolean",
+      "description": "Whether the session cookie is sent over HTTPS only. Not a Spring Boot setting."
+    },
+    {
+      "name": "spring.session.cookie.same-site",
+      "type": "java.lang.String",
+      "description": "SameSite value of the session cookie. Not a Spring Boot setting."
+    },
+    {
+      "name": "ssh.cipher.key",
+      "type": "java.lang.String",
+      "description": "Master key (32+ characters) that encrypts stored SSH passwords. Set it in the environment only."
+    },
+    {
+      "name": "websocket.max-per-user",
+      "type": "java.lang.Integer",
+      "description": "WebSocket connections allowed per user."
+    },
+    {
+      "name": "websocket.max-per-application",
+      "type": "java.lang.Integer",
+      "description": "WebSocket subscriptions allowed per application."
+    },
+    {
+      "name": "websocket.max-global",
+      "type": "java.lang.Integer",
+      "description": "WebSocket connections allowed in total."
+    }
+  ]
+}

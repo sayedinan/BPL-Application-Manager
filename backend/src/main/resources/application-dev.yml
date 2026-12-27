@@ -24,7 +24,7 @@ spring:
     show-sql: true
     properties:
       hibernate:
-        format_sql: true
+        "[format_sql]": true
   flyway:
     enabled: true
     locations: classpath:db/migration
@@ -40,14 +40,9 @@ spring:
       # plain HTTP, so a Secure cookie would be rejected by the browser.
       # application-prod.yml sets secure: true.
       secure: false
-      http-only: true
       same-site: strict
-      path: /
   cors:
     allowed-origins: "http://localhost:5173"
-    allowed-methods: "GET,POST,PUT,DELETE,OPTIONS"
-    allowed-headers: "*"
-    allow-credentials: true
 
 # SSH credential encryption key (SPEC §8.3). 32+ char master key.
 # No default — set SSH_CIPHER_KEY in the dev shell.
@@ -66,4 +61,4 @@ websocket:
 
 logging:
   level:
-    com.watchtower.admin: DEBUG
+    "[com.watchtower.admin]": DEBUG
