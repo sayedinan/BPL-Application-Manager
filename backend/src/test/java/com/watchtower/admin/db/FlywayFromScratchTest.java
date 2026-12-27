@@ -41,9 +41,9 @@ class FlywayFromScratchTest {
     void baselineAppliesAndSecondRunIsNoOp() throws Exception {
         var first = flyway().migrate();
         assertEquals(
-                7,
+                8,
                 first.migrationsExecuted,
-                "V1 baseline, V2 username triggers, V3 ssh_port, V4 script_type, V5 password_reset_token, V6 maintenance_note_option, V7 default maintenance notes");
+                "V1 baseline, V2 username triggers, V3 ssh_port, V4 script_type, V5 password_reset_token, V6 maintenance_note_option, V7 default maintenance notes, V8 ui_override");
 
         var second = flyway().migrate();
         assertEquals(0, second.migrationsExecuted, "second run must be a no-op");
@@ -86,6 +86,7 @@ class FlywayFromScratchTest {
                 "application_health_latest",
                 "application_health_history",
                 "application_maintenance",
+                "ui_override",
                 "spring_session",
                 "spring_session_attributes",
                 "flyway_schema_history"
