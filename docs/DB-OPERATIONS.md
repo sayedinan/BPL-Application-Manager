@@ -73,7 +73,7 @@ Type `.quit` to leave.
 
 ### Interface text and icons: `ui_override`
 
-    -- See what is overridden
+    -- See all texts
     SELECT key, value FROM ui_override;
 
     -- Add or change
@@ -82,6 +82,10 @@ Type `.quit` to leave.
 
     -- Delete: the default comes back
     DELETE FROM ui_override WHERE key = 'menu.auditLog';
+
+Migration V9 adds every text and icon as a row, once, the first time the new backend starts. After that, edit the
+rows here or in DBeaver or Beekeeper; a rebuild does not change them. If a default later changes in the code, the
+row still wins. A deleted row does not come back, but the app then shows the default from the code.
 
 In a text with an apostrophe, write it twice: `'Today''s work'`.
 
@@ -234,6 +238,7 @@ Health panel:
 | `health.certificate.expires` | Expires |
 | `health.certificate.timeLeft` | Time left |
 | `health.certificate.expired` | Expired |
+| `health.certificate.days.one` | {count} day (used only for exactly 1) |
 | `health.certificate.days` | {count} days |
 | `health.about.title` | About this application |
 | `health.about.description` | Description |

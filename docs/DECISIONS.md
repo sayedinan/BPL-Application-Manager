@@ -18,3 +18,19 @@
 - Consequence: these texts are public. Anyone can read them without an account, so nothing private may be written in them.
 - Undo: remove the endpoint and its two access rules (`SecurityConfig` and `PasswordChangeRequiredFilter`); the pages then show the defaults.
 - Model: Claude Opus 5.6 (plan) / Sonnet workers.
+
+## 2026-12-27 HTTPS certificate outside the repository, no localhost exception in Caddy
+
+- Decision: Compose mounts the certificate folder from `CADDY_CERTS_DIR` (default `./caddy_certs`). Caddy opens the site only on `CORS_ORIGIN`; `localhost` and `127.0.0.1` are no longer exempt.
+- Reason: the key in Git is public, and a key outside the repository cannot be committed. A remote client can send any Host header, so an exemption by name let a forged Host past the address check.
+- Consequence: checks on the server send the Host header (README, Checks on the server). Anything that calls `https://localhost:8443` without it is disconnected. The new certificate takes effect only after `CADDY_CERTS_DIR` is set and Caddy is recreated.
+- Undo: certificate: remove `CADDY_CERTS_DIR` from `.env` and recreate Caddy. Address check: revert the `Caddyfile` change, pull, and recreate Caddy with `--force-recreate`.
+- Model: Claude Opus 5.6 (plan) / Sonnet workers.
+
+## 2026-12-27 Every interface text is a row in the database
+
+- Decision: migration V9 adds all interface texts and icons to `ui_override` with their current values. Existing rows are kept.
+- Reason: people edit the names directly in the table, on the PC and on the server, and an empty table does not show what can be changed.
+- Consequence: the row wins over the default in the code. Changing a default in the code no longer changes what users see, and a new text needs a row in a new migration (`DefaultUiTextRowsTest` fails without it).
+- Undo: `DELETE FROM ui_override;` shows the defaults from the code again, and also removes edited texts. Never edit or remove V9 after it has run.
+- Model: Claude Opus 5.6.

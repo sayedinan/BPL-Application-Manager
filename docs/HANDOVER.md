@@ -21,14 +21,20 @@ New here? Read the [README](../README.md), then the [learning guide](LEARNING-GU
   **Parts 1 and 2 deploy together.**
 - Latest: Part 3 done, script checks and OS detection. On save, PowerShell is parsed on the server (parse only, same stdin mechanism; a syntax error refuses the save, an unreachable server saves with a warning); cmd gets basic checks that only warn. Test Connection reports `serverOs`, and the form shows a note when the script type does not match. Editing a PowerShell application holds that application's lock while the server check runs, up to about 70 s. Changing the address, port or host-key fingerprint of an application requires the SSH password again, and a new address or port also needs a new host-key fingerprint (from Test Connection).
 - 2026-12-09: Check scripts button (POST /api/v1/applications/check-scripts and /{id}/check-scripts; plan docs/superpowers/plans/2026-12-09-check-scripts-button.md).
-- 2026-12-27: the maintenance dialog's text, title icon and suggested notes can be changed in the database without a redeploy ([how](DB-OPERATIONS.md#changing-text-and-lists-without-a-redeploy); plan docs/superpowers/plans/2026-12-27-ui-override.md). Left: an admin screen, only if needed.
+- Latest: 2026-12-27, times read from the database could be mixed up between parallel requests (an application in maintenance shown as Healthy). Cause: Hibernate 6.6 shares one calendar for `Instant` and the SQLite driver changes it on every read. `preferred_instant_jdbc_type: TIMESTAMP` in `application.yml` avoids it; keep it until a Hibernate version without the shared calendar is used. Stored values have the same format.
+- 2026-12-27, certificate, address check and three small page fixes. The certificate folder can be outside the repository (`CADDY_CERTS_DIR`), and Caddy no longer exempts `localhost` (checks on the server send the Host header; not deployed yet). The reset form works in development mode, a certificate shows "1 day", and `{constructor}` in an override shows as typed.
+- 2026-12-27: the maintenance dialog's text, title icon and suggested notes, and the menu, page titles, summary tiles, status names and their icons, and the Dashboard page's text, the application page's text, the Applications page and its forms including health settings, and the hourly bar tooltips, can be changed in the database without a redeploy ([how](DB-OPERATIONS.md#changing-text-and-lists-without-a-redeploy); plan docs/superpowers/plans/2026-12-27-ui-override.md). Also done: the Audit log page with the shared log parts, the Users page and its forms, the shared dialog and password controls, and the sign-in, forgot-password, reset-password and change-password pages. Left: the toast close button, the 403 page, the spoken names in the page frame (skip link, menu button), the browser tab title, and an admin screen; only if needed.
+- 2026-12-27: migration V9 adds every interface text and icon to `ui_override`, so they are edited in the table. A new text in `uiText.ts` also needs a row in a new migration.
 - Next: manual checks on the Windows test server (see the Part 3 plan, Task 5), then the commit decision.
 
 ## Known gaps
 
-- **TLS key:** `caddy_certs/server.key` is tracked in Git, although the folder is in `.gitignore`.
-  Whether the key is still in use is not recorded here. If it is, replace it. Deleting the file does
-  not remove it from earlier commits, and changing history needs the team's decision.
+- **TLS key:** the old key, `caddy_certs/server.key`, is in Git, so treat it as public.
+  - `CADDY_CERTS_DIR` in `.env` now allows a certificate folder outside the repository (README,
+    HTTPS certificate). Unset, `./caddy_certs` is still used.
+  - The switch on the server is **not done yet**. When it is, record the date and the
+    certificate's end date here.
+  - Removing the key from Git history still needs the team's decision.
 - **Checks:** `.gitlab-ci.yml` runs the tests and checks, but the repository on GitHub has no
   workflow, so a push there runs nothing. Run the checks yourself (see below).
 - **Coverage:** still low in the `application` and `health` packages and in much of the frontend.
