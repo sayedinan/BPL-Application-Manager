@@ -30,7 +30,8 @@ held only in the backend's memory.
 | `application` | Applications: list, create, edit, delete, start, stop, statistics, connection test, groups, script checking (`ShellCheckValidator`). Each application has a script type (`BASH`, `POWERSHELL` or `CMD`, column `script_type`, default `BASH`); ShellCheck runs only for `BASH`. PowerShell is syntax-checked on the server (`PowerShellSyntaxCheck`, parse only, through the same stdin mechanism as running; a syntax error is refused with `POWERSHELL_SYNTAX_FAILED`, an unreachable server saves with a warning). cmd gets basic checks that only warn (`CmdScriptCheck`). Test Connection returns `serverOs` (`ServerOsProbe`). `ScriptCommand` builds how each type runs: Bash as before; PowerShell/cmd use the fixed command `powershell -NoProfile -NonInteractive -Command -`, with a one-line wrapper on stdin and the script as base64 inside it, so there is no script length limit (`-EncodedCommand` is not used: Defender flags it) |
 | `status` | Decides whether each application is online (`StatusPollingOrchestrator`) and records changes. `DashboardActions` remembers who pressed Start or Stop; `FlapDetector` limits repeated alerts |
 | `health` | Calls health endpoints, reads the answer, stores latest results and history, health settings API |
-| `maintenance` | Maintenance windows, during which external alerts are held back. The limits on a window are in `MaintenanceWindowRules` |
+| `maintenance` | Maintenance windows, during which external alerts are held back. The limits on a window are in `MaintenanceWindowRules`. The suggested notes come from the `maintenance_note_option` table |
+| `uioverride` | Read-only API for the `ui_override` table, which replaces default text and icons in the web app ([how to change them](DB-OPERATIONS.md#changing-text-and-lists-without-a-redeploy)) |
 | `log` | Reads application logs over SSH while someone is watching, and sends new lines to browsers |
 | `ssh` | SSH connections and running scripts (`SshConnection`). Each application has its own SSH port (default 22, column `ssh_port`); the port is part of the session cache key (host, port, user, fingerprint, purpose). Scripts can be sent on stdin (4-argument `runScriptWithTimeout(session, command, stdin, timeoutMs)`); output is decoded once as UTF-8 |
 | `notification` | Email and SMS messages; both implement `Notifier`. Email layout is `EmailHtmlTemplate`; per-application wording is read by `CustomMessageLookup` |
@@ -56,7 +57,7 @@ new one.
 | `auth` | Login and change-password pages, and the signed-in user (`AuthContext`) |
 | `api` | The only place that builds API requests (`client.ts`) and endpoint paths (`endpoints.ts`) |
 | `health` | Health panels, charts, settings and maintenance dialogs |
-| `lib` | Shared logic; `liveStream.ts` is the shared live connection |
+| `lib` | Shared logic; `liveStream.ts` is the shared live connection; `uiText.ts` holds the default text that the database can override |
 | `components/ui` | Reusable buttons, dialogs, form fields and similar |
 | `styles` | Global styles |
 

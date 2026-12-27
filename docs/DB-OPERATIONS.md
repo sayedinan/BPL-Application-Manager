@@ -56,6 +56,64 @@ example with a scheduled job on the host:
 Test a restore at least once, on a scratch copy, before relying on the backups. The backup file
 itself is verified by `SqliteBackupServiceTest` (`integrity_check` ok, data present).
 
+## Changing text and lists without a redeploy
+
+Two tables are read on every request, so a change shows the next time the dialog is opened. No
+restart is needed. **These changes are not checked against the key list or written to the audit log.**
+Back up the database first (see Backups).
+
+The backend container has no shell. Open the database from a temporary container on the same server,
+**while the backend is running** (this command has not been run yet; try it on staging first):
+
+    docker run --rm -it -v bpl-application-manager_watchtowerData:/data alpine \
+      sh -c "apk add -q sqlite && sqlite3 -cmd '.timeout 10000' /data/watchtower.db"
+
+Type `.quit` to leave.
+
+### Maintenance dialog text and icon: `ui_override`
+
+    -- See what is overridden
+    SELECT key, value FROM ui_override;
+
+    -- Add or change
+    INSERT INTO ui_override (key, value) VALUES ('maintenance.title', 'Planned maintenance')
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+
+    -- Delete: the default comes back
+    DELETE FROM ui_override WHERE key = 'maintenance.title';
+
+In a text with an apostrophe, write it twice: `'Today''s work'`.
+
+| Key | Default |
+|---|---|
+| `maintenance.title` | Maintenance |
+| `maintenance.icon` | no icon; or `wrench`, `clock`, `calendar`, `warning`, `info` |
+| `maintenance.intro` | the explanation at the top |
+| `maintenance.status.active` | Maintenance is on until {to}. |
+| `maintenance.status.scheduled` | Maintenance is scheduled from {from} to {to}. |
+| `maintenance.label.from` | From |
+| `maintenance.label.to` | To |
+| `maintenance.label.note` | Note (optional) |
+| `maintenance.placeholder.note` | Choose or type a note |
+| `maintenance.button.end` | End maintenance now |
+| `maintenance.button.cancelScheduled` | Cancel scheduled maintenance |
+| `maintenance.button.cancel` | Cancel |
+| `maintenance.button.update` | Update |
+| `maintenance.button.save` | Save maintenance |
+
+A value is plain text of at most 500 characters. The default shows instead when the key is misspelled,
+or when a status text lacks its `{to}` or `{from}`. An unknown icon name shows no icon. Changing a
+button's text does not change what it does, so keep the meaning. The defaults are in
+`frontend/src/lib/uiText.ts`.
+
+### Suggested maintenance notes: `maintenance_note_option`
+
+    INSERT INTO maintenance_note_option (note) VALUES ('Server restart');
+    UPDATE maintenance_note_option SET note = 'Monthly patching' WHERE note = 'Monthly update';
+    DELETE FROM maintenance_note_option WHERE note = 'Security patch';
+
+Notes are unique, 1 to 200 characters. Notes already saved on a maintenance window do not change.
+
 ## Monitoring
 
 - Free disk space on the `watchtowerData` volume.
