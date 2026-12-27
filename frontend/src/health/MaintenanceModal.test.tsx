@@ -207,3 +207,49 @@ describe('Maintenance dialog: a window that is already set', () => {
     expect(dialog().getByText('The change could not be saved.')).toBeTruthy();
   });
 });
+
+describe('Maintenance dialog: text from the database', () => {
+  /** Answers the two requests the dialog makes when it opens. */
+  function answer(overrides: () => Promise<unknown>, notes: string[] = []) {
+    const get = (path: string) => (path === '/maintenance-notes' ? Promise.resolve(notes) : overrides());
+    vi.mocked(api.get).mockImplementation(get as never);
+  }
+
+  it('shows the overrides, and a renamed button does the same thing', async () => {
+    answer(() =>
+      Promise.resolve({
+        'maintenance.title': 'Planned work',
+        'maintenance.icon': 'wrench',
+        'maintenance.label.to': 'Ends',
+        'maintenance.button.save': 'Start it',
+      }),
+    );
+    await show();
+
+    expect(dialog().getByRole('heading', { name: 'Planned work' }).querySelector('svg')).toBeTruthy();
+    expect(field('Ends').value).toBe('2026-03-01T13:00');
+    expect(field('From')).toBeTruthy();
+
+    await press('Start it');
+    expect(api.get).toHaveBeenCalledWith('/ui-overrides');
+    expect(api.put).toHaveBeenCalledWith(MAINTENANCE, expect.anything());
+  });
+
+  it('shows HTML as plain text', async () => {
+    answer(() => Promise.resolve({ 'maintenance.title': '<b>Bold</b>' }));
+    await show();
+
+    const heading = dialog().getByRole('heading');
+    expect(heading.textContent).toBe('<b>Bold</b>');
+    expect(heading.querySelector('b')).toBeNull();
+  });
+
+  it('shows the defaults, without an icon, when the overrides cannot be loaded', async () => {
+    answer(() => Promise.reject(new Error('down')), ['Monthly update']);
+    await show();
+
+    expect(dialog().getByRole('heading', { name: 'Maintenance' }).querySelector('svg')).toBeNull();
+    expect(dialog().getByRole('button', { name: 'Save maintenance' })).toBeTruthy();
+    expect(dialog().getByRole('button', { name: 'Show suggestions' })).toBeTruthy();
+  });
+});

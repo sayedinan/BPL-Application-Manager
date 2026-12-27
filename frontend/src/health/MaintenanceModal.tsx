@@ -5,7 +5,10 @@ import { API } from '@/api/endpoints';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
+import { NamedIcon } from '@/components/ui/NamedIcon';
 import { SuggestInput } from '@/components/ui/SuggestInput';
+import { uiText, type UiTextKey } from '@/lib/uiText';
+import { useUiOverrides } from '@/lib/useUiOverrides';
 
 const inputClass = CONTROL;
 
@@ -38,6 +41,8 @@ export function MaintenanceModal({
   const [busy, setBusy] = useState<'start' | 'end' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
+  const overrides = useUiOverrides();
+  const text = (key: UiTextKey, values?: Record<string, string>) => uiText(overrides, key, values);
 
   useEffect(() => {
     api
@@ -82,32 +87,34 @@ export function MaintenanceModal({
 
   return (
     <Modal onClose={onClose} widthClass="max-w-md">
-      <div className="border-b border-rule px-6 py-4 pr-14">
-        <h2 className="text-lg font-semibold text-ink">Maintenance</h2>
+      <div className="border-b border-rule px-6 py-4 pr-14 [overflow-wrap:anywhere]">
+        <h2 className="flex items-center gap-2 text-lg font-semibold text-ink">
+          <NamedIcon name={text('maintenance.icon')} />
+          {text('maintenance.title')}
+        </h2>
         <p className="mt-1 text-xs text-muted">{applicationName}</p>
       </div>
 
-      <div className="space-y-4 p-6">
+      <div className="space-y-4 p-6 [overflow-wrap:anywhere]">
         {error && <Alert>{error}</Alert>}
 
-        <p className="text-sm text-ink">
-          Choose when maintenance starts and ends. Between those times this application's offline and online alerts
-          (email and SMS) are held back. Changes are still recorded in the audit log, and if it is still offline when
-          maintenance ends, the alert is sent then.
-        </p>
+        <p className="text-sm text-ink">{text('maintenance.intro')}</p>
 
         {current && (
           <Alert tone="warning">
             {current.active
-              ? `Maintenance is on until ${new Date(current.endsAt).toLocaleString()}.`
-              : `Maintenance is scheduled from ${current.startsAt ? new Date(current.startsAt).toLocaleString() : '?'} to ${new Date(current.endsAt).toLocaleString()}.`}
+              ? text('maintenance.status.active', { to: new Date(current.endsAt).toLocaleString() })
+              : text('maintenance.status.scheduled', {
+                  from: current.startsAt ? new Date(current.startsAt).toLocaleString() : '?',
+                  to: new Date(current.endsAt).toLocaleString(),
+                })}
           </Alert>
         )}
 
         {!current?.active && (
           <div>
             <label className="mb-1 block text-sm font-medium text-ink" htmlFor="maintenance-from">
-              From
+              {text('maintenance.label.from')}
             </label>
             <input
               id="maintenance-from"
@@ -121,7 +128,7 @@ export function MaintenanceModal({
 
         <div>
           <label className="mb-1 block text-sm font-medium text-ink" htmlFor="maintenance-to">
-            To
+            {text('maintenance.label.to')}
           </label>
           <input
             id="maintenance-to"
@@ -134,7 +141,7 @@ export function MaintenanceModal({
 
         <div>
           <label className="mb-1 block text-sm font-medium text-ink" htmlFor="maintenance-note">
-            Note (optional)
+            {text('maintenance.label.note')}
           </label>
           <SuggestInput
             id="maintenance-note"
@@ -142,7 +149,7 @@ export function MaintenanceModal({
             onChange={setNote}
             suggestions={suggestions}
             maxLength={200}
-            placeholder="Choose or type a note"
+            placeholder={text('maintenance.placeholder.note')}
           />
         </div>
 
@@ -155,20 +162,20 @@ export function MaintenanceModal({
                 disabled={busy !== null && busy !== 'end'}
                 onClick={() => void run('end')}
               >
-                {current.active ? 'End maintenance now' : 'Cancel scheduled maintenance'}
+                {text(current.active ? 'maintenance.button.end' : 'maintenance.button.cancelScheduled')}
               </Button>
             )}
           </div>
           <div className="flex items-center gap-2">
             <Button variant="ghost" disabled={busy !== null} onClick={onClose}>
-              Cancel
+              {text('maintenance.button.cancel')}
             </Button>
             <Button
               loading={busy === 'start'}
               disabled={busy !== null && busy !== 'start'}
               onClick={() => void run('start')}
             >
-              {current ? 'Update' : 'Save maintenance'}
+              {text(current ? 'maintenance.button.update' : 'maintenance.button.save')}
             </Button>
           </div>
         </div>
