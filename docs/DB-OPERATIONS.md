@@ -63,7 +63,8 @@ restart is needed. **These changes are not checked against the key list or writt
 Back up the database first (see Backups).
 
 The backend container has no shell. Open the database from a temporary container on the same server,
-**while the backend is running** (this command has not been run yet; try it on staging first):
+**while the backend is running** (it worked on staging on 2026-12-27; the first run downloads
+the `alpine` image and `sqlite`, so it needs internet access):
 
     docker run --rm -it -v bpl-application-manager_watchtowerData:/data alpine \
       sh -c "apk add -q sqlite && sqlite3 -cmd '.timeout 10000' /data/watchtower.db"
