@@ -1,5 +1,6 @@
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, type RenderOptions } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { ResetPasswordPage } from './ResetPasswordPage';
@@ -14,7 +15,7 @@ vi.mock('@/auth/AuthContext', () => ({
 
 const STRONG = 'Str0ng!Passw0rd';
 
-function wrap(overrides: UiOverrides = {}) {
+function wrap(overrides: UiOverrides = {}, options?: RenderOptions) {
   return render(
     <UiTextContext.Provider value={overrides}>
       <ThemeProvider>
@@ -26,6 +27,7 @@ function wrap(overrides: UiOverrides = {}) {
         </MemoryRouter>
       </ThemeProvider>
     </UiTextContext.Provider>,
+    options,
   );
 }
 
@@ -80,6 +82,25 @@ describe('reset password', () => {
     wrap();
     expect(window.location.hash).toBe('');
     expect(window.history.state).toEqual({ idx: 7 });
+  });
+
+  it('reset keeps the token in StrictMode, which runs the initialiser twice', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+    window.history.replaceState({ idx: 7 }, '', '/reset-password#token=abc123');
+    const length = window.history.length;
+
+    wrap({}, { wrapper: StrictMode });
+
+    expect(screen.queryByText(/This link is invalid/)).toBeNull();
+    expect(screen.getByLabelText('New password')).toBeTruthy();
+    expect(window.location.hash).toBe('');
+    expect(window.history.state).toEqual({ idx: 7 });
+    expect(window.history.length).toBe(length);
+
+    fill(STRONG, STRONG);
+    await screen.findByText('Password changed. Sign in with your new password.');
+    const [, init] = spy.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({ token: 'abc123', newPassword: STRONG });
   });
 
   it('reset mismatched confirm shows error, no request', () => {

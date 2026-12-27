@@ -180,7 +180,9 @@ export function CertificateCard({ expires, days }: { expires: string; days: numb
         {days !== null && (
           <Row label={text('health.certificate.timeLeft')}>
             <Badge tone={tone}>
-              {days < 0 ? text('health.certificate.expired') : text('health.certificate.days', { count: String(days) })}
+              {days < 0
+                ? text('health.certificate.expired')
+                : text(days === 1 ? 'health.certificate.days.one' : 'health.certificate.days', { count: String(days) })}
             </Badge>
           </Row>
         )}

@@ -41,6 +41,10 @@ describe('uiText', () => {
     expect(uiText({ 'maintenance.title': '$& {name}' }, 'maintenance.title')).toBe('$& {name}');
     expect(uiText({}, 'maintenance.status.active', { to: '$&' })).toBe('Maintenance is on until $&.');
   });
+
+  it.each(['constructor', 'toString', '__proto__'])('leaves {%s} as typed, though every object has it', (name) => {
+    expect(uiText({ 'maintenance.title': `Work {${name}}` }, 'maintenance.title')).toBe(`Work {${name}}`);
+  });
 });
 
 describe('toOverrides', () => {

@@ -167,6 +167,7 @@ const DEFAULTS = {
   'health.certificate.expires': 'Expires',
   'health.certificate.timeLeft': 'Time left',
   'health.certificate.expired': 'Expired',
+  'health.certificate.days.one': '{count} day',
   'health.certificate.days': '{count} days',
   'health.about.title': 'About this application',
   'health.about.description': 'Description',
@@ -479,5 +480,7 @@ export function uiText(overrides: UiOverrides, key: UiTextKey, values: Record<st
   const fallback = DEFAULTS[key];
   const override = overrides[key];
   const text = isUsable(override, fallback) ? override : fallback;
-  return text.replace(PLACEHOLDER, (placeholder, name: string) => values[name] ?? placeholder);
+  return text.replace(PLACEHOLDER, (placeholder, name: string) =>
+    Object.hasOwn(values, name) ? values[name] : placeholder,
+  );
 }

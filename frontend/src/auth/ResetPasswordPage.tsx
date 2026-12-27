@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useLayoutEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '@/api/client';
 import { API } from '@/api/endpoints';
@@ -8,19 +8,21 @@ import { PasswordInput } from '@/components/ui/PasswordInput';
 import { AuthLayout } from '@/auth/AuthLayout';
 import { useUiText } from '@/lib/uiTextContext';
 
-/** Reads `#token=...` once, then strips the fragment so the token leaves the address bar and history. */
-function takeTokenFromHash(): string | null {
-  const token = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('token');
-  if (window.location.hash) {
-    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
-  }
-  return token;
+/** Reads `#token=...`. Changes nothing: StrictMode runs a state initialiser twice. */
+function readTokenFromHash(): string | null {
+  return new URLSearchParams(window.location.hash.replace(/^#/, '')).get('token');
 }
 
 export function ResetPasswordPage(): JSX.Element {
   const t = useUiText();
-  // Lazy initialiser runs once, so a re-render never sees the already-cleared hash.
-  const [token] = useState<string | null>(takeTokenFromHash);
+  // Kept in state, so a re-render never reads the already-cleared hash.
+  const [token] = useState<string | null>(readTokenFromHash);
+  // Removes the token from the address bar and history before the browser paints.
+  useLayoutEffect(() => {
+    if (window.location.hash) {
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    }
+  }, []);
   const navigate = useNavigate();
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');

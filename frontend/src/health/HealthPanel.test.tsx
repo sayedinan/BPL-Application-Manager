@@ -255,6 +255,8 @@ describe('Health panel: cards', () => {
     [30, '30 days', 'pending'],
     [15, '15 days', 'pending'],
     [14, '14 days', 'error'],
+    [1, '1 day', 'error'],
+    [0, '0 days', 'error'],
     [-1, 'Expired', 'error'],
   ] as const)('shows a certificate with %i days left as "%s", in the %s colour', async (days, label, tone) => {
     await show(live(reading({ sslDaysRemaining: days })));
@@ -743,6 +745,19 @@ describe('Health panel: renamed texts', () => {
     expect(screen.getByText('Ends')).toBeTruthy();
     expect(screen.getByText('Left')).toBeTruthy();
     expect(section('Cert').getByText(label).className).toBe(tone);
+  });
+
+  it('renames one day apart from other counts', async () => {
+    const renamed = { 'health.certificate.days': '{count} d', 'health.certificate.days.one': '{count} single' };
+    for (const [days, label] of [
+      [1, '1 single'],
+      [0, '0 d'],
+      [2, '2 d'],
+    ] as const) {
+      await show(live(reading({ sslDaysRemaining: days })), renamed);
+      expect(section('Security certificate').getByText(label)).toBeTruthy();
+      cleanup();
+    }
   });
 
   it('renames the link labels, keeping the links safe', async () => {
