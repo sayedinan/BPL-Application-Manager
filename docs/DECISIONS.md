@@ -34,3 +34,11 @@
 - Consequence: the row wins over the default in the code. Changing a default in the code no longer changes what users see, and a new text needs a row in a new migration (`DefaultUiTextRowsTest` fails without it).
 - Undo: `DELETE FROM ui_override;` shows the defaults from the code again, and also removes edited texts. Never edit or remove V9 after it has run.
 - Model: Claude Opus 5.6.
+
+## 2026-12-27 Spring Boot 4.2 instead of 3.5
+
+- Decision: the backend moves from Spring Boot 3.5.16 to 4.2.1, and the code from Jackson 2 to Jackson 3. `spring.jackson.use-jackson2-defaults: true` keeps the JSON rules of the old version. The separate version pins for Tomcat, Jackson and Log4j are removed, because Spring Boot now brings later versions.
+- Reason: free security fixes for 3.5 ended on 2026-06-30. 4.0 ends on 2026-12-31 and 4.1 on 2027-07-31; 4.2 is supported until 2027-12-31.
+- Consequence: SSH passwords and sign-in sessions stored by the old version can be read by the new one (checked with Spring Security 6.5.11 and 7.2.1). `Encryptors.delux`, which encrypts the SSH passwords, is now deprecated; replacing it later needs a plan for the stored passwords.
+- Undo: revert the change and redeploy. There is no database migration in it.
+- Model: Claude Opus 5.6.

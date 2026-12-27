@@ -8,6 +8,9 @@ spring:
     name: watchtower
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
+  jackson:
+    # Jackson 3 changed defaults (field order, trailing text, null for a number); keep the API as it was.
+    use-jackson2-defaults: true
   jpa:
     open-in-view: false
     properties:

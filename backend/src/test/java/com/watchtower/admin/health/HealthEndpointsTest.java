@@ -2,8 +2,6 @@ package com.watchtower.admin.health;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import com.watchtower.admin.support.TestApp;
 import java.io.IOException;
@@ -23,6 +21,8 @@ import org.junit.jupiter.api.io.TempDir;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.JSONCompareMode;
 import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * What the health endpoints answer and record, as a browser sees it. Each test uses its own application.
@@ -91,7 +91,7 @@ class HealthEndpointsTest {
 
     private static List<String> keys(JsonNode node) {
         List<String> names = new ArrayList<>();
-        node.fieldNames().forEachRemaining(names::add);
+        node.propertyNames().forEach(names::add);
         return names;
     }
 
@@ -236,14 +236,14 @@ class HealthEndpointsTest {
 
         assertThat(keys(day))
                 .containsExactly("range", "timeZone", "checks", "failedChecks", "availabilityPercent", "bars");
-        assertThat(day.get("timeZone").asText()).isEqualTo("UTC");
+        assertThat(day.get("timeZone").asString()).isEqualTo("UTC");
         assertThat(day.get("availabilityPercent").asDouble()).isEqualTo(50.0);
         assertThat(day.get("bars")).hasSize(24);
         assertThat(week.get("bars")).hasSize(7);
         assertThat(month.get("bars")).hasSize(30);
         JsonNode today = week.get("bars").get(6);
         assertThat(keys(today)).containsExactly("start", "end", "checks", "failedChecks", "future", "slices");
-        assertThat(today.get("start").asText())
+        assertThat(today.get("start").asString())
                 .isEqualTo(now.truncatedTo(ChronoUnit.DAYS).toString());
         assertThat(today.get("checks").asLong()).isEqualTo(2);
         assertThat(today.get("failedChecks").asLong()).isEqualTo(1);
@@ -258,7 +258,7 @@ class HealthEndpointsTest {
     void anUnknownTimeZoneFallsBackToTheServerZone() throws Exception {
         long id = app.createApplication("odd-zone");
 
-        assertThat(get(id, "/uptime?tz=Nowhere/City").get("timeZone").asText())
+        assertThat(get(id, "/uptime?tz=Nowhere/City").get("timeZone").asString())
                 .isEqualTo(java.time.ZoneId.systemDefault().getId());
     }
 
@@ -347,7 +347,7 @@ class HealthEndpointsTest {
 
         save(id, "{\"url\":\"https://127.0.0.1:1/health\",\"tlsPinSha256\":\"" + "AB:".repeat(31) + "AB\"}");
 
-        assertThat(get(id, "/config").get("tlsPinSha256").asText()).isEqualTo("ab".repeat(32));
+        assertThat(get(id, "/config").get("tlsPinSha256").asString()).isEqualTo("ab".repeat(32));
         assertThat(auditDetails(id).get(0)).contains("\"tls\":\"pinned\"");
     }
 
@@ -408,7 +408,7 @@ class HealthEndpointsTest {
                         "sslDaysRemaining",
                         "snapshot");
         assertThat(body.get("ok").asBoolean()).isTrue();
-        assertThat(body.get("status").asText()).isEqualTo("UP");
+        assertThat(body.get("status").asString()).isEqualTo("UP");
         assertThat(body.get("error").isNull()).isTrue();
         assertThat(body.get("sslNotAfter").isNull()).isTrue();
         // Empty parts of the snapshot are left out, unlike the empty fields around it.
@@ -428,7 +428,7 @@ class HealthEndpointsTest {
         JsonNode body = JSON.readTree(response.body());
         assertThat(body.get("ok").asBoolean()).isFalse();
         assertThat(body.get("httpStatus").asInt()).isEqualTo(500);
-        assertThat(body.get("error").asText()).isEqualTo("HTTP 500");
+        assertThat(body.get("error").asString()).isEqualTo("HTTP 500");
         assertThat(body.get("snapshot").isNull()).isTrue();
     }
 

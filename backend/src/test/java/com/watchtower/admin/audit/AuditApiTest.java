@@ -2,8 +2,6 @@ package com.watchtower.admin.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.watchtower.admin.support.TestApp;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
@@ -18,6 +16,8 @@ import org.junit.jupiter.api.io.TempDir;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.JSONCompareMode;
 import org.springframework.mock.web.MockHttpServletRequest;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /** The exact JSON of audit entries, from the API and from the live feed. The browser depends on it. */
 class AuditApiTest {
@@ -101,10 +101,10 @@ class AuditApiTest {
                 {"id":%d,"timestamp":"%s","actorUsername":"someone","actorRole":"ADMIN",
                  "actionType":"UPDATE_APPLICATION","targetApplicationId":%d,"targetApplicationName":"audited",
                  "targetUserId":"%s","detail":{"change":"kept"},"result":"FAILURE","sourceIp":"198.51.100.7"}
-                """.formatted(item.get("id").asLong(), item.get("timestamp").asText(), applicationId, userId),
+                """.formatted(item.get("id").asLong(), item.get("timestamp").asString(), applicationId, userId),
                 item.toString(),
                 JSONCompareMode.STRICT);
-        assertThat(Instant.parse(item.get("timestamp").asText())).isBeforeOrEqualTo(Instant.now());
+        assertThat(Instant.parse(item.get("timestamp").asString())).isBeforeOrEqualTo(Instant.now());
     }
 
     @Test

@@ -91,7 +91,7 @@ public class UserController {
     @GetMapping
     @PreAuthorize("hasRole('ADMIN') or hasRole('SYS_ADMIN')")
     public ResponseEntity<List<UserListRow>> listUsers() {
-        List<User> users = userRepository.findAll(Sort.by("username"));
+        List<User> users = userRepository.findAll(Sort.by(User::getUsername));
         // Read once for the whole list rather than twice per user.
         Map<UUID, List<Long>> assignments = assignmentRepository.findAll().stream()
                 .collect(Collectors.groupingBy(

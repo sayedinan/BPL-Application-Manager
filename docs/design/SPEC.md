@@ -447,7 +447,7 @@ All limits are enforced by the backend (Bucket4j, in memory); the stock Caddy im
 
 ```
 BPL-Order-Application-Admin/
-├── backend/                 # Spring Boot 3.5 + Java 25 + Gradle
+├── backend/                 # Spring Boot 4.2 + Java 25 + Gradle
 │   ├── src/main/java/...    # Application code
 │   ├── src/main/resources/  # application.yml, db/migration/
 │   ├── build.gradle.kts

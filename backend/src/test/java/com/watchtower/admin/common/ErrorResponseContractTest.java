@@ -116,7 +116,8 @@ class ErrorResponseContractTest {
         assertThat(describe(handler.handleNotFound(new NotFoundException()))).isEqualTo(notFound);
         assertThat(describe(handler.handleEmptyResult(new EmptyResultDataAccessException(1))))
                 .isEqualTo(notFound);
-        assertThat(describe(handler.handleUnknownPath(new NoResourceFoundException(HttpMethod.GET, "nowhere"))))
+        assertThat(describe(
+                        handler.handleUnknownPath(new NoResourceFoundException(HttpMethod.GET, "/nowhere", "nowhere"))))
                 .isEqualTo(notFound);
     }
 

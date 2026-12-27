@@ -2,8 +2,6 @@ package com.watchtower.admin.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.watchtower.admin.support.TestApp;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
@@ -17,6 +15,8 @@ import org.junit.jupiter.api.io.TempDir;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.JSONCompareMode;
 import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /** What the user endpoints answer and record, as a browser sees it. Each test uses its own accounts. */
 class UserEndpointsTest {
@@ -62,7 +62,7 @@ class UserEndpointsTest {
 
     private static JsonNode listed(String name) throws Exception {
         for (JsonNode row : JSON.readTree(app.send("GET", USERS, sysAdmin, null).body())) {
-            if (row.get("username").asText().equals(name)) {
+            if (row.get("username").asString().equals(name)) {
                 return row;
             }
         }
@@ -93,7 +93,7 @@ class UserEndpointsTest {
     }
 
     private static UUID idOf(JsonNode node) {
-        return UUID.fromString(node.get("id").asText());
+        return UUID.fromString(node.get("id").asString());
     }
 
     @Test
@@ -101,9 +101,9 @@ class UserEndpointsTest {
         JsonNode created = create(sysAdmin, USERS, newUser("created", "USER", "[" + firstApp + "]"));
 
         assertThat(created.properties()).hasSize(4);
-        assertThat(created.get("username").asText()).isEqualTo("created");
-        assertThat(created.get("role").asText()).isEqualTo("USER");
-        assertThat(created.get("temporaryPassword").asText()).matches("[A-Za-z0-9_-]{32}");
+        assertThat(created.get("username").asString()).isEqualTo("created");
+        assertThat(created.get("role").asString()).isEqualTo("USER");
+        assertThat(created.get("temporaryPassword").asString()).matches("[A-Za-z0-9_-]{32}");
         List<String> entries = audit(idOf(created));
         assertThat(entries).hasSize(1);
         assertAudit(
@@ -120,7 +120,7 @@ class UserEndpointsTest {
 
         JsonNode row = listed("listed");
 
-        String createdAt = row.get("created_at").asText();
+        String createdAt = row.get("created_at").asString();
         assertThat(java.time.Instant.parse(createdAt)).isNotNull();
         JSONAssert.assertEquals(
                 "{\"id\":\"" + id + "\",\"username\":\"listed\",\"full_name\":\"Full Name\",\"role\":\"USER\","
@@ -130,7 +130,7 @@ class UserEndpointsTest {
                 row.toString(),
                 JSONCompareMode.STRICT);
         List<String> names = new ArrayList<>();
-        row.fieldNames().forEachRemaining(names::add);
+        row.propertyNames().forEach(names::add);
         assertThat(names)
                 .containsExactly(
                         "id",
@@ -336,7 +336,7 @@ class UserEndpointsTest {
         assertThat(response.statusCode()).isEqualTo(200);
         JsonNode body = JSON.readTree(response.body());
         assertThat(body.properties()).hasSize(1);
-        assertThat(body.get("temporaryPassword").asText()).matches("[A-Za-z0-9_-]{32}");
+        assertThat(body.get("temporaryPassword").asString()).matches("[A-Za-z0-9_-]{32}");
         assertThat(app.send("GET", "/api/v1/applications", cookie, null).statusCode())
                 .isEqualTo(401);
         assertThat(listed("forgetful").get("must_change_password").asBoolean()).isTrue();

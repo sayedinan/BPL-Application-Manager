@@ -1,7 +1,5 @@
 package com.watchtower.admin.health;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.watchtower.admin.maintenance.ApplicationMaintenanceRepository;
 import com.watchtower.admin.websocket.WebSocketBroadcast;
 import java.time.Instant;
@@ -10,6 +8,8 @@ import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Builds the "latest health" view of one application and pushes it to

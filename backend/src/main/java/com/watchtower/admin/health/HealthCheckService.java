@@ -1,8 +1,6 @@
 package com.watchtower.admin.health;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.watchtower.admin.common.SshCredentialCipher;
 import java.time.Duration;
 import java.time.Instant;
@@ -14,6 +12,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Checks one application's health endpoint, stores the result, and
@@ -59,7 +59,7 @@ public class HealthCheckService {
     private final SshCredentialCipher cipher;
     private final HealthHttpClient httpClient;
     private final ContractParser contractParser;
-    private final ObjectMapper payloadMapper;
+    private final JsonMapper payloadMapper;
     private final HealthReadService readService;
     private final ApplicationHealthConfigRepository configRepository;
     private final ApplicationHealthLatestRepository latestRepository;
@@ -72,7 +72,7 @@ public class HealthCheckService {
             SshCredentialCipher cipher,
             HealthHttpClient httpClient,
             ContractParser contractParser,
-            ObjectMapper mapper,
+            JsonMapper mapper,
             HealthReadService readService,
             ApplicationHealthConfigRepository configRepository,
             ApplicationHealthLatestRepository latestRepository,
@@ -85,7 +85,10 @@ public class HealthCheckService {
         this.contractParser = contractParser;
         this.readService = readService;
         // Own copy so omitting null fields doesn't change JSON output elsewhere.
-        this.payloadMapper = mapper.copy().setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL);
+        this.payloadMapper = mapper.rebuild()
+                .changeDefaultPropertyInclusion(inclusion ->
+                        JsonInclude.Value.construct(JsonInclude.Include.NON_NULL, JsonInclude.Include.NON_NULL))
+                .build();
     }
 
     /**
@@ -280,7 +283,7 @@ public class HealthCheckService {
             if (snapshot != null) {
                 try {
                     payload = payloadMapper.writeValueAsString(snapshot);
-                } catch (JsonProcessingException e) {
+                } catch (JacksonException e) {
                     log.warn("Could not serialize health payload for application id={}", applicationId);
                 }
             }

@@ -9,17 +9,17 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.watchtower.admin.common.SshCredentialCipher;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.mockito.invocation.InvocationOnMock;
+import tools.jackson.databind.json.JsonMapper;
 
 class HealthCheckServiceTest {
 
     private static final Long APP_ID = 7L;
 
-    private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+    private final JsonMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
     private final HealthHttpClient httpClient = mock(HealthHttpClient.class);
     private final HealthReadService readService = mock(HealthReadService.class);
     private final SshCredentialCipher cipher = mock(SshCredentialCipher.class);

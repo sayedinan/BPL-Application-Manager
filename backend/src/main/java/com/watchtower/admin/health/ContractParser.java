@@ -1,14 +1,14 @@
 package com.watchtower.admin.health;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Turns the JSON body of a standard-contract health response
@@ -46,7 +46,7 @@ public class ContractParser {
         JsonNode root;
         try {
             root = mapper.readTree(body);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new InvalidHealthResponseException("Response is not valid JSON");
         }
         if (root == null || !root.isObject()) {
@@ -198,10 +198,10 @@ public class ContractParser {
             return null;
         }
         JsonNode n = parent.get(field);
-        if (n == null || !n.isTextual()) {
+        if (n == null || !n.isString()) {
             return null;
         }
-        String value = n.asText().trim();
+        String value = n.asString().trim();
         if (value.isEmpty()) {
             return null;
         }
@@ -216,7 +216,7 @@ public class ContractParser {
         if (n == null || !n.isNumber()) {
             return null;
         }
-        double v = n.asDouble();
+        double v = n.asDouble(Double.NaN); // NaN when too large: out of range below
         return (v >= min && v <= max) ? v : null;
     }
 
@@ -233,10 +233,10 @@ public class ContractParser {
             return null;
         }
         JsonNode n = parent.get(field);
-        if (n == null || !n.isIntegralNumber() || n.asLong() < 0) {
+        if (n == null || !n.isIntegralNumber() || !n.canConvertToLong() || n.longValue() < 0) {
             return null;
         }
-        return n.asLong();
+        return n.longValue();
     }
 
     static Instant instant(JsonNode parent, String field) {

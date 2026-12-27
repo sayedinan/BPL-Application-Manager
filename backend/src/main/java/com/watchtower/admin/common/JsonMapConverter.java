@@ -1,11 +1,11 @@
 package com.watchtower.admin.common;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
 import java.util.Map;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Stores a {@code Map<String,Object>} as JSON text in a TEXT column (guarded
@@ -26,7 +26,7 @@ public class JsonMapConverter implements AttributeConverter<Map<String, Object>,
         }
         try {
             return MAPPER.writeValueAsString(attribute);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalArgumentException("Cannot serialize audit detail to JSON", e);
         }
     }
@@ -38,7 +38,7 @@ public class JsonMapConverter implements AttributeConverter<Map<String, Object>,
         }
         try {
             return MAPPER.readValue(dbData, TYPE);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Stored audit detail is not valid JSON", e);
         }
     }

@@ -2,7 +2,7 @@ plugins {
     java
     jacoco
     id("com.diffplug.spotless") version "8.12.0"
-    id("org.springframework.boot") version "3.5.16"
+    id("org.springframework.boot") version "4.2.1"
     id("io.spring.dependency-management") version "1.1.7"
 }
 
@@ -20,29 +20,23 @@ java {
     }
 }
 
-// Security patches newer than what the Spring Boot version above manages.
-// Drop each line once Boot manages that version or a later one.
-extra["tomcat.version"] = "10.1.62"
-extra["jackson-bom.version"] = "2.21.9"
-extra["log4j2.version"] = "2.25.5"
-
 repositories {
     mavenCentral()
 }
 
 dependencies {
     // Web + validation
-    implementation("org.springframework.boot:spring-boot-starter-web")
+    implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-validation")
 
     // Security + session-based auth (SPEC §8.1)
     implementation("org.springframework.boot:spring-boot-starter-security")
-    implementation("org.springframework.session:spring-session-jdbc")
+    implementation("org.springframework.boot:spring-boot-starter-session-jdbc")
 
     // Persistence (SPEC §3 — JPA + Flyway)
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
-    implementation("org.flywaydb:flyway-core")
+    implementation("org.springframework.boot:spring-boot-starter-flyway")
     // SQLite (single-file DB). Versions are managed by the Spring Boot BOM.
     runtimeOnly("org.xerial:sqlite-jdbc")
     implementation("org.hibernate.orm:hibernate-community-dialects")
@@ -70,12 +64,10 @@ dependencies {
     // Rate limiting (SPEC §8.6)
     implementation("com.bucket4j:bucket4j-core:8.10.1")
 
-    // Time types in JSON (java.time.* — SPEC §3.3 all TIMESTAMPTZ)
-    implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310")
-
     // Test
-    testImplementation("org.springframework.boot:spring-boot-starter-test")
-    testImplementation("org.springframework.security:spring-security-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-security-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     // A throwaway SSH server on the loopback address, to test SshConnection. Tests only.
     testImplementation("org.apache.sshd:sshd-core:2.20.1")

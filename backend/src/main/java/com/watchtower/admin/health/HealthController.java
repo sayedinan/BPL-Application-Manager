@@ -1,7 +1,6 @@
 package com.watchtower.admin.health;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.watchtower.admin.application.ApplicationRepository;
 import com.watchtower.admin.common.AccessDeniedAppException;
 import com.watchtower.admin.common.InvalidCredentialsException;
@@ -34,6 +33,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * REST endpoints for application health (HEALTH-MONITORING.md).
@@ -61,7 +61,7 @@ public class HealthController {
 
     private final HealthConfigService healthConfigService;
     private final HealthReadService healthReadService;
-    private final ObjectMapper compactMapper;
+    private final JsonMapper compactMapper;
     private final UserRepository userRepository;
     private final ApplicationRepository applicationRepository;
     private final HealthStatistics healthStatistics;
@@ -69,14 +69,17 @@ public class HealthController {
     public HealthController(
             HealthConfigService healthConfigService,
             HealthReadService healthReadService,
-            ObjectMapper mapper,
+            JsonMapper mapper,
             UserRepository userRepository,
             ApplicationRepository applicationRepository,
             ApplicationHealthHistoryRepository historyRepository) {
         this.healthStatistics = new HealthStatistics(historyRepository);
         this.healthConfigService = healthConfigService;
         this.healthReadService = healthReadService;
-        this.compactMapper = mapper.copy().setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL);
+        this.compactMapper = mapper.rebuild()
+                .changeDefaultPropertyInclusion(inclusion ->
+                        JsonInclude.Value.construct(JsonInclude.Include.NON_NULL, JsonInclude.Include.NON_NULL))
+                .build();
         this.userRepository = userRepository;
         this.applicationRepository = applicationRepository;
     }

@@ -1,11 +1,11 @@
 package com.watchtower.admin.application;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
 public class ShellCheckValidator {
@@ -53,16 +53,16 @@ public class ShellCheckValidator {
                 throw new ShellCheckUnavailableException("shellcheck timed out", null);
             }
             String out = java.nio.file.Files.readString(output, StandardCharsets.UTF_8);
-            com.fasterxml.jackson.databind.JsonNode arr = new ObjectMapper().readTree(out);
-            for (com.fasterxml.jackson.databind.JsonNode o : arr) {
-                if ("error".equals(o.path("level").asText())) {
+            tools.jackson.databind.JsonNode arr = new ObjectMapper().readTree(out);
+            for (tools.jackson.databind.JsonNode o : arr) {
+                if ("error".equals(o.path("level").asString())) {
                     Map<String, String> d = new HashMap<>();
                     d.put("line", String.valueOf(o.path("line").asInt(0)));
-                    d.put("message", o.path("message").asText(""));
+                    d.put("message", o.path("message").asString(""));
                     errors.add(d);
                 }
             }
-        } catch (IOException e) {
+        } catch (IOException | tools.jackson.core.JacksonException e) {
             // Fail-open (§12.3 v1.1) ONLY when ShellCheck is unavailable.
             throw new ShellCheckUnavailableException("shellcheck unavailable", e);
         } catch (InterruptedException e) {

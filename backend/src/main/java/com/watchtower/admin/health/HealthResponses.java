@@ -1,7 +1,7 @@
 package com.watchtower.admin.health;
 
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /**
  * JSON bodies of the health endpoints. Unwrapped parts that are null add no

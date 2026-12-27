@@ -2,9 +2,6 @@ package com.watchtower.admin.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.watchtower.admin.log.ApplicationLogLine;
 import com.watchtower.admin.log.ApplicationLogLineRepository;
 import com.watchtower.admin.ssh.SshConnection;
@@ -31,6 +28,9 @@ import org.junit.jupiter.api.io.TempDir;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.JSONCompareMode;
 import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * What the application endpoints answer and record, as a browser sees it. Servers use addresses reserved
@@ -109,7 +109,7 @@ class ApplicationEndpointsTest {
 
     private static long idOf(String name) throws Exception {
         for (JsonNode row : get(APPS)) {
-            if (row.get("name").asText().equals(name)) {
+            if (row.get("name").asString().equals(name)) {
                 return row.get("id").asLong();
             }
         }
@@ -118,7 +118,7 @@ class ApplicationEndpointsTest {
 
     private static List<String> keys(JsonNode node) {
         List<String> names = new ArrayList<>();
-        node.fieldNames().forEachRemaining(names::add);
+        node.propertyNames().forEach(names::add);
         return names;
     }
 
@@ -209,7 +209,7 @@ class ApplicationEndpointsTest {
         assertThat(offline.toString())
                 .isEqualTo("{\"id\":" + id
                         + ",\"name\":\"listed\",\"groupName\":null,\"online\":false,\"startedAt\":null}");
-        assertThat(online.get("startedAt").asText()).isEqualTo("2026-01-02T03:04:05Z");
+        assertThat(online.get("startedAt").asString()).isEqualTo("2026-01-02T03:04:05Z");
     }
 
     private static JsonNode row(long id) throws Exception {
@@ -258,13 +258,13 @@ class ApplicationEndpointsTest {
                         "lastWentOnlineAt",
                         "lastWentOfflineAt",
                         "recentTransitions");
-        assertThat(stats.get("createdAt").asText()).isEqualTo(created.toString());
+        assertThat(stats.get("createdAt").asString()).isEqualTo(created.toString());
         assertThat(stats.get("totalUptimeSeconds").asLong()).isEqualTo(300);
         // 100 seconds before the first start, and everything since the stop.
         assertThat(stats.get("totalDowntimeSeconds").asLong()).isBetween(700L, 760L);
         assertThat(stats.get("currentlyOnline").asBoolean()).isFalse();
         assertThat(stats.get("lastRanAt").isNull()).isTrue();
-        assertThat(stats.get("lastWentOnlineAt").asText())
+        assertThat(stats.get("lastWentOnlineAt").asString())
                 .isEqualTo(created.plusSeconds(100).toString());
         assertThat(stats.get("recentTransitions").toString())
                 .isEqualTo("[{\"online\":false,\"at\":\"" + created.plusSeconds(400) + "\"},{\"online\":true,\"at\":\""
@@ -288,7 +288,7 @@ class ApplicationEndpointsTest {
         assertThat(stats.get("totalUptimeSeconds").asLong()).isBetween(900L, 960L);
         assertThat(stats.get("totalDowntimeSeconds").asLong()).isEqualTo(100);
         assertThat(stats.get("currentlyOnline").asBoolean()).isTrue();
-        assertThat(stats.get("currentStreakStartedAt").asText())
+        assertThat(stats.get("currentStreakStartedAt").asString())
                 .isEqualTo(created.plusSeconds(100).toString());
     }
 
@@ -388,7 +388,7 @@ class ApplicationEndpointsTest {
 
         assertThat(response.statusCode()).isEqualTo(400);
         assertThat(response.body()).contains("The server address or port changed. Enter the SSH password again.");
-        assertThat(get(APPS + "/" + id).get("serverIp").asText()).isEqualTo("192.0.2.7");
+        assertThat(get(APPS + "/" + id).get("serverIp").asString()).isEqualTo("192.0.2.7");
     }
 
     @Test
@@ -463,7 +463,7 @@ class ApplicationEndpointsTest {
     }
 
     private static String scriptTypeOf(long id) throws Exception {
-        return get(APPS + "/" + id).get("scriptType").asText();
+        return get(APPS + "/" + id).get("scriptType").asString();
     }
 
     private static final String SCRIPT_TYPE_ERROR = "Script type must be BASH, POWERSHELL or CMD";
@@ -528,7 +528,7 @@ class ApplicationEndpointsTest {
                     .contains(
                             "The server address or port changed. Run Test Connection to confirm the server's host key.");
         }
-        assertThat(get(APPS + "/" + id).get("serverIp").asText()).isEqualTo("192.0.2.7");
+        assertThat(get(APPS + "/" + id).get("serverIp").asString()).isEqualTo("192.0.2.7");
         assertThat(portOf(id)).isEqualTo("22");
 
         // Same address and port: a blank fingerprint still keeps the stored one.
@@ -571,16 +571,16 @@ class ApplicationEndpointsTest {
 
             assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
             JsonNode answer = JSON.readTree(response.body());
-            assertThat(answer.get("status").asText()).isEqualTo("CONFIRM_HOST_KEY");
-            assertThat(answer.get("fingerprint").asText()).isEqualTo(expected);
+            assertThat(answer.get("status").asString()).isEqualTo("CONFIRM_HOST_KEY");
+            assertThat(answer.get("fingerprint").asString()).isEqualTo(expected);
 
             request.put("sshPassword", "secret").put("sshHostKeyFingerprint", expected);
             response = send("POST", APPS + "/test-connection", request);
 
             assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
             JsonNode okAnswer = JSON.readTree(response.body());
-            assertThat(okAnswer.get("status").asText()).isEqualTo("OK");
-            assertThat(okAnswer.get("serverOs").asText()).isEqualTo("UNKNOWN");
+            assertThat(okAnswer.get("status").asString()).isEqualTo("OK");
+            assertThat(okAnswer.get("serverOs").asString()).isEqualTo("UNKNOWN");
             String detail = app.ctx
                     .getBean(JdbcTemplate.class)
                     .queryForObject(
@@ -624,7 +624,7 @@ class ApplicationEndpointsTest {
                     .put("sshHostKeyFingerprint", fingerprint);
             HttpResponse<String> response = send("POST", APPS + "/test-connection", request);
             assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
-            return JSON.readTree(response.body()).get("serverOs").asText();
+            return JSON.readTree(response.body()).get("serverOs").asString();
         } finally {
             server.stop(true);
         }

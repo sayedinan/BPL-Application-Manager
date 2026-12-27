@@ -3,9 +3,9 @@ package com.watchtower.admin.health;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Unit tests for {@link ContractParser}: the standard health response of
@@ -13,7 +13,8 @@ import org.junit.jupiter.api.Test;
  */
 class ContractParserTest {
 
-    private final ContractParser parser = new ContractParser(new ObjectMapper());
+    private final ContractParser parser =
+            new ContractParser(JsonMapper.builderWithJackson2Defaults().build());
 
     private static final String MINIMAL = """
         {"schemaVersion":"1.0","status":"UP","timestamp":"2026-10-01T08:12:20Z","app":{"name":"Order Engine"}}""";
@@ -62,6 +63,16 @@ class ContractParserTest {
         assertThatThrownBy(() -> parser.parse(json))
                 .isInstanceOf(InvalidHealthResponseException.class)
                 .hasMessageContaining(messagePart);
+    }
+
+    @Test
+    void numbersTooLargeToStore_areTreatedAsNotProvided() {
+        String huge = "9".repeat(400);
+        HealthSnapshot snapshot = parser.parse(withTail(",\"resources\":{\"memory\":{\"usedMb\":" + huge + "}},"
+                + "\"traffic\":{\"windowMinutes\":5,\"requestCount\":" + huge + "}"));
+        assertThat(snapshot.status()).isEqualTo(HealthStatus.UP);
+        assertThat(snapshot.resources().memory().usedMb()).isNull();
+        assertThat(snapshot.traffic().requestCount()).isNull();
     }
 
     @Test
