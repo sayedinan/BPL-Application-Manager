@@ -5,17 +5,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ToastProvider, useToast } from './Toast';
 import { UserMenu } from './UserMenu';
+import { UiTextContext } from '@/lib/uiTextContext';
 
 afterEach(cleanup);
 
 describe('User menu', () => {
   const onLogout = vi.fn();
-  const show = (more: object = {}) =>
+  const show = (more: object = {}, overrides: Record<string, string> = {}) =>
     render(
-      <MemoryRouter>
-        <UserMenu username="alice" role="SYS_ADMIN" onLogout={onLogout} {...more} />
-        <p>outside</p>
-      </MemoryRouter>,
+      <UiTextContext.Provider value={overrides}>
+        <MemoryRouter>
+          <UserMenu username="alice" role="SYS_ADMIN" onLogout={onLogout} {...more} />
+          <p>outside</p>
+        </MemoryRouter>
+      </UiTextContext.Provider>,
     );
   const menuButton = () => screen.getByRole('button', { name: /alice/ });
 
@@ -74,6 +77,33 @@ describe('User menu', () => {
 
     expect(screen.getByRole('menuitem', { name: /Change password/ }).getAttribute('href')).toBe('/change-password');
     fireEvent.click(screen.getByRole('menuitem', { name: /Sign out/ }));
+
+    expect(onLogout).toHaveBeenCalledTimes(1);
+  });
+
+  it('describes the password change', () => {
+    show();
+    fireEvent.click(menuButton());
+
+    expect(screen.getByText('Update your account password')).toBeTruthy();
+  });
+
+  it('keeps the link, the sign-out and the role name when the entries are renamed', () => {
+    onLogout.mockClear();
+    show(
+      {},
+      {
+        'userMenu.changePassword': 'New secret',
+        'userMenu.changePassword.description': 'Pick another one',
+        'userMenu.signOut': 'Leave',
+      },
+    );
+    fireEvent.click(menuButton());
+
+    expect(screen.getByRole('menu').textContent).toContain('Pick another one');
+    expect(screen.getByRole('menu').textContent).toContain('Sys.Admin');
+    expect(screen.getByRole('menuitem', { name: /New secret/ }).getAttribute('href')).toBe('/change-password');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Leave' }));
 
     expect(onLogout).toHaveBeenCalledTimes(1);
   });

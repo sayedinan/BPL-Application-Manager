@@ -1,4 +1,5 @@
 import { useTheme } from '@/lib/theme';
+import { useUiText } from '@/lib/uiTextContext';
 
 export function ThemeToggle({
   className = 'text-muted hover:bg-sunken hover:text-ink',
@@ -6,11 +7,12 @@ export function ThemeToggle({
   className?: string;
 }): JSX.Element {
   const { theme, toggleTheme } = useTheme();
+  const text = useUiText();
   return (
     <button
       type="button"
       onClick={toggleTheme}
-      aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+      aria-label={theme === 'dark' ? text('theme.toLight') : text('theme.toDark')}
       className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-theme ${className}`}
     >
       {theme === 'dark' ? (

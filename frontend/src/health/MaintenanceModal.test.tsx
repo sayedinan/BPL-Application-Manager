@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MaintenanceModal } from './MaintenanceModal';
 import { ApiError, api } from '@/api/client';
+import { UiTextContext } from '@/lib/uiTextContext';
 
 vi.mock('@/api/client', () => {
   class FakeApiError extends Error {}
@@ -25,8 +26,12 @@ const press = async (name: string | RegExp) => {
   await flush();
 };
 
-async function show(current: Current = null) {
-  render(<MaintenanceModal applicationId={7} applicationName="Orders" current={current} onClose={onClose} />);
+async function show(current: Current = null, overrides = {}) {
+  render(
+    <UiTextContext.Provider value={overrides}>
+      <MaintenanceModal applicationId={7} applicationName="Orders" current={current} onClose={onClose} />
+    </UiTextContext.Provider>,
+  );
   await flush();
 }
 
@@ -209,47 +214,34 @@ describe('Maintenance dialog: a window that is already set', () => {
 });
 
 describe('Maintenance dialog: text from the database', () => {
-  /** Answers the two requests the dialog makes when it opens. */
-  function answer(overrides: () => Promise<unknown>, notes: string[] = []) {
-    const get = (path: string) => (path === '/maintenance-notes' ? Promise.resolve(notes) : overrides());
-    vi.mocked(api.get).mockImplementation(get as never);
-  }
-
   it('shows the overrides, and a renamed button does the same thing', async () => {
-    answer(() =>
-      Promise.resolve({
-        'maintenance.title': 'Planned work',
-        'maintenance.icon': 'wrench',
-        'maintenance.label.to': 'Ends',
-        'maintenance.button.save': 'Start it',
-      }),
-    );
-    await show();
+    await show(null, {
+      'maintenance.title': 'Planned work',
+      'maintenance.icon': 'wrench',
+      'maintenance.label.to': 'Ends',
+      'maintenance.button.save': 'Start it',
+    });
 
     expect(dialog().getByRole('heading', { name: 'Planned work' }).querySelector('svg')).toBeTruthy();
     expect(field('Ends').value).toBe('2026-03-01T13:00');
     expect(field('From')).toBeTruthy();
 
     await press('Start it');
-    expect(api.get).toHaveBeenCalledWith('/ui-overrides');
     expect(api.put).toHaveBeenCalledWith(MAINTENANCE, expect.anything());
   });
 
   it('shows HTML as plain text', async () => {
-    answer(() => Promise.resolve({ 'maintenance.title': '<b>Bold</b>' }));
-    await show();
+    await show(null, { 'maintenance.title': '<b>Bold</b>' });
 
     const heading = dialog().getByRole('heading');
     expect(heading.textContent).toBe('<b>Bold</b>');
     expect(heading.querySelector('b')).toBeNull();
   });
 
-  it('shows the defaults, without an icon, when the overrides cannot be loaded', async () => {
-    answer(() => Promise.reject(new Error('down')), ['Monthly update']);
+  it('shows the defaults, without an icon, when there are no overrides', async () => {
     await show();
 
     expect(dialog().getByRole('heading', { name: 'Maintenance' }).querySelector('svg')).toBeNull();
     expect(dialog().getByRole('button', { name: 'Save maintenance' })).toBeTruthy();
-    expect(dialog().getByRole('button', { name: 'Show suggestions' })).toBeTruthy();
   });
 });

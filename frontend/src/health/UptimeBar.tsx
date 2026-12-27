@@ -1,18 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '@/api/client';
 import { API } from '@/api/endpoints';
+import { useUiText } from '@/lib/uiTextContext';
 import { RangeButtons } from './RangeButtons';
 import type { UptimeBars } from './types';
 import { barTitle, browserZone, lastMinute, shortDate, time, type UptimeBar as Bar } from './uptimeFormat';
 
 const OPTIONS = [
-  { key: 'day', label: '1 day', count: 24 }, // today, 1 bar = 1 hour
-  { key: 'week', label: '7 days', count: 7 }, // today + 6 days before, 1 bar = 1 calendar day
-  { key: 'month', label: '30 days', count: 30 }, // today + 29 days before, 1 bar = 1 calendar day
+  { key: 'day', labelKey: 'uptime.range.day', count: 24 }, // today, 1 bar = 1 hour
+  { key: 'week', labelKey: 'uptime.range.week', count: 7 }, // today + 6 days before, 1 bar = 1 calendar day
+  { key: 'month', labelKey: 'uptime.range.month', count: 30 }, // today + 29 days before, 1 bar = 1 calendar day
 ] as const;
 type Key = (typeof OPTIONS)[number]['key'];
 
 export function UptimeBar({ applicationId }: { applicationId: number }): JSX.Element {
+  const text = useUiText();
   const [range, setRange] = useState<Key>('day');
   const [data, setData] = useState<UptimeBars | null>(null);
   const opt = OPTIONS.find((o) => o.key === range) ?? OPTIONS[0];
@@ -44,26 +46,30 @@ export function UptimeBar({ applicationId }: { applicationId: number }): JSX.Ele
   const pctColor = pct === null ? '' : pct >= 99 ? 'text-ok' : pct >= 90 ? 'text-warn' : 'text-danger';
 
   const leftLabel = bars.length ? (hourly ? time(new Date(bars[0].start)) : shortDate(new Date(bars[0].start))) : '';
-  const rightLabel = bars.length ? (hourly ? time(lastMinute(bars[bars.length - 1])) : 'Today') : '';
+  const rightLabel = bars.length ? (hourly ? time(lastMinute(bars[bars.length - 1])) : text('uptime.today')) : '';
 
   return (
     <div>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <span className={`text-sm font-semibold ${pctColor}`}>
-          {pct === null ? 'Availability —' : `Availability ${pct.toFixed(1)}%`}
+          {text('uptime.availability', { percent: pct === null ? '—' : `${pct.toFixed(1)}%` })}
         </span>
         <RangeButtons
-          options={OPTIONS.map((o) => ({ key: o.key, label: o.label }))}
+          options={OPTIONS.map((o) => ({ key: o.key, label: text(o.labelKey) }))}
           value={range}
           onChange={(k) => setRange(k)}
         />
       </div>
 
-      <div className="flex h-9 gap-[2px]" role="img" aria-label={`Availability, ${opt.label}`}>
+      <div
+        className="flex h-9 gap-[2px]"
+        role="img"
+        aria-label={text('uptime.bars.label', { range: text(opt.labelKey) })}
+      >
         {(bars.length ? bars : Array.from({ length: opt.count }, () => null)).map((b, i) => (
           <div
             key={i}
-            title={b ? barTitle(b, hourly) : undefined}
+            title={b ? barTitle(b, hourly, text) : undefined}
             className="flex flex-1 flex-col-reverse overflow-hidden rounded-sm bg-rule"
           >
             {b &&
@@ -82,9 +88,7 @@ export function UptimeBar({ applicationId }: { applicationId: number }): JSX.Ele
         <span>{leftLabel}</span>
         <span>{rightLabel}</span>
       </div>
-      {ready && data && data.checks === 0 && (
-        <p className="mt-1 text-xs text-muted">No checks recorded in this period yet.</p>
-      )}
+      {ready && data && data.checks === 0 && <p className="mt-1 text-xs text-muted">{text('uptime.none')}</p>}
     </div>
   );
 }

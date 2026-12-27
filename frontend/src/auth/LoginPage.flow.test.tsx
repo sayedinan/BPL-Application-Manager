@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LoginPage } from './LoginPage';
 import { ThemeProvider } from '@/lib/theme';
 import { ApiError, apiFetch } from '@/api/client';
+import { UiTextContext } from '@/lib/uiTextContext';
+import type { UiOverrides } from '@/lib/uiText';
 
 vi.mock('@/api/client', () => {
   class FakeApiError extends Error {
@@ -34,17 +36,19 @@ const signIn = async () => {
   await flush();
 };
 
-function show() {
+function show(overrides: UiOverrides = {}) {
   render(
-    <ThemeProvider>
-      <MemoryRouter initialEntries={['/login']}>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/" element={<p>home page</p>} />
-          <Route path="/change-password" element={<p>change password page</p>} />
-        </Routes>
-      </MemoryRouter>
-    </ThemeProvider>,
+    <UiTextContext.Provider value={overrides}>
+      <ThemeProvider>
+        <MemoryRouter initialEntries={['/login']}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/" element={<p>home page</p>} />
+            <Route path="/change-password" element={<p>change password page</p>} />
+          </Routes>
+        </MemoryRouter>
+      </ThemeProvider>
+    </UiTextContext.Provider>,
   );
 }
 
@@ -61,6 +65,18 @@ afterEach(() => {
 });
 
 describe('Sign-in page', () => {
+  it('shows the default texts', () => {
+    show();
+
+    expect(screen.getByRole('heading', { name: 'Sign in to Watchtower' })).toBeTruthy();
+    expect(screen.getByText('Use your account username and password.')).toBeTruthy();
+    expect(screen.getByLabelText('Username').id).toBe('username');
+    expect(screen.getByLabelText('Password').id).toBe('password');
+    expect((screen.getByLabelText('Remember me') as HTMLInputElement).type).toBe('checkbox');
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Forgot password?' }).getAttribute('href')).toBe('/forgot-password');
+  });
+
   it('needs a username and a password', async () => {
     show();
 
@@ -133,5 +149,80 @@ describe('Sign-in page', () => {
 
     expect((screen.getByLabelText('Username') as HTMLInputElement).disabled).toBe(true);
     expect(screen.getByRole('button', { name: 'Signing in…' })).toBeTruthy();
+  });
+});
+
+describe('Sign-in page, renamed', () => {
+  const RENAMED: UiOverrides = {
+    'signIn.title': 'Welcome',
+    'signIn.intro': 'Who are you?',
+    'signIn.label.username': 'Login name',
+    'signIn.label.password': 'Secret word',
+    'signIn.label.rememberMe': 'Stay signed in',
+    'signIn.button.signingIn': 'Checking…',
+    'signIn.button.signIn': 'Enter',
+    'signIn.link.forgotPassword': 'Lost it?',
+  };
+  const enter = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Enter' }));
+    await flush();
+  };
+  const fill = () => {
+    type('Login name', '  ops ');
+    type('Secret word', 'secret');
+  };
+
+  it('sends the same two requests in the same order', async () => {
+    show(RENAMED);
+    expect(screen.getByRole('heading', { name: 'Welcome' })).toBeTruthy();
+    expect(screen.getByText('Who are you?')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Lost it?' }).getAttribute('href')).toBe('/forgot-password');
+    fill();
+    fireEvent.click(screen.getByLabelText('Stay signed in'));
+
+    await enter();
+
+    expect(vi.mocked(apiFetch).mock.calls).toEqual([
+      [
+        '/auth/login',
+        { method: 'POST', body: { username: 'ops', password: 'secret', rememberMe: true }, skipAuthRedirect: true },
+      ],
+      ['/auth/me'],
+    ]);
+    expect(screen.getByText('home page')).toBeTruthy();
+  });
+
+  it('keeps the message for an empty form', async () => {
+    show(RENAMED);
+
+    await enter();
+
+    expect(screen.getByRole('alert').textContent).toBe('Username and password are required.');
+  });
+
+  it.each([
+    [401, 'Incorrect username or password.'],
+    [429, 'Too many sign-in attempts. Please wait a few minutes and try again.'],
+    [500, 'Something went wrong. Please try again.'],
+  ])('keeps the message for a %i', async (status, message) => {
+    vi.mocked(apiFetch).mockRejectedValue(
+      new (ApiError as unknown as new (m: string, s: number) => Error)('x', status),
+    );
+    show(RENAMED);
+    fill();
+
+    await enter();
+
+    expect(screen.getByRole('alert').textContent).toBe(message);
+  });
+
+  it('shows the renamed text while signing in', async () => {
+    vi.mocked(apiFetch).mockReturnValue(new Promise(() => {}));
+    show(RENAMED);
+    fill();
+
+    await enter();
+
+    expect(screen.getByRole('button', { name: 'Checking…' })).toBeTruthy();
   });
 });

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApplicationDetailsPage } from '@/app/ApplicationDetailsPage';
 import { ApiError, api } from '@/api/client';
+import { UiTextContext } from '@/lib/uiTextContext';
 
 vi.mock('@/api/client', () => {
   class FakeApiError extends Error {}
@@ -66,14 +67,16 @@ const calls = (path: string) => vi.mocked(api.get).mock.calls.filter(([p]) => p 
 const text = () => document.body.textContent!;
 const section = (name: string) => screen.getByRole('region', { name }).textContent!;
 
-async function show(name = 'Orders') {
+async function show(name = 'Orders', overrides: Record<string, string> = {}) {
   render(
-    <MemoryRouter initialEntries={[`/apps/${name}`]}>
-      <Link to="/apps/Billing">go to Billing</Link>
-      <Routes>
-        <Route path="/apps/:name" element={<ApplicationDetailsPage />} />
-      </Routes>
-    </MemoryRouter>,
+    <UiTextContext.Provider value={overrides}>
+      <MemoryRouter initialEntries={[`/apps/${name}`]}>
+        <Link to="/apps/Billing">go to Billing</Link>
+        <Routes>
+          <Route path="/apps/:name" element={<ApplicationDetailsPage />} />
+        </Routes>
+      </MemoryRouter>
+    </UiTextContext.Provider>,
   );
   await pass();
 }
@@ -294,5 +297,225 @@ describe('Application page: logs', () => {
     await show();
 
     expect(screen.queryByRole('link', { name: 'View audit entries' })).toBeNull();
+  });
+});
+
+describe('Application page: default text', () => {
+  it('explains why an application is not found', async () => {
+    await show('Nothing');
+
+    expect(screen.getByText("It may have been deleted, or it isn't assigned to you.")).toBeTruthy();
+  });
+
+  it('says that the application is loading', async () => {
+    vi.mocked(api.get).mockImplementation(() => new Promise<never>(() => {}));
+
+    await show();
+
+    expect(screen.getByText('Loading application…')).toBeTruthy();
+  });
+
+  it('shows the running time under the name', async () => {
+    await show();
+
+    expect(screen.getByText('Running for 0d 2h 0m 0s')).toBeTruthy();
+  });
+
+  it('says since when it has been offline', async () => {
+    vi.mocked(api.get).mockImplementation((path: string) =>
+      Promise.resolve((path === '/applications' ? apps : { ...stats, currentlyOnline: false }) as never),
+    );
+
+    await show();
+
+    expect(section('Uptime history')).toContain(`Offline since: ${at('2026-03-01T10:00:00Z')}`);
+  });
+
+  it('announces a running window without a name or a note', async () => {
+    latest = { maintenanceStartsAt: '2026-03-01T11:00:00Z', maintenanceUntil: '2026-03-01T13:00:00Z' };
+
+    await show();
+
+    expect(screen.getByRole('alert', { hidden: false }).textContent).toBe(
+      `In maintenance until ${at('2026-03-01T13:00:00Z')}. Offline and online alerts are held back.`,
+    );
+  });
+});
+
+describe('Application page: renamed text', () => {
+  const from = '2026-03-01T11:00:00Z';
+  const to = '2026-03-01T13:00:00Z';
+  const names = {
+    'application.button.maintenance': 'Plan work',
+    'application.button.maintenanceOn': 'Work on',
+    'application.button.maintenanceScheduled': 'Work planned',
+  };
+
+  it.each([
+    ['Plan work', null, 'null'],
+    [
+      'Work on',
+      { maintenanceStartsAt: from, maintenanceUntil: to },
+      `{"startsAt":"${from}","endsAt":"${to}","active":true,"note":null}`,
+    ],
+    [
+      'Work planned',
+      { maintenanceStartsAt: '2026-03-02T11:00:00Z', maintenanceUntil: '2026-03-02T13:00:00Z' },
+      '{"startsAt":"2026-03-02T11:00:00Z","endsAt":"2026-03-02T13:00:00Z","active":false,"note":null}',
+    ],
+  ])('opens the maintenance dialog from "%s"', async (button, window, current) => {
+    latest = window;
+    await show('Orders', names);
+
+    fireEvent.click(screen.getByRole('button', { name: button }));
+
+    expect(text()).toContain(`maintenance dialog ${current}`);
+  });
+
+  it('opens health settings from the renamed button, for a Sys.Admin only', async () => {
+    const overrides = { 'application.button.healthSettings': 'Checks' };
+    await show('Orders', overrides);
+    fireEvent.click(screen.getByRole('button', { name: 'Checks' }));
+    expect(text()).toContain('settings dialog');
+    cleanup();
+    role = 'USER';
+
+    await show('Orders', overrides);
+
+    expect(screen.queryByRole('button', { name: 'Checks' })).toBeNull();
+  });
+
+  it('keeps the address of the renamed audit link, and hides it from a plain user', async () => {
+    const overrides = { 'application.logs.link.audit': 'History of actions', 'application.logs.title': 'Output' };
+    apps[0]!.name = 'A & B';
+    await show('A & B', overrides);
+    expect(screen.getByRole('heading', { name: 'Output' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'History of actions' }).getAttribute('href')).toBe('/logs?app=A%20%26%20B');
+    cleanup();
+    role = 'USER';
+
+    await show('A & B', overrides);
+
+    expect(screen.queryByRole('link', { name: 'History of actions' })).toBeNull();
+  });
+
+  it('renames the header and the not-found and loading text', async () => {
+    await show('Orders', { 'application.runningFor': 'Up {duration}' });
+    expect(screen.getByText('Up 0d 2h 0m 0s')).toBeTruthy();
+    cleanup();
+
+    await show('Nothing', {
+      'application.notFound.title': 'Gone',
+      'application.notFound.description': 'Nothing here.',
+    });
+    expect(screen.getByRole('heading', { name: 'Gone' })).toBeTruthy();
+    expect(screen.getByText('Nothing here.')).toBeTruthy();
+    cleanup();
+    vi.mocked(api.get).mockImplementation(() => new Promise<never>(() => {}));
+
+    await show('Orders', { 'application.loading': 'Fetching' });
+    expect(screen.getByText('Fetching')).toBeTruthy();
+  });
+
+  it('renames the sections and rows, and keeps their values', async () => {
+    await show('Orders', {
+      'application.status.title': 'Now',
+      'application.status.state': 'Condition',
+      'application.status.started': 'Began',
+      'application.status.runningFor': 'Up for',
+      'application.status.added': 'Created',
+      'application.history.title': 'Past',
+      'application.history.totalUptime': 'Time up',
+      'application.history.totalDowntime': 'Time down',
+      'application.history.lastRan': 'Ran',
+      'application.history.never': 'Not yet',
+      'application.history.onlineSince': 'Up since',
+      'application.history.offlineSince': 'Down since',
+      'application.history.lastOnline': 'Came up',
+      'application.history.lastOffline': 'Went down',
+      'application.history.recentChanges': 'Changes',
+    });
+
+    expect(section('Now')).toContain('Condition: Online');
+    expect(section('Now')).toContain(`Began: ${at(from.replace('11', '10'))}`);
+    expect(section('Now')).toContain('Up for: 0d 2h 0m 0s');
+    expect(section('Now')).toContain(`Created: ${new Date(stats.createdAt).toLocaleDateString()}`);
+    const history = section('Past');
+    expect(history).toContain('Time up: 1d 1h 1m 1s');
+    expect(history).toContain('Time down: 0d 0h 0m 0s');
+    expect(history).toContain('Ran: Not yet');
+    expect(history).toContain(`Up since: ${at('2026-03-01T10:00:00Z')}`);
+    expect(history).not.toContain('Down since');
+    expect(history).toContain(`Came up: ${at('2026-03-01T10:00:00Z')}`);
+    expect(history).toContain('Went down: —');
+    expect(history).toContain('Changes');
+  });
+
+  it('renames "Offline since" on its own, and the history loading note', async () => {
+    vi.mocked(api.get).mockImplementation((path: string) =>
+      Promise.resolve((path === '/applications' ? apps : { ...stats, currentlyOnline: false }) as never),
+    );
+    await show('Orders', { 'application.history.offlineSince': 'Down since' });
+    expect(section('Uptime history')).toContain(`Down since: ${at('2026-03-01T10:00:00Z')}`);
+    cleanup();
+    vi.mocked(api.get).mockImplementation((path: string) =>
+      path === '/applications' ? Promise.resolve(apps as never) : new Promise<never>(() => {}),
+    );
+
+    await show('Orders', { 'application.history.loading': 'Fetching history' });
+
+    expect(section('Uptime history')).toContain('Fetching history');
+  });
+
+  const notices = {
+    'application.maintenance.active': 'Work until {to}.',
+    'application.maintenance.activeBy': 'Work until {to} by {name}.',
+    'application.maintenance.note': 'Why: {note}',
+    'application.maintenance.scheduled': 'Work from {from} to {to}.',
+  };
+
+  it.each([
+    [{}, `Work until ${at(to)}.`],
+    [{ maintenanceBy: 'sam' }, `Work until ${at(to)} by sam.`],
+    [{ maintenanceNote: 'patching' }, `Work until ${at(to)}. Why: patching`],
+    [{ maintenanceBy: 'sam', maintenanceNote: 'until {to}' }, `Work until ${at(to)} by sam. Why: until {to}`],
+  ])('renames the running notice with %j', async (extra, expected) => {
+    latest = { maintenanceStartsAt: from, maintenanceUntil: to, ...extra };
+
+    await show('Orders', notices);
+
+    expect(screen.getByRole('alert').textContent).toBe(expected);
+  });
+
+  it('renames the scheduled notice', async () => {
+    latest = { maintenanceStartsAt: '2026-03-02T11:00:00Z', maintenanceUntil: '2026-03-02T13:00:00Z' };
+
+    await show('Orders', notices);
+
+    expect(screen.getByRole('alert').textContent).toBe(
+      `Work from ${at('2026-03-02T11:00:00Z')} to ${at('2026-03-02T13:00:00Z')}.`,
+    );
+  });
+
+  it('shows the default notice when the override leaves out {to}', async () => {
+    latest = { maintenanceStartsAt: from, maintenanceUntil: to };
+
+    await show('Orders', { 'application.maintenance.active': 'Work is on.' });
+
+    expect(screen.getByRole('alert').textContent).toBe(
+      `In maintenance until ${at(to)}. Offline and online alerts are held back.`,
+    );
+  });
+
+  it('makes no extra requests', async () => {
+    await show();
+    const plain = vi.mocked(api.get).mock.calls.map(([p]) => p);
+    cleanup();
+    vi.mocked(api.get).mockClear();
+
+    await show('Orders', { ...names, ...notices, 'application.status.title': 'Now' });
+
+    expect(section('Now')).toContain('State: Online');
+    expect(vi.mocked(api.get).mock.calls.map(([p]) => p)).toEqual(plain);
   });
 });

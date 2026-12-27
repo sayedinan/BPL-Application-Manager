@@ -7,6 +7,14 @@
 
 ## 2026-12-27 Interface text: defaults in code, overrides in the database
 
-- Decision: the maintenance dialog's text and title icon can be overridden in the `ui_override` table, with SQL only. Defaults stay in the code, so a missing or invalid row, or a failed request, never breaks the dialog. Error messages, limits, permissions and button actions stay in code.
-- Reason: wording changes should not need a redeploy. An admin screen was left out until someone other than the developers needs to edit the text; the table, keys and read API would stay the same.
+- Decision: the maintenance dialog's text and title icon, the menu, page titles, summary tiles and status names with their icons, and the Dashboard page's text (labels, empty-state texts, hourly-bar help, group and row texts, toasts), the application page's text, the Applications page, the application form, the group dialog and the health settings dialog, the hourly-bar tooltips, the Users page and its dialogs, the Audit log page, the live log status, the user menu, the theme, dialog close and show-password buttons, and the sign-in, forgot-password, reset-password and change-password pages can be overridden in the `ui_override` table, with SQL only. Defaults stay in the code, so a missing or invalid row, or a failed request, never breaks a page. Before sign-in, a public part (the texts of the sign-in and password pages) is loaded; after sign-in, the full set is loaded once, so a change shows after a page refresh. The whole stop dialog stays in code, because its title and button name the action being confirmed and must stay true together with its message. Error messages, limits, permissions and button actions stay in code too.
+- Reason: wording changes should not need a redeploy. Failure messages and server content stay in code. An admin screen was left out until someone other than the developers needs to edit the text; the table, keys and read API would stay the same. Confirmations, security steps, test results and rule hints stay in code, because they must stay true together with what the code does. Role names stay in code because the role list grants access and the permission hints use the same names. Audit action names and results stay because search and filters work on them.
 - Model: Claude Opus 5.6.
+
+## 2026-12-27 Interface text before sign-in: public read with a fixed list
+
+- Decision: `GET /api/v1/public/ui-overrides` returns the overrides for a fixed list of 35 keys: the texts of the sign-in, forgot-password, reset-password and change-password pages, and `theme.toLight`, `theme.toDark`, `passwordField.show` and `passwordField.hide`. The list is written in the code, the request takes no input, the query only returns keys from that list, and the path is also allowed during a forced password change. `GET /api/v1/ui-overrides` still needs a sign-in.
+- Reason: these pages have no session, so they need a read without one. A fixed list means a new key cannot leak by accident.
+- Consequence: these texts are public. Anyone can read them without an account, so nothing private may be written in them.
+- Undo: remove the endpoint and its two access rules (`SecurityConfig` and `PasswordChangeRequiredFilter`); the pages then show the defaults.
+- Model: Claude Opus 5.6 (plan) / Sonnet workers.

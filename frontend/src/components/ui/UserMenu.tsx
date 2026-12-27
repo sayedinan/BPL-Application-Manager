@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useUiText } from '@/lib/uiTextContext';
 
 interface UserMenuProps {
   username: string;
@@ -16,6 +17,7 @@ const ROLE_LABEL: Record<UserMenuProps['role'], string> = {
 };
 
 export function UserMenu({ username, role, onLogout, email, phoneNumber }: UserMenuProps): JSX.Element {
+  const text = useUiText();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const initials = username.slice(0, 2).toUpperCase();
@@ -106,8 +108,8 @@ export function UserMenu({ username, role, onLogout, email, phoneNumber }: UserM
               </svg>
             </span>
             <span className="flex-1">
-              <span className="block text-sm font-medium text-ink">Change password</span>
-              <span className="block text-xs text-muted">Update your account password</span>
+              <span className="block text-sm font-medium text-ink">{text('userMenu.changePassword')}</span>
+              <span className="block text-xs text-muted">{text('userMenu.changePassword.description')}</span>
             </span>
           </Link>
 
@@ -129,7 +131,7 @@ export function UserMenu({ username, role, onLogout, email, phoneNumber }: UserM
               >
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
               </svg>
-              Sign out
+              {text('userMenu.signOut')}
             </button>
           </div>
         </div>

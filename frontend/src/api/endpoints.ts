@@ -48,4 +48,5 @@ export const API = {
   AUDIT_LOGS: '/audit-logs',
   MAINTENANCE_NOTES: '/maintenance-notes',
   UI_OVERRIDES: '/ui-overrides',
+  PUBLIC_UI_OVERRIDES: '/public/ui-overrides',
 } as const;

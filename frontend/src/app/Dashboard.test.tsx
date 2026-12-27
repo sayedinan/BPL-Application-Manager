@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Dashboard } from '@/app/Dashboard';
 import { ApiError, api } from '@/api/client';
+import { UiTextContext } from '@/lib/uiTextContext';
 import type { HealthLatest } from '@/health/types';
 import type { StatusEvent } from '@/lib/liveStream';
 
@@ -98,12 +99,14 @@ const press = async (name: string | RegExp, scope: ReturnType<typeof within> | t
   await pass();
 };
 
-async function show(whoAmI = 'SYS_ADMIN') {
+async function show(whoAmI = 'SYS_ADMIN', overrides = {}) {
   role = whoAmI;
   render(
-    <MemoryRouter>
-      <Dashboard />
-    </MemoryRouter>,
+    <UiTextContext.Provider value={overrides}>
+      <MemoryRouter>
+        <Dashboard />
+      </MemoryRouter>
+    </UiTextContext.Provider>,
   );
   await pass();
 }
@@ -218,6 +221,15 @@ describe('Dashboard: the list', () => {
     expect(rowOf('Alpha').getByText(/alerts held back/)).toBeTruthy();
   });
 
+  it('shows renamed states, and does not repeat one in the health line', async () => {
+    await show('SYS_ADMIN', { 'menu.dashboard': 'Overview', 'status.healthy': 'Fine', 'status.degraded': 'Slow' });
+
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Overview');
+    expect(rowOf('Alpha').getAllByText('Fine')[0]).toBeTruthy();
+    expect(rowText('Alpha')).not.toContain('Fine ·');
+    expect(names()).toEqual(['Beta', 'Gamma', 'Alpha']);
+  });
+
   it('counts the applications in the tiles', async () => {
     await show();
 
@@ -272,6 +284,267 @@ describe('Dashboard: the list', () => {
     await press('and 2 more');
 
     expect(names()).toHaveLength(6);
+  });
+});
+
+describe('Dashboard: default texts', () => {
+  it('shows the default texts', async () => {
+    apps = [
+      app(1, 'Alpha', true, 'Shop'),
+      app(2, 'Beta', false, 'Shop'),
+      app(3, 'Gamma', true, 'Shop'),
+      app(4, 'Delta', true, 'Shop'),
+    ];
+    health = {
+      1: reading({ maintenanceUntil: new Date(NOW.getTime() + 3600_000).toISOString() }),
+      2: reading({ reachable: false, status: null }),
+      3: { monitored: false } as HealthLatest,
+      4: reading({ checkedAt: null }),
+    };
+
+    await show();
+
+    for (const shown of ['Status', 'Application', 'Today, by hour', '1 needs attention', '1 in maintenance']) {
+      expect(screen.getByText(shown)).toBeTruthy();
+    }
+    expect(
+      screen.getByText(
+        "One bar per hour since midnight. A tall red bar means health checks failed that hour, a short green bar means every check passed, and a thin gray line means no data yet. The percentage is the share of today's checks that passed.",
+      ),
+    ).toBeTruthy();
+    expect(rowOf('Alpha').getByRole('link').getAttribute('title')).toBe('Alpha: open details');
+    expect(rowOf('Alpha').getByTitle(`Started ${new Date(ago(7200)).toLocaleString()}`)).toBeTruthy();
+    expect(rowText('Delta')).toContain('waiting for the first check');
+    expect(rowOf('Gamma').getByText('Not monitored')).toBeTruthy();
+  });
+
+  it.each([
+    ['SYS_ADMIN', 'No applications yet', 'Add the first application to start, stop and monitor it from here.'],
+    ['ADMIN', 'No applications yet', 'Ask a Sys.Admin to add one.'],
+    ['USER', 'No applications assigned', 'Ask an admin to assign you the applications you need.'],
+  ])('shows the default empty list for a %s', async (who, title, description) => {
+    apps = [];
+
+    await show(who);
+
+    expect(screen.getByText(title)).toBeTruthy();
+    expect(screen.getByText(description)).toBeTruthy();
+  });
+});
+
+describe('Dashboard: renamed texts', () => {
+  const headingRows = () =>
+    screen.getAllByRole('heading', { level: 2 }).map((h) => ({
+      heading: h.textContent,
+      summary: h.nextElementSibling!.textContent,
+      rows: [...h.closest('section')!.querySelectorAll('li a')].map((a) => a.textContent),
+    }));
+
+  it('works the same when everything is renamed', async () => {
+    await show('SYS_ADMIN', {
+      'dashboard.button.start': 'Launch',
+      'dashboard.button.stop': 'Halt',
+      'dashboard.search.placeholder': 'Find one',
+      'dashboard.noMatch.button.clear': 'Reset',
+      'dashboard.filter.label': 'Show only',
+      'dashboard.column.status': 'State',
+      'dashboard.column.application': 'Service',
+      'dashboard.column.today': 'Hours',
+      'status.healthy': 'Fine',
+      'status.degraded': 'Slow',
+      'status.maintenance': 'Paused',
+      'status.offline': 'Stopped',
+      'status.online': 'Running',
+      'status.checking': 'Looking',
+      'status.noRecentData': 'Silent',
+      'status.unreachable': 'Gone',
+      'status.down': 'Broken',
+      'status.unknown': 'Unclear',
+      'status.badResponse': 'Garbled',
+    });
+
+    expect(names()).toEqual(['Beta', 'Gamma', 'Alpha']);
+    for (const shown of ['State', 'Service', 'Hours']) expect(screen.getByText(shown)).toBeTruthy();
+    expect(rowText('Beta')).toContain('Gone');
+
+    const attention = within(screen.getByRole('group', { name: 'Show only' })).getByRole('button', {
+      name: /^Need attention/,
+    });
+    fireEvent.click(attention);
+    expect(names()).toEqual(['Beta', 'Gamma']);
+    expect(attention.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(attention);
+    expect(attention.getAttribute('aria-pressed')).toBe('false');
+
+    const search = screen.getByRole('searchbox', { name: 'Find one' });
+    expect(search.getAttribute('placeholder')).toBe('Find one');
+    fireEvent.change(search, { target: { value: 'gam' } });
+    expect(names()).toEqual(['Gamma']);
+    fireEvent.change(search, { target: { value: 'zzz' } });
+    await press('Reset');
+    expect(names()).toHaveLength(3);
+
+    expect(rowOf('Beta').getByRole('button', { name: 'Launch Beta' }).textContent).toBe('Launch');
+    await press('Launch Beta');
+    expect(vi.mocked(api.post).mock.calls[0]![0]).toBe('/applications/2/start');
+
+    expect(rowOf('Alpha').getByRole('button', { name: 'Halt Alpha' }).textContent).toBe('Halt');
+    await press('Halt Alpha');
+    expect(api.post).toHaveBeenCalledTimes(1);
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText('Stop Alpha?')).toBeTruthy();
+    await press('Stop Alpha', dialog);
+    expect(vi.mocked(api.post).mock.calls[1]![0]).toBe('/applications/1/stop');
+  });
+
+  it('keeps ungrouped last and separate when it is renamed', async () => {
+    apps = [
+      app(1, 'Alpha', true, 'Back office'),
+      app(2, 'Beta', true, 'Shop'),
+      app(3, 'Gamma', false, 'Shop'),
+      app(4, 'Delta', true),
+    ];
+    health = { 1: reading(), 2: reading(), 3: reading({ reachable: false, status: null }), 4: reading() };
+
+    await show('SYS_ADMIN', { 'dashboard.group.none': 'Shop' });
+
+    expect(headingRows()).toEqual([
+      { heading: 'Shop', summary: '1 of 2 healthy', rows: ['Gamma', 'Beta'] },
+      { heading: 'Back office', summary: '1 of 1 healthy', rows: ['Alpha'] },
+      { heading: 'Shop', summary: '1 of 1 healthy', rows: ['Delta'] },
+    ]);
+  });
+
+  it('uses separate texts for one and for many', async () => {
+    const overrides = {
+      'dashboard.attention.one': 'Check {count} now',
+      'dashboard.attention.many': '{count} to check',
+    };
+    await show('SYS_ADMIN', overrides);
+    expect(screen.getByText('2 to check')).toBeTruthy();
+    cleanup();
+
+    health[3] = reading();
+    await show('SYS_ADMIN', overrides);
+    expect(screen.getByText('Check 1 now')).toBeTruthy();
+    cleanup();
+
+    health[3] = reading({ status: 'DEGRADED' });
+    await show('SYS_ADMIN', { 'dashboard.attention.many': 'Several need attention' });
+    expect(screen.getByText('2 need attention')).toBeTruthy();
+  });
+
+  it('announces success in the renamed words, and errors in ours', async () => {
+    await show('SYS_ADMIN', {
+      'dashboard.toast.started': '{name} is up.',
+      'dashboard.toast.stopped': '{name} is down.',
+    });
+
+    await press('Start Beta');
+    expect(push).toHaveBeenLastCalledWith('success', 'Beta is up.');
+
+    await press('Stop Alpha');
+    await press('Stop Alpha', within(screen.getByRole('dialog')));
+    expect(push).toHaveBeenLastCalledWith('success', 'Alpha is down.');
+
+    vi.mocked(api.post).mockRejectedValue(failure('boom'));
+    await pass(1200);
+    await press('Start Beta');
+    expect(push).toHaveBeenLastCalledWith('error', 'Failed to start Beta — check the server connection and scripts.');
+  });
+
+  it.each([
+    ['SYS_ADMIN', 'Nothing here', 'Make one.'],
+    ['ADMIN', 'Nothing here', 'Ask the boss.'],
+    ['USER', 'Nothing for you', 'Ask for access.'],
+  ])('shows a renamed empty list for a %s', async (who, title, description) => {
+    apps = [];
+
+    await show(who, {
+      'dashboard.none.title': 'Nothing here',
+      'dashboard.none.title.user': 'Nothing for you',
+      'dashboard.none.description.sysAdmin': 'Make one.',
+      'dashboard.none.description.admin': 'Ask the boss.',
+      'dashboard.none.description.user': 'Ask for access.',
+      'dashboard.none.button.add': 'New one',
+    });
+
+    expect(screen.getByText(title)).toBeTruthy();
+    expect(screen.getByText(description)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'New one' })?.getAttribute('href') ?? null).toBe(
+      who === 'SYS_ADMIN' ? '/applications' : null,
+    );
+  });
+
+  it('renames the loading note, the help and the empty search', async () => {
+    const overrides = {
+      'dashboard.loading': 'Hold on',
+      'dashboard.help.title': 'About bars',
+      'dashboard.help.text': 'Red is bad.',
+      'dashboard.noMatch.title': 'Nothing found',
+      'dashboard.noMatch.description': 'Look again.',
+      'dashboard.list.label': 'Services',
+    };
+    await show('SYS_ADMIN', overrides);
+    expect(screen.getByText('About bars')).toBeTruthy();
+    expect(screen.getByText('Red is bad.')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Services' })).toBeTruthy();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzz' } });
+    expect(screen.getByText('Nothing found')).toBeTruthy();
+    expect(screen.getByText('Look again.')).toBeTruthy();
+    cleanup();
+
+    vi.mocked(api.get).mockReturnValue(new Promise(() => {}));
+    await show('SYS_ADMIN', overrides);
+    expect(screen.getByRole('status').textContent).toBe('Hold on');
+  });
+
+  it('renames the texts of the rows, groups and attention band', async () => {
+    apps = Array.from({ length: 8 }, (_, i) => app(i + 1, `App ${i + 1}`, i > 4, 'Shop'));
+    health = {
+      6: reading({ maintenanceUntil: new Date(NOW.getTime() + 3600_000).toISOString() }),
+      7: { monitored: false } as HealthLatest,
+      8: reading({ checkedAt: null }),
+    };
+    vi.mocked(api.post).mockReturnValue(new Promise(() => {}));
+
+    await show('SYS_ADMIN', {
+      'dashboard.attention.more': 'plus {count}',
+      'dashboard.group.healthy': '{healthy}/{total} fine',
+      'dashboard.group.maintenance': '{count} paused',
+      'dashboard.row.startedAt': 'Since {time}',
+      'dashboard.row.up': 'Alive {duration}',
+      'dashboard.row.notRunning': 'Idle',
+      'dashboard.row.openDetails': 'More about {name}',
+      'dashboard.health.notMonitored': 'Unwatched',
+      'dashboard.health.maintenance': 'Held to {to}',
+      'dashboard.health.checked': 'seen {ago}',
+      'dashboard.health.waiting': 'no check yet',
+      'dashboard.button.starting': 'Launching',
+      'dashboard.button.stopping': 'Halting',
+      'dashboard.strip.notMonitored': 'No strip',
+    });
+
+    expect(screen.getByRole('button', { name: 'plus 1' })).toBeTruthy();
+    expect(screen.getByText('1 paused')).toBeTruthy();
+    expect(screen.getByText(/\/8 fine$/)).toBeTruthy();
+    expect(rowText('App 1')).toContain('Idle');
+    expect(rowOf('App 1').getByRole('link').getAttribute('title')).toBe('More about App 1');
+    const until = new Date(NOW.getTime() + 3600_000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    expect(rowText('App 6')).toContain(`Held to ${until}`);
+    expect(rowOf('App 7').getByText(/Unwatched/)).toBeTruthy();
+    expect(rowOf('App 7').getByText('No strip')).toBeTruthy();
+    expect(rowText('App 7')).toContain('Alive 2h 0m');
+    expect(rowOf('App 7').getByTitle(`Since ${new Date(ago(7200)).toLocaleString()}`)).toBeTruthy();
+    expect(rowText('App 8')).toContain('no check yet');
+    act(() => healthHandlers.get(8)!(reading()));
+    expect(rowText('App 8')).toContain('seen 5s ago');
+
+    await press('Start App 1');
+    expect(rowOf('App 1').getByRole('button', { name: 'Launching' })).toBeTruthy();
+    await press('Stop App 7');
+    await press('Stop App 7', within(screen.getByRole('dialog')));
+    expect(rowOf('App 7').getByRole('button', { name: 'Halting' })).toBeTruthy();
   });
 });
 

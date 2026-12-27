@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { UsersPage } from '@/app/UsersPage';
 import { ApiError, api } from '@/api/client';
+import { UiTextContext } from '@/lib/uiTextContext';
 
 vi.mock('@/api/client', () => {
   class FakeApiError extends Error {
@@ -43,9 +44,13 @@ const flush = () =>
     await new Promise((r) => setTimeout(r, 0));
   });
 
-async function show(role = 'SYS_ADMIN') {
+async function show(role = 'SYS_ADMIN', overrides: Record<string, string> = {}) {
   viewer = { id: 'me', role };
-  render(<UsersPage />);
+  render(
+    <UiTextContext.Provider value={overrides}>
+      <UsersPage />
+    </UiTextContext.Provider>,
+  );
   await flush();
 }
 
@@ -550,5 +555,421 @@ describe('Users page: deleting', () => {
     await click('Delete', dialog());
 
     expect(screen.queryByText('Not allowed')).toBeNull();
+  });
+});
+
+describe('Users page: default texts', () => {
+  const never = () => new Promise<never>(() => {});
+
+  it('names the columns and the row controls', async () => {
+    await show();
+
+    for (const name of ['Username', 'Applications', 'Role', 'Status', 'Actions']) {
+      expect(screen.getByRole('columnheader', { name })).toBeTruthy();
+    }
+    expect(rowOf('alice').getByRole('button', { name: 'View details' }).title).toBe('View details');
+    expect(rowOf('boss').getByRole('button', { name: 'Edit boss' }).title).toBe(
+      'Can edit assignments only (cannot delete self)',
+    );
+    expect(rowOf('boss').getByRole('button', { name: 'Delete boss' }).title).toBe('Cannot delete your own account');
+    expect(rowOf('alice').getByRole('button', { name: 'Edit alice' }).textContent).toBe('Edit');
+    expect(rowOf('alice').getByRole('button', { name: 'Delete alice' }).textContent).toBe('Delete');
+  });
+
+  it('says that it is loading', () => {
+    vi.mocked(api.get).mockImplementation(never);
+    viewer = { id: 'me', role: 'SYS_ADMIN' };
+    render(<UsersPage />);
+
+    expect(screen.getByText('Loading…')).toBeTruthy();
+  });
+
+  it('labels the new-user dialog and says that it is creating', async () => {
+    vi.mocked(api.post).mockImplementation(never);
+    await show();
+    await click('+ Add User');
+
+    for (const name of ['New User', 'Full name', 'Username', 'Email', 'Phone number', 'Role']) {
+      expect(dialog().getByText(name)).toBeTruthy();
+    }
+    fillNewUser();
+    await click('Create User', dialog());
+    expect(dialog().getByRole('button', { name: /Creating…/ })).toBeTruthy();
+  });
+
+  it('labels the edit dialog and its applications, and says that it is saving', async () => {
+    vi.mocked(api.put).mockImplementation(never);
+    await show();
+    await click('Edit alice');
+
+    for (const name of [
+      'Edit "alice"',
+      'Full name',
+      'Username',
+      'Email',
+      'Phone number (optional — for SMS alerts)',
+      'Role',
+      'Assigned Applications',
+      'Click an application to assign it, click again to remove it.',
+    ]) {
+      expect(dialog().getByText(name)).toBeTruthy();
+    }
+    expect(dialog().getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    await click('Save', dialog());
+    expect(dialog().getByRole('button', { name: /Saving…/ })).toBeTruthy();
+  });
+
+  it('says when there are no applications to assign', async () => {
+    vi.mocked(api.get).mockImplementation((path: string) =>
+      Promise.resolve((path.includes('applications') ? [] : users) as never),
+    );
+    await show();
+    await click('Edit alice');
+
+    expect(dialog().getByText('No applications available.')).toBeTruthy();
+  });
+
+  it('labels the details of an account', async () => {
+    users = [account('u9', 'erin', 'USER', { full_name: null, email: null })];
+    await show();
+    await click('View details');
+
+    const terms = dialog()
+      .getAllByRole('term')
+      .map((term) => term.textContent);
+    expect(terms).toEqual(['Full name', 'Username', 'Email', 'Phone', 'Role', 'Status', 'Created', 'Applications']);
+    expect(dialog().getByText('Not set')).toBeTruthy();
+    expect(dialog().getByText('none')).toBeTruthy();
+    expect(dialog().getByText('None assigned')).toBeTruthy();
+    expect(dialog().getAllByRole('button', { name: 'Close' })).toHaveLength(2);
+  });
+
+  it('warns that the temporary password is shown once', async () => {
+    await show();
+    await click('+ Add User');
+    fillNewUser();
+    await click('Create User', dialog());
+
+    expect(
+      screen.getByText('Temporary password (shown once — deliver this out-of-band; it cannot be retrieved again):'),
+    ).toBeTruthy();
+  });
+});
+
+describe('Users page: renamed texts', () => {
+  const list = {
+    'userList.button.add': 'Invite',
+    'userList.column.username': 'Login',
+    'userList.column.applications': 'Apps',
+    'userList.column.role': 'Kind',
+    'userList.column.status': 'State',
+    'userList.column.actions': 'Do',
+    'userList.you': '(me)',
+    'userList.applications.all': 'Every app',
+    'userList.applications.none': 'No apps',
+    'userList.button.view': 'Show account',
+    'userList.button.edit': 'Change',
+    'userList.button.edit.label': 'Change {name}',
+    'userList.button.delete': 'Remove',
+    'userList.button.delete.label': 'Remove {name}',
+  };
+  const form = {
+    'userForm.title.new': 'Fresh account',
+    'userForm.title.edit': 'Changing {name}',
+    'userForm.label.fullName': 'Real name',
+    'userForm.label.username': 'Login name',
+    'userForm.label.email': 'Mail',
+    'userForm.label.phone': 'Mobile',
+    'userForm.label.phoneOptional': 'Mobile if any',
+    'userForm.label.role': 'Kind of account',
+    'userForm.button.creating': 'Making',
+    'userForm.button.create': 'Make account',
+    'userForm.button.saving': 'Storing',
+    'userForm.button.save': 'Store',
+    'userForm.button.cancel': 'Abort',
+    'userForm.applications.title': 'Their apps',
+    'userForm.applications.none': 'Nothing to assign.',
+    'userForm.applications.hint': 'Press to toggle.',
+  };
+
+  async function openNew(role = 'SYS_ADMIN') {
+    await show(role, { ...list, ...form });
+    await click('+ Invite');
+  }
+  const create = () => click('Make account', dialog());
+  function fill() {
+    type(/^Real name/, '  New Person ');
+    type(/^Login name/, ' newbie ');
+    type(/^Mail/, ' new@example.com ');
+    type(/^Mobile/, '71-2345678abc9');
+  }
+
+  it('renames the loading and empty texts', async () => {
+    users = [];
+    await show('SYS_ADMIN', { 'userList.none': 'Nobody here.' });
+    expect(screen.getByText('Nobody here.')).toBeTruthy();
+    cleanup();
+
+    vi.mocked(api.get).mockImplementation(() => new Promise<never>(() => {}));
+    await show('SYS_ADMIN', { 'userList.loading': 'Fetching' });
+    expect(screen.getByText('Fetching')).toBeTruthy();
+  });
+
+  it('renames the list and opens the right dialog for the right account', async () => {
+    await show('SYS_ADMIN', list);
+
+    for (const name of ['Login', 'Apps', 'Kind', 'State', 'Do']) {
+      expect(screen.getByRole('columnheader', { name })).toBeTruthy();
+    }
+    expect(rowOf('boss').getByText('(me)')).toBeTruthy();
+    expect(rowOf('carol').getByText('Every app')).toBeTruthy();
+    expect(rowOf('dave').getByText('No apps')).toBeTruthy();
+    expect(rowOf('boss').getByText('Sys.Admin')).toBeTruthy();
+    expect(rowOf('carol').getByText('Must change password')).toBeTruthy();
+
+    const view = rowOf('dave').getByRole('button', { name: 'Show account' });
+    expect(view.title).toBe('Show account');
+    fireEvent.click(view);
+    await flush();
+    expect(dialog().getByText('dave Full')).toBeTruthy();
+  });
+
+  it('keeps the rules on the renamed row buttons', async () => {
+    await show('SYS_ADMIN', list);
+
+    const mine = rowOf('boss').getByRole<HTMLButtonElement>('button', { name: 'Remove boss' });
+    expect(mine.disabled).toBe(true);
+    expect(mine.title).toBe('Cannot delete your own account');
+    expect(rowOf('boss').getByRole('button', { name: 'Change boss' }).title).toBe(
+      'Can edit assignments only (cannot delete self)',
+    );
+    expect(rowOf('alice').getByRole('button', { name: 'Change alice' }).textContent).toBe('Change');
+    expect(rowOf('alice').getByRole('button', { name: 'Remove alice' }).textContent).toBe('Remove');
+    await click('Change alice');
+    expect(dialog().getByText('Edit "alice"')).toBeTruthy();
+  });
+
+  it('offers an Admin no renamed buttons for Admin accounts', async () => {
+    await show('ADMIN', list);
+
+    expect(rowOf('carol').queryByRole('button', { name: /Change|Remove/ })).toBeNull();
+    expect(rowOf('boss').queryByRole('button', { name: /Change|Remove/ })).toBeNull();
+  });
+
+  it('shows the default when the spoken name loses its placeholder', async () => {
+    await show('SYS_ADMIN', { 'userList.button.edit.label': 'Change' });
+
+    expect(rowOf('alice').getByRole('button', { name: 'Edit alice' })).toBeTruthy();
+  });
+
+  it('leaves the delete dialog as it is', async () => {
+    await show('SYS_ADMIN', { ...list, ...form });
+
+    await click('Remove alice');
+
+    expect(dialog().getByText('Delete user?')).toBeTruthy();
+    expect(dialog().getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    expect(api.delete).not.toHaveBeenCalled();
+    await click('Delete', dialog());
+    expect(api.delete).toHaveBeenCalledWith('/users/u1');
+  });
+
+  it('creates an account with the same body', async () => {
+    await openNew();
+    expect(dialog().getByText('Fresh account')).toBeTruthy();
+    expect(
+      dialog()
+        .getAllByRole<HTMLOptionElement>('option')
+        .map((o) => [o.value, o.textContent]),
+    ).toEqual([
+      ['USER', 'User'],
+      ['ADMIN', 'Admin'],
+      ['SYS_ADMIN', 'Sys.Admin'],
+    ]);
+    fill();
+
+    await create();
+
+    expect(api.post).toHaveBeenCalledWith('/users', {
+      username: 'newbie',
+      fullName: 'New Person',
+      role: 'USER',
+      email: 'new@example.com',
+      phoneNumber: '8801712345678',
+      assignedApplicationIds: [],
+    });
+  });
+
+  it('still creates Admins at their own address, and says that it is creating', async () => {
+    vi.mocked(api.post).mockImplementation(() => new Promise<never>(() => {}));
+    await openNew();
+    fill();
+    type(/^Kind of account/, 'ADMIN');
+
+    await create();
+
+    expect(vi.mocked(api.post).mock.calls[0]![0]).toBe('/users/create-admin');
+    expect(dialog().getByRole('button', { name: /Making/ })).toBeTruthy();
+  });
+
+  it('keeps the validation messages and permission hints', async () => {
+    await openNew('ADMIN');
+    expect(dialog().getByText('Only Sys.Admin can create Admin accounts.')).toBeTruthy();
+
+    await create();
+
+    for (const message of [
+      'Full name is required.',
+      'Username is required.',
+      'Email is required.',
+      'Phone number is required — exactly 9 digits after 8801.',
+    ]) {
+      expect(dialog().getByText(message)).toBeTruthy();
+    }
+    await click('Close', dialog());
+    await click('Change alice');
+    expect(dialog().getByText('Only Sys.Admin can change roles to/from Admin or Sys.Admin.')).toBeTruthy();
+    type(/^Login name/, ' ');
+    await click('Store', dialog());
+    expect(dialog().getByText('Username is required.')).toBeTruthy();
+    expect(api.put).not.toHaveBeenCalled();
+  });
+
+  it('saves an account with the same body', async () => {
+    await show('SYS_ADMIN', { ...list, ...form });
+    await click('Change alice');
+    for (const name of [
+      'Changing alice',
+      'Real name',
+      'Login name',
+      'Mail',
+      'Mobile if any',
+      'Kind of account',
+      'Their apps',
+      'Press to toggle.',
+    ]) {
+      expect(dialog().getByText(name)).toBeTruthy();
+    }
+    expect(dialog().getByRole('button', { name: 'Abort' })).toBeTruthy();
+    fireEvent.click(dialog().getByRole('checkbox', { name: 'Billing' }));
+    fireEvent.click(dialog().getByRole('checkbox', { name: 'Orders' }));
+
+    await click('Store', dialog());
+
+    expect(api.put).toHaveBeenCalledWith('/users/u1', {
+      username: 'alice',
+      fullName: 'alice Full',
+      email: 'alice@example.com',
+      phoneNumber: '8801712345678',
+      role: 'USER',
+      assignedApplicationIds: [99, 2],
+    });
+  });
+
+  it('says that it is saving, and cancels, in the new words', async () => {
+    vi.mocked(api.put).mockImplementation(() => new Promise<never>(() => {}));
+    await show('SYS_ADMIN', { ...list, ...form });
+    await click('Change alice');
+    await click('Store', dialog());
+    expect(dialog().getByRole('button', { name: /Storing/ })).toBeTruthy();
+
+    await click('Abort', dialog());
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('renames the text for no applications', async () => {
+    vi.mocked(api.get).mockImplementation((path: string) =>
+      Promise.resolve((path.includes('applications') ? [] : users) as never),
+    );
+    await show('SYS_ADMIN', { ...list, ...form });
+    await click('Change alice');
+
+    expect(dialog().getByText('Nothing to assign.')).toBeTruthy();
+  });
+
+  it('renames the details labels around the same values', async () => {
+    users = [account('u9', 'erin', 'USER', { full_name: null, email: null })];
+    await show('SYS_ADMIN', {
+      ...list,
+      'userDetails.title': 'About',
+      'userDetails.label.fullName': 'Real name',
+      'userDetails.notSet': 'Blank',
+      'userDetails.label.username': 'Login',
+      'userDetails.label.email': 'Mail',
+      'userDetails.none': 'nothing',
+      'userDetails.label.phone': 'Mobile',
+      'userDetails.label.role': 'Kind',
+      'userDetails.label.status': 'State',
+      'userDetails.label.created': 'Since',
+      'userDetails.label.applications': 'Apps',
+      'userDetails.button.close': 'Done',
+    });
+    expect(rowOf('erin').getByText('No apps')).toBeTruthy();
+    await click('Show account');
+
+    expect(dialog().getByText('About')).toBeTruthy();
+    expect(
+      dialog()
+        .getAllByRole('term')
+        .map((term) => term.textContent),
+    ).toEqual(['Real name', 'Login', 'Mail', 'Mobile', 'Kind', 'State', 'Since', 'Apps']);
+    const values = dialog()
+      .getAllByRole('definition')
+      .map((value) => value.textContent);
+    expect(values.slice(0, 5)).toEqual(['Blank', 'erin', 'nothing', '8801712345678', 'User']);
+    expect(values[7]).toBe('No apps');
+
+    await click('Done', dialog());
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('renames the password card, and copies only the password', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.assign(navigator, { clipboard: { writeText } });
+    await show('SYS_ADMIN', {
+      'userCreated.title': 'Made {name}',
+      'userCreated.button.copied': 'Taken',
+      'userCreated.button.copy': 'Take it',
+      'userCreated.button.dismiss': 'Hide card',
+    });
+    await click('+ Add User');
+    fillNewUser();
+    await click('Create User', dialog());
+    expect(screen.getByText('Made newbie')).toBeTruthy();
+    expect(
+      screen.getByText('Temporary password (shown once — deliver this out-of-band; it cannot be retrieved again):'),
+    ).toBeTruthy();
+
+    await click('Take it');
+
+    expect(writeText).toHaveBeenCalledWith('tmp-secret');
+    expect(screen.getByRole('button', { name: 'Taken' })).toBeTruthy();
+    await click('Hide card');
+    expect(screen.queryByText('tmp-secret')).toBeNull();
+  });
+
+  it('keeps the message for a failed copy', async () => {
+    Object.assign(navigator, { clipboard: { writeText: vi.fn(() => Promise.reject(new Error('blocked'))) } });
+    document.execCommand = vi.fn(() => false);
+    await show('SYS_ADMIN', { 'userCreated.button.copy': 'Take it' });
+    await click('+ Add User');
+    fillNewUser();
+    await click('Create User', dialog());
+
+    await click('Take it');
+
+    expect(screen.getByText('Could not copy. Select the password above and copy it by hand.')).toBeTruthy();
+  });
+
+  it('asks the server for nothing more', async () => {
+    await show();
+    const plain = vi.mocked(api.get).mock.calls.map(([path]) => path);
+    cleanup();
+    vi.mocked(api.get).mockClear();
+
+    await show('SYS_ADMIN', { ...list, ...form });
+
+    expect(vi.mocked(api.get).mock.calls.map(([path]) => path)).toEqual(plain);
   });
 });

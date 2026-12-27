@@ -1,5 +1,6 @@
 import { useCallback, useId, type ReactNode } from 'react';
 import { Dialog, DialogBackdrop, DialogPanel } from '@headlessui/react';
+import { useUiText } from '@/lib/uiTextContext';
 
 interface ModalProps {
   onClose: () => void;
@@ -20,6 +21,7 @@ const FIRST_FIELD = 'input:not([disabled]):not([type="hidden"]), select:not([dis
  */
 export function Modal({ onClose, children, widthClass = 'max-w-md' }: ModalProps): JSX.Element {
   const fallbackId = useId();
+  const text = useUiText();
 
   // A callback ref runs when the panel actually mounts (the Dialog renders in a
   // portal, so a useEffect on the parent can run before the panel exists).
@@ -62,7 +64,7 @@ export function Modal({ onClose, children, widthClass = 'max-w-md' }: ModalProps
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={text('dialog.close')}
             className="absolute right-3 top-2.5 inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-sunken hover:text-ink"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

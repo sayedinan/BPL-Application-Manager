@@ -5,6 +5,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ResetPasswordPage } from './ResetPasswordPage';
 import { LoginPage } from './LoginPage';
 import { ThemeProvider } from '@/lib/theme';
+import { UiTextContext } from '@/lib/uiTextContext';
+import type { UiOverrides } from '@/lib/uiText';
 
 vi.mock('@/auth/AuthContext', () => ({
   useAuth: () => ({ setUser: vi.fn(), setStatus: vi.fn() }),
@@ -12,16 +14,18 @@ vi.mock('@/auth/AuthContext', () => ({
 
 const STRONG = 'Str0ng!Passw0rd';
 
-function wrap() {
+function wrap(overrides: UiOverrides = {}) {
   return render(
-    <ThemeProvider>
-      <MemoryRouter initialEntries={['/reset-password']}>
-        <Routes>
-          <Route path="/reset-password" element={<ResetPasswordPage />} />
-          <Route path="/login" element={<LoginPage />} />
-        </Routes>
-      </MemoryRouter>
-    </ThemeProvider>,
+    <UiTextContext.Provider value={overrides}>
+      <ThemeProvider>
+        <MemoryRouter initialEntries={['/reset-password']}>
+          <Routes>
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/login" element={<LoginPage />} />
+          </Routes>
+        </MemoryRouter>
+      </ThemeProvider>
+    </UiTextContext.Provider>,
   );
 }
 
@@ -39,6 +43,24 @@ describe('reset password', () => {
     cleanup();
     vi.restoreAllMocks();
     window.history.replaceState(null, '', '/');
+  });
+
+  it('shows the default texts, also while saving', () => {
+    vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}));
+    wrap();
+    expect(screen.getByRole('heading', { name: 'Reset password' })).toBeTruthy();
+    expect(screen.getByText('Choose a new password for your account.')).toBeTruthy();
+
+    fill(STRONG, STRONG);
+
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeTruthy();
+  });
+
+  it('shows the default title and link without a token', () => {
+    window.history.replaceState(null, '', '/reset-password');
+    wrap();
+    expect(screen.getByRole('heading', { name: 'Reset password' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Request a new link' }).getAttribute('href')).toBe('/forgot-password');
   });
 
   it('reset reads token from hash and removes it from the URL', async () => {
@@ -96,5 +118,78 @@ describe('reset password', () => {
     wrap();
     expect(screen.getByText(/This link is invalid/)).toBeTruthy();
     expect(screen.queryByLabelText('New password')).toBeNull();
+  });
+});
+
+describe('reset password, renamed', () => {
+  const RENAMED: UiOverrides = {
+    'resetPassword.title': 'New secret',
+    'resetPassword.intro': 'Pick one.',
+    'resetPassword.label.newPassword': 'Secret',
+    'resetPassword.label.confirmPassword': 'Secret again',
+    'resetPassword.button.saving': 'Storing…',
+    'resetPassword.button.save': 'Store',
+    'resetPassword.link.newLink': 'Another link',
+  };
+  const store = (pw: string, confirm = pw) => {
+    fireEvent.change(screen.getByLabelText('Secret'), { target: { value: pw } });
+    fireEvent.change(screen.getByLabelText('Secret again'), { target: { value: confirm } });
+    fireEvent.click(screen.getByRole('button', { name: 'Store' }));
+  };
+
+  beforeEach(() => {
+    window.location.hash = '#token=abc123';
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('sends the same body and leaves the same notice on the sign-in page', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+    wrap(RENAMED);
+    expect(screen.getByRole('heading', { name: 'New secret' })).toBeTruthy();
+    expect(screen.getByText('Pick one.')).toBeTruthy();
+
+    store(STRONG);
+
+    expect((await screen.findByRole('status')).textContent).toBe('Password changed. Sign in with your new password.');
+    const [, init] = spy.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({ token: 'abc123', newPassword: STRONG });
+  });
+
+  it.each([
+    ['Ab1!', 'Ab1!', 'New password must be at least 8 characters.'],
+    [
+      'Abcdefg12',
+      'Abcdefg12',
+      'New password must include an uppercase letter, a lowercase letter, a number, and a symbol.',
+    ],
+    [STRONG, STRONG + 'x', 'New password and confirmation do not match.'],
+  ])('keeps the rule message for %s', (pw, confirm, message) => {
+    wrap(RENAMED);
+
+    store(pw, confirm);
+
+    expect(screen.getByRole('alert').textContent).toBe(message);
+  });
+
+  it('shows the renamed text while saving', () => {
+    vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}));
+    wrap(RENAMED);
+
+    store(STRONG);
+
+    expect(screen.getByRole('button', { name: 'Storing…' })).toBeTruthy();
+  });
+
+  it('keeps the invalid-link sentence without a token', () => {
+    window.history.replaceState(null, '', '/reset-password');
+    wrap(RENAMED);
+
+    expect(screen.getByRole('heading', { name: 'New secret' })).toBeTruthy();
+    expect(screen.getByText('This link is invalid or has expired. Request a new one.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Another link' }).getAttribute('href')).toBe('/forgot-password');
   });
 });

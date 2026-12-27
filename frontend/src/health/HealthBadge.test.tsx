@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { describeHealth, healthIsStale, maintenanceActive, maintenanceScheduled, timeAgo } from './healthState';
 import { HealthBadge } from './HealthBadge';
+import { uiText } from '@/lib/uiText';
+import { UiTextContext } from '@/lib/uiTextContext';
 import type { HealthLatest } from './types';
 
 const NOW = new Date('2026-03-01T12:00:00Z');
@@ -86,7 +88,7 @@ describe('describeHealth', () => {
     [reading({ checkedAt: ago(61) }), 'offline', 'No recent data'],
     [reading({ maintenanceUntil: ago(-60), reachable: false }), 'pending', 'Maintenance'],
   ])('describes reading %# with tone %s and label %s', (health, tone, label) => {
-    expect(describeHealth(health)).toEqual({ tone, label });
+    expect(describeHealth(health, (key) => uiText({}, key))).toEqual({ tone, label });
   });
 
   it('calls a reading old after four check intervals, and at least a minute', () => {
@@ -101,5 +103,43 @@ describe('describeHealth', () => {
     render(<HealthBadge health={reading({ status: 'DEGRADED' })} />);
 
     expect(screen.getByText('Degraded')).toBeTruthy();
+  });
+
+  it('shows the name from the database', () => {
+    render(
+      <UiTextContext.Provider value={{ 'status.degraded': 'Slow' }}>
+        <HealthBadge health={reading({ status: 'DEGRADED' })} />
+      </UiTextContext.Provider>,
+    );
+
+    expect(screen.getByText('Slow')).toBeTruthy();
+  });
+});
+
+describe('renamed health labels', () => {
+  it.each([
+    ['status.checking', reading({ checkedAt: null })],
+    ['status.noRecentData', reading({ checkedAt: ago(61) })],
+    ['status.unreachable', reading({ reachable: false, status: null })],
+    ['status.down', reading({ status: 'DOWN' })],
+    ['status.unknown', reading({ status: 'UNKNOWN' })],
+    ['status.badResponse', reading({ status: null })],
+  ])('renames %s without changing its tone', (key, health) => {
+    const shown = (overrides: Record<string, string>) => {
+      const { container } = render(
+        <UiTextContext.Provider value={overrides}>
+          <HealthBadge health={health} />
+        </UiTextContext.Provider>,
+      );
+      const badge = container.firstElementChild!;
+      const result = { label: badge.textContent, className: badge.className };
+      cleanup();
+      return result;
+    };
+    const before = shown({});
+
+    const after = shown({ [key]: 'Renamed' });
+
+    expect(after).toEqual({ label: 'Renamed', className: before.className });
   });
 });

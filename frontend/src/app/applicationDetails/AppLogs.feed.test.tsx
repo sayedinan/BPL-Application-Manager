@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppLogs } from '@/app/applicationDetails/AppLogs';
 import { api } from '@/api/client';
+import { UiTextContext } from '@/lib/uiTextContext';
 
 interface FakeClient {
   onConnect?: () => void;
@@ -55,8 +56,10 @@ const live = (body: unknown) => act(() => client().deliver?.(typeof body === 'st
 const logOutput = () => screen.getByLabelText('Application log output').textContent!;
 const lineList = () => logOutput().trim().split('\n');
 
-async function show(applicationId = 1) {
-  const view = render(<AppLogs applicationId={applicationId} />);
+async function show(applicationId = 1, overrides: Record<string, string> = {}) {
+  const view = render(<AppLogs applicationId={applicationId} />, {
+    wrapper: ({ children }) => <UiTextContext.Provider value={overrides}>{children}</UiTextContext.Provider>,
+  });
   await flush();
   return view;
 }
@@ -233,5 +236,150 @@ describe('Application log: following the newest line', () => {
     scrollTo(800);
 
     expect(screen.queryByRole('button', { name: 'Jump to latest' })).toBeNull();
+  });
+});
+
+describe('Application log: default text', () => {
+  it('counts more than one copied line', async () => {
+    Object.assign(navigator, { clipboard: { writeText: () => Promise.resolve() } });
+    appLines = [
+      { line_number: 1, content: 'first line', captured_at: '2026-03-01T11:00:00Z' },
+      { line_number: 2, content: 'second line', captured_at: '2026-03-01T11:00:05Z' },
+    ];
+    await show();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy log' }));
+    await flush();
+
+    expect(push).toHaveBeenCalledWith('success', 'Copied 2 log lines.');
+  });
+
+  it('says that the log is loading', async () => {
+    vi.mocked(api.get).mockImplementation(() => new Promise<never>(() => {}));
+
+    await show();
+
+    expect(logOutput()).toBe('Loading log…');
+  });
+});
+
+describe('Application log: renamed text', () => {
+  const names = {
+    'application.logs.button.copy': 'Take a copy',
+    'application.logs.output.label': 'Output',
+    'application.logs.loading': 'Fetching',
+    'application.logs.none': 'Nothing logged.',
+    'application.logs.toast.copied.one': 'One line taken.',
+    'application.logs.toast.copied.many': '{count} lines taken.',
+  };
+  const button = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Take a copy' });
+
+  it.each([
+    [1, 'first line', 'One line taken.'],
+    [2, 'first line\nsecond line', '2 lines taken.'],
+  ])('copies only the log lines (%i)', async (count, copied, toast) => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.assign(navigator, { clipboard: { writeText } });
+    appLines = ['first line', 'second line']
+      .slice(0, count)
+      .map((content, i) => ({ line_number: i + 1, content, captured_at: '2026-03-01T11:00:00Z' }));
+    await show(1, names);
+
+    fireEvent.click(button());
+    await flush();
+
+    expect(writeText).toHaveBeenCalledWith(copied);
+    expect(push).toHaveBeenCalledWith('success', toast);
+  });
+
+  it('cannot copy the text shown while there are no lines', async () => {
+    appLines = [];
+    await show(1, names);
+
+    expect(screen.getByLabelText('Output').textContent).toBe('Nothing logged.');
+    expect(button().disabled).toBe(true);
+  });
+
+  it('cannot copy the text shown while loading', async () => {
+    vi.mocked(api.get).mockImplementation(() => new Promise<never>(() => {}));
+    await show(1, names);
+
+    expect(screen.getByLabelText('Output').textContent).toBe('Fetching');
+    expect(button().disabled).toBe(true);
+  });
+
+  it('leaves the failure message as it is', async () => {
+    Object.assign(navigator, { clipboard: { writeText: () => Promise.reject(new Error('blocked')) } });
+    await show(1, names);
+
+    fireEvent.click(button());
+    await flush();
+
+    expect(push).toHaveBeenCalledWith('error', "Couldn't copy to the clipboard. Select the text and copy it instead.");
+  });
+
+  it('makes no extra requests', async () => {
+    await show(1, names);
+
+    expect(vi.mocked(api.get)).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Application log: default connection text', () => {
+  it('says that it is live, and has this whole banner sentence', async () => {
+    await show();
+    const status = () => screen.getAllByRole('status')[0]!.textContent;
+    expect(status()).toBe('Live');
+
+    for (let i = 0; i < 10; i++) act(() => client().onWebSocketClose?.());
+
+    expect(screen.getByRole('alert').querySelector('span')!.textContent).toBe(
+      'WebSocket disconnected — still retrying every 30s.',
+    );
+  });
+});
+
+describe('Application log: renamed connection text', () => {
+  const names = {
+    'logFeed.disconnected': 'Gone',
+    'logFeed.reconnecting': 'Retrying',
+    'logFeed.live': 'On air',
+    'logFeed.button.reconnect': 'Try again',
+    'logFeed.button.latest': 'Newest',
+  };
+
+  it('shows the renamed states at the same attempts, and reconnects once', async () => {
+    await show(1, names);
+    const status = () => screen.getAllByRole('status')[0]!.textContent;
+
+    expect(status()).toBe('On air');
+    act(() => client().onWebSocketClose?.());
+    expect(status()).toBe('Retrying');
+    for (let i = 1; i < 9; i++) act(() => client().onWebSocketClose?.());
+    expect(status()).toBe('Retrying');
+    act(() => client().onWebSocketClose?.());
+    expect(status()).toBe('Gone');
+    expect(screen.getByRole('alert').querySelector('span')!.textContent).toBe(
+      'WebSocket disconnected — still retrying every 30s.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await flush();
+
+    expect(clients).toHaveLength(2);
+  });
+
+  it('resumes following with the renamed jump button', async () => {
+    await show(1, names);
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    const box = screen.getByLabelText('Application log output');
+    Object.defineProperty(box, 'scrollHeight', { configurable: true, value: 1000 });
+    Object.defineProperty(box, 'clientHeight', { configurable: true, value: 200 });
+    box.scrollTop = 100;
+    fireEvent.scroll(box);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Newest' }));
+
+    expect(screen.queryByRole('button', { name: 'Newest' })).toBeNull();
+    expect(box.scrollTop).toBe(1000);
   });
 });

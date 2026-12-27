@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HealthSettingsModal } from './HealthSettingsModal';
 import type { HealthConfig, HealthTestResult } from './types';
 import { ApiError, api } from '@/api/client';
+import { UiTextContext } from '@/lib/uiTextContext';
 
 vi.mock('@/api/client', () => {
   class FakeApiError extends Error {}
@@ -49,9 +50,13 @@ const field = (label: string | RegExp) => dialog().getByLabelText<HTMLInputEleme
 const type = (label: string | RegExp, value: string) => fireEvent.change(field(label), { target: { value } });
 const button = (name: string | RegExp) => dialog().getByRole<HTMLButtonElement>('button', { name });
 
-async function show(config: HealthConfig = { configured: false }) {
+async function show(config: HealthConfig = { configured: false }, overrides = {}) {
   vi.mocked(api.get).mockResolvedValue(config as never);
-  render(<HealthSettingsModal applicationId={7} applicationName="Orders" onClose={onClose} />);
+  render(
+    <UiTextContext.Provider value={overrides}>
+      <HealthSettingsModal applicationId={7} applicationName="Orders" onClose={onClose} />
+    </UiTextContext.Provider>,
+  );
   await flush();
 }
 
@@ -292,5 +297,165 @@ describe('Health settings: removing', () => {
     expect(dialog().getByText('Stop the application first')).toBeTruthy();
     expect(dialog().getByRole('button', { name: 'Remove monitoring' })).toBeTruthy();
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('Health settings: default text', () => {
+  it('shows the title and the loading text', () => {
+    vi.mocked(api.get).mockReturnValue(new Promise(() => {}) as never);
+    render(<HealthSettingsModal applicationId={7} applicationName="Orders" onClose={onClose} />);
+
+    expect(dialog().getByRole('heading').textContent).toBe('Health monitoring');
+    expect(dialog().getByText('Loading settings…')).toBeTruthy();
+  });
+
+  it('shows the hints under the address and the interval', async () => {
+    await show();
+
+    expect(dialog().getByText(/must return the Watchtower health format/).textContent).toBe(
+      'The endpoint must return the Watchtower health format. Endpoint spec · Download PDF',
+    );
+    expect(dialog().getByText(/^Between/).textContent).toBe(
+      'Between 3 and 300. The application counts as offline after two failed checks in a row.',
+    );
+    expect(field('API key').placeholder).toBe('Optional');
+    expect(dialog().getByText(/^Sent as/).textContent).toBe(
+      'Sent as the X-API-Key header. It is stored encrypted and never shown again.',
+    );
+  });
+
+  it('shows the warnings and the note about a new key', async () => {
+    await show(saved);
+
+    expect(dialog().getByText(/^Save without/).textContent).toBe(
+      'Save without a successful test. A wrong address makes the application look offline and sends alerts, so only use this if the application is stopped on purpose.',
+    );
+    await press('Generate a random key');
+    expect(dialog().getByText(/^Copy it now/).textContent).toBe(
+      "Copy it now and give it to the application's team: after you save, it can't be shown again.",
+    );
+    await press('Remove monitoring');
+    expect(dialog().getByText(/^After removing/).textContent).toBe(
+      "After removing, this application has no status checks, so it can't be started or stopped until health monitoring is set up again. An online application has to be stopped first.",
+    );
+  });
+});
+
+describe('Health settings: renamed text', () => {
+  const overrides = {
+    'healthSettings.title': 'Checks',
+    'healthSettings.loading': 'Fetching…',
+    'healthSettings.label.enabled': 'Watch it',
+    'healthSettings.label.url': 'Address',
+    'healthSettings.link.spec': 'Spec',
+    'healthSettings.link.pdf': 'PDF',
+    'healthSettings.label.interval': 'Every (seconds)',
+    'healthSettings.button.remove': 'Stop watching',
+    'healthSettings.button.test': 'Try it',
+    'healthSettings.button.save': 'Keep',
+    'healthSettings.label.apiKey': 'Secret',
+    'healthSettings.button.generate': 'Make one',
+    'healthSettings.placeholder.apiKey': 'Not needed',
+    'healthSettings.label.removeKey': 'Forget the secret',
+    'healthSettings.button.copied': 'Done',
+    'healthSettings.button.copy': 'Take',
+    'applicationGroup.button.cancel': 'Back',
+    'applicationForm.button.cancel': 'Back',
+  };
+
+  it('shows the new title and loading text', () => {
+    vi.mocked(api.get).mockReturnValue(new Promise(() => {}) as never);
+    render(
+      <UiTextContext.Provider value={overrides}>
+        <HealthSettingsModal applicationId={7} applicationName="Orders" onClose={onClose} />
+      </UiTextContext.Provider>,
+    );
+
+    expect(dialog().getByRole('heading').textContent).toBe('Checks');
+    expect(dialog().getByText('Fetching…')).toBeTruthy();
+  });
+
+  it('sends the same test and save bodies, and still needs a passed test', async () => {
+    await show(saved, overrides);
+    fireEvent.click(field('Watch it'));
+    fireEvent.click(field('Watch it'));
+    expect(button('Keep').disabled).toBe(true);
+
+    await press('Try it');
+    await press('Keep');
+
+    expect(api.post).toHaveBeenCalledWith(TEST, {
+      url: saved.url,
+      apiKey: undefined,
+      tlsPinSha256: saved.tlsPinSha256,
+    });
+    expect(api.put).toHaveBeenCalledWith(CONFIG, {
+      enabled: true,
+      url: saved.url,
+      apiKey: undefined,
+      tlsPinSha256: saved.tlsPinSha256,
+      pollIntervalSeconds: 20,
+    });
+    expect(api.get).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the interval message and the address field', async () => {
+    await show(saved, overrides);
+    expect(field('Address').value).toBe(saved.url);
+    await press('Try it');
+    type('Every (seconds)', '2');
+
+    await press('Keep');
+
+    expect(dialog().getByText('Check interval must be a whole number between 3 and 300 seconds.')).toBeTruthy();
+    expect(api.put).not.toHaveBeenCalled();
+  });
+
+  it('generates and copies the key under the new names', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.assign(navigator, { clipboard: { writeText } });
+    await show(undefined, overrides);
+    expect(field('Secret').placeholder).toBe('Not needed');
+
+    await press('Make one');
+    const key = field('Secret').value;
+    await press('Take');
+
+    expect(writeText).toHaveBeenCalledWith(key);
+    expect(button('Done')).toBeTruthy();
+  });
+
+  it('still sends an empty key when the saved one is removed', async () => {
+    await show(saved, overrides);
+    fireEvent.click(field('Forget the secret'));
+    await press('Try it');
+
+    await press('Keep');
+
+    expect(vi.mocked(api.put).mock.calls[0]![1]).toMatchObject({ apiKey: '' });
+  });
+
+  it('asks the unchanged confirmation before deleting', async () => {
+    await show(saved, overrides);
+
+    await press('Stop watching');
+    expect(dialog().getByText(/this application has no status checks/)).toBeTruthy();
+    expect(button('Cancel')).toBeTruthy();
+    expect(api.delete).not.toHaveBeenCalled();
+    await press('Confirm remove');
+
+    expect(api.delete).toHaveBeenCalledWith(CONFIG);
+  });
+
+  it('keeps where the renamed links lead', async () => {
+    await show(undefined, overrides);
+
+    const spec = dialog().getByRole('link', { name: 'Spec' });
+    expect(spec.getAttribute('href')).toBe('/guides/health');
+    expect(spec.getAttribute('target')).toBe('_blank');
+    expect(spec.getAttribute('rel')).toBe('noopener noreferrer');
+    const pdf = dialog().getByRole('link', { name: 'PDF' });
+    expect(pdf.getAttribute('href')).toBe('/downloads/watchtower-health-endpoint.pdf');
+    expect(pdf.hasAttribute('download')).toBe(true);
   });
 });

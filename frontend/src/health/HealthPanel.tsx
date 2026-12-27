@@ -3,6 +3,7 @@ import { api } from '@/api/client';
 import { API } from '@/api/endpoints';
 import { Alert } from '@/components/ui/Alert';
 import { LoadingBlock } from '@/components/ui/Spinner';
+import { useUiText } from '@/lib/uiTextContext';
 import { Row, Section } from './HealthSection';
 import {
   AboutCard,
@@ -23,15 +24,14 @@ import type { HealthLiveData } from './useHealthLive';
 
 /** Green pulsing dot while readings arrive live; gray "Polling" when the connection is down. */
 function LiveIndicator({ live }: { live: boolean }): JSX.Element {
+  const text = useUiText();
   return (
     <span
       className="inline-flex items-center gap-1.5 text-xs font-medium text-muted"
-      title={
-        live ? 'Readings arrive the moment each check finishes' : 'Live connection is down; refreshing every 10 seconds'
-      }
+      title={live ? text('health.liveHint') : 'Live connection is down; refreshing every 10 seconds'}
     >
       <span className={`h-2 w-2 rounded-full ${live ? 'animate-pulse bg-ok' : 'bg-idle/60'}`} />
-      {live ? 'LIVE' : 'Polling'}
+      {live ? text('health.live') : text('health.polling')}
     </span>
   );
 }
@@ -54,6 +54,7 @@ export function HealthPanel({ applicationId, data }: { applicationId: number; da
   const [history, setHistory] = useState<HealthHistory | null>(null);
   const [, setTick] = useState(0);
   const { latest, samples, live, loading, error } = data;
+  const text = useUiText();
 
   // The long-range chart is not pushed: its points cover minutes to hours,
   // so a refresh every minute is plenty.
@@ -100,34 +101,40 @@ export function HealthPanel({ applicationId, data }: { applicationId: number; da
           <HealthBadge health={latest} />
           <LiveIndicator live={live} />
           <span className="text-xs text-muted">
-            Last checked {latest.checkedAt ? timeAgo(latest.checkedAt) : '—'}
-            {latest.pollIntervalSeconds ? ` · checks about every ${latest.pollIntervalSeconds}s` : ''}
+            {text('health.lastChecked', { ago: latest.checkedAt ? timeAgo(latest.checkedAt) : '—' })}
+            {latest.pollIntervalSeconds
+              ? ` · ${text('health.checkEvery', { interval: `${latest.pollIntervalSeconds}s` })}`
+              : ''}
           </span>
         </div>
       )}
       {loading ? (
-        <LoadingBlock label="Loading health…" className="py-8" />
+        <LoadingBlock label={text('health.loading')} className="py-8" />
       ) : error ? (
         <Alert>{error}</Alert>
       ) : !latest || !latest.monitored ? (
-        <Section title="Health">
-          <p className="py-4 text-center text-sm text-muted">
-            Health monitoring is not set up for this application. A Sys.Admin can set it up from the Applications page.
-          </p>
+        <Section title={text('health.title')}>
+          <p className="py-4 text-center text-sm text-muted">{text('health.notSetUp')}</p>
         </Section>
       ) : (
         <>
           {latest.error && <Alert tone="warning">Last check problem: {latest.error}</Alert>}
 
-          <Section title="Vital signs">
+          <Section title={text('health.vital.title')}>
             <dl>
-              <Row label="Reachable">{latest.reachable ? 'Yes' : 'No'}</Row>
+              <Row label={text('health.vital.reachable')}>
+                {latest.reachable ? text('health.vital.yes') : text('health.vital.no')}
+              </Row>
               {latest.responseMs != null && (
                 <>
-                  <Row label="Response time">
+                  <Row label={text('health.metric.response')}>
                     <span className="inline-flex items-center gap-1">
                       {latest.responseMs} ms
-                      <HistoryToggle open={open.response} onClick={() => toggle('response')} label="response time" />
+                      <HistoryToggle
+                        open={open.response}
+                        onClick={() => toggle('response')}
+                        label={text('health.history.metric.response')}
+                      />
                     </span>
                   </Row>
                   {open.response && (
@@ -137,11 +144,16 @@ export function HealthPanel({ applicationId, data }: { applicationId: number; da
                   )}
                 </>
               )}
-              {uptimeSeconds !== null && <Row label="Running for">{formatDuration(uptimeSeconds)}</Row>}
+              {uptimeSeconds !== null && (
+                <Row label={text('health.vital.runningFor')}>{formatDuration(uptimeSeconds)}</Row>
+              )}
               {history?.availabilityPercent != null && (
-                <Row label="Availability (1 day)">
-                  {history.availabilityPercent.toFixed(1)}% of checks passed ({history.failedChecks} of {history.checks}{' '}
-                  failed)
+                <Row label={text('health.vital.availability')}>
+                  {text('health.vital.availabilityValue', {
+                    percent: `${history.availabilityPercent.toFixed(1)}%`,
+                    failed: String(history.failedChecks),
+                    checks: String(history.checks),
+                  })}
                 </Row>
               )}
             </dl>

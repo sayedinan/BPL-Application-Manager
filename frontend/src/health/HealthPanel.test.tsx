@@ -6,6 +6,8 @@ import { Badge } from '@/components/ui/Badge';
 import { HealthPanel } from './HealthPanel';
 import type { HealthHistory, HealthLatest, HealthSnapshot } from './types';
 import type { HealthLiveData, HealthSample } from './useHealthLive';
+import { UiTextContext } from '@/lib/uiTextContext';
+import { formatWhen } from './panelFormat';
 import { api } from '@/api/client';
 
 vi.mock('@/api/client', () => ({
@@ -98,8 +100,12 @@ const text = () => document.body.textContent!;
 const section = (title: string) => within(screen.getByRole('heading', { name: title }).closest('section')!);
 const historyCalls = () => vi.mocked(api.get).mock.calls.filter(([p]) => String(p).includes('/health/history'));
 
-async function show(data: HealthLiveData) {
-  render(<HealthPanel applicationId={7} data={data} />);
+async function show(data: HealthLiveData, overrides = {}) {
+  render(
+    <UiTextContext.Provider value={overrides}>
+      <HealthPanel applicationId={7} data={data} />
+    </UiTextContext.Provider>,
+  );
   await flush();
 }
 
@@ -428,5 +434,340 @@ describe('Health panel: clock', () => {
 
     expect(text()).toContain('Running for1d 1h 1m 4s');
     expect(text()).toContain('Last checked 11s ago');
+  });
+});
+
+describe('Health panel: default texts', () => {
+  const open = async (name: string) => {
+    fireEvent.click(screen.getByRole('button', { name }));
+    await flush();
+  };
+
+  it('writes the whole message when monitoring is not set up', async () => {
+    await show(live({ monitored: false }));
+
+    expect(section('Health').getByText(/^Health monitoring/).textContent).toBe(
+      'Health monitoring is not set up for this application. A Sys.Admin can set it up from the Applications page.',
+    );
+  });
+
+  it('explains the live mark, and shows a dash before the first check', async () => {
+    await show(live(reading({ checkedAt: null, pollIntervalSeconds: undefined })));
+
+    expect(screen.getByText('LIVE').title).toBe('Readings arrive the moment each check finishes');
+    expect(screen.getByText(/^Last checked/).textContent).toBe('Last checked —');
+  });
+
+  it('names the toggles and the range buttons', async () => {
+    await show(live(reading()));
+    expect(screen.getByRole('button', { name: 'Show disk history' }).title).toBe('Show history');
+
+    await open('Show disk history');
+
+    expect(screen.getByRole('button', { name: 'Hide disk history' }).title).toBe('Hide history');
+    expect(screen.getByRole('group', { name: 'Time range' }).textContent).toBe('Live1 day7 days1 month');
+  });
+
+  it.each([
+    [{ freeGb: 5.04, minFreeGb: 2 }, 'Disk5.0 GB free (minimum 2 GB) · 95.0%'],
+    [{ freeGb: 5.04, path: '/data' }, 'Disk5.0 GB free on /data · 95.0%'],
+    [{ freeGb: 5.04 }, 'Disk5.0 GB free · 95.0%'],
+  ])('writes the disk detail for %o', async (disk, shown) => {
+    await show(live(reading({ snapshot: snapshot({ resources: { disk: { usedPercent: 95, ...disk } } }) })));
+
+    expect(screen.getByRole('progressbar', { name: 'Disk' }).parentElement!.textContent).toBe(shown);
+  });
+
+  it('counts requests without a window', async () => {
+    await show(live(reading({ snapshot: snapshot({ traffic: { requestCount: 1200 } }) })));
+
+    expect(section('Traffic').getByText('Requests').parentElement!.textContent).toBe('Requests1,200');
+  });
+
+  it('names a documentation link', async () => {
+    const app = { name: 'Orders', links: { docs: 'https://docs.example.com' } };
+    await show(live(reading({ snapshot: snapshot({ app }) })));
+
+    expect(section('About this application').getByText('Documentation').parentElement!.textContent).toBe(
+      'DocumentationOpen',
+    );
+  });
+
+  it('captions the history graph with its period', async () => {
+    await show(live(reading()));
+
+    await open('Show CPU history');
+
+    expect(screen.getByText(/red marks/).textContent).toBe(
+      `${formatWhen(served[24]!.points[0]!.t)} to now · red marks show failed checks`,
+    );
+  });
+
+  it('labels the live graph, also when the last check gave no reading', async () => {
+    await show(live(reading(), { samples: [sample(1, 10), sample(2, 20), sample(3, null)] }));
+    await open('Show CPU history');
+    await open('Live');
+
+    expect(screen.getByRole('img', { name: 'CPU over the last 3 checks' })).toBeTruthy();
+    expect(screen.getByText('no reading')).toBeTruthy();
+  });
+});
+
+describe('Health panel: renamed texts', () => {
+  const open = async (name: string) => {
+    fireEvent.click(screen.getByRole('button', { name }));
+    await flush();
+  };
+  const bar = (name: string) => screen.getByRole('progressbar', { name });
+  const row = (label: string) => screen.getByText(label, { selector: 'dt' }).parentElement!.textContent;
+
+  it('renames the status line, the states and the vital signs', async () => {
+    const overrides = {
+      'health.liveHint': 'Pushed',
+      'health.live': 'Now',
+      'health.polling': 'Asking',
+      'health.lastChecked': 'Seen {ago}',
+      'health.checkEvery': 'every {interval}',
+      'health.loading': 'Wait',
+      'health.title': 'State',
+      'health.notSetUp': 'No monitoring',
+      'health.vital.title': 'Pulse',
+      'health.vital.reachable': 'Answers',
+      'health.vital.yes': 'Aye',
+      'health.vital.no': 'Nay',
+      'health.vital.runningFor': 'Up for',
+      'health.vital.availability': 'Day',
+      'health.vital.availabilityValue': '{failed}/{checks} failed, {percent} passed',
+    };
+
+    await show(live(reading()), overrides);
+    expect(screen.getByText('Now').title).toBe('Pushed');
+    expect(screen.getByText(/^Seen/).textContent).toBe('Seen 8s ago · every 10s');
+    expect(section('Pulse').getByText('Answers')).toBeTruthy();
+    expect(row('Answers')).toBe('AnswersAye');
+    expect(row('Up for')).toBe('Up for1d 1h 1m 1s');
+    expect(row('Day')).toBe('Day3/200 failed, 98.5% passed');
+    cleanup();
+
+    await show(live(reading({ reachable: false }), { live: false }), overrides);
+    expect(screen.getByText('Asking').title).toBe('Live connection is down; refreshing every 10 seconds');
+    expect(row('Answers')).toBe('AnswersNay');
+    cleanup();
+
+    await show(live(null, { loading: true }), overrides);
+    expect(text()).toContain('Wait');
+    cleanup();
+
+    await show(live({ monitored: false }), overrides);
+    expect(section('State').getByText('No monitoring')).toBeTruthy();
+  });
+
+  it('renames the cards and their rows', async () => {
+    await show(live(reading()), {
+      'health.resources.title': 'Load',
+      'health.memory.detail': '{limit} total, {used} used',
+      'health.disk.freeOn': '{path} has {free}',
+      'health.disk.minimum': '[needs {min}]',
+      'health.systems.title': 'Links out',
+      'health.traffic.title': 'Visits',
+      'health.traffic.requests': 'Calls',
+      'health.traffic.requestsValue': '{count} per {window}',
+      'health.traffic.errors': 'Faults',
+      'health.traffic.errorRate': 'Fault share',
+      'health.traffic.latency': 'Delay',
+      'health.about.title': 'Facts',
+      'health.about.description': 'What',
+      'health.about.environment': 'Where',
+      'health.about.version': 'Release',
+      'health.about.deployed': 'Shipped',
+      'health.about.owner': 'Team',
+      'health.about.contact': 'Mail',
+      'health.technical.title': 'Internals',
+      'health.technical.httpStatus': 'Code',
+      'health.technical.failedChecks': 'Misses',
+      'health.technical.reportedAt': 'Sent at',
+      'health.technical.contractVersion': 'Format',
+      'health.technical.commit': 'Revision',
+      'health.technical.branch': 'Line',
+    });
+
+    expect(section('Load').getByText('CPU')).toBeTruthy();
+    expect(bar('Memory').parentElement!.textContent).toBe('Memory1000 MB total, 750 used · 75.0%');
+    expect(bar('Disk').parentElement!.textContent).toBe('Disk/data has 5.0 GB [needs 2 GB] · 95.0%');
+    expect(section('Links out').getByRole('list')).toBeTruthy();
+    expect(section('Visits').getByText('Calls')).toBeTruthy();
+    expect(row('Calls')).toBe('Calls1,200 per 15 min');
+    expect(row('Faults')).toBe('Faults30');
+    expect(row('Fault share')).toBe('Fault share2.5%');
+    expect(row('Delay')).toBe('Delay46 ms');
+    expect(section('Facts').getByText('What')).toBeTruthy();
+    expect(row('What')).toBe('WhatTakes orders');
+    expect(row('Where')).toBe('Whereprod');
+    expect(row('Release')).toBe('Release2.1');
+    expect(screen.getByText('Shipped')).toBeTruthy();
+    expect(row('Team')).toBe('TeamTeam A');
+    expect(row('Mail')).toBe('Maila@example.com');
+    expect(screen.getByText('Internals').tagName).toBe('SUMMARY');
+    expect(row('Code')).toBe('Code200');
+    expect(row('Misses')).toBe('Misses0');
+    expect(screen.getByText('Sent at')).toBeTruthy();
+    expect(row('Format')).toBe('Format1.0');
+    expect(row('Revision')).toBe('Revisionabc123');
+    expect(row('Line')).toBe('Linemain');
+  });
+
+  it('renames the disk detail without a path', async () => {
+    await show(live(reading({ snapshot: snapshot({ resources: { disk: { usedPercent: 95, freeGb: 5.04 } } }) })), {
+      'health.disk.free': 'left: {free}',
+    });
+
+    expect(bar('Disk').parentElement!.textContent).toBe('Diskleft: 5.0 GB · 95.0%');
+  });
+
+  it('renames the metrics in the gauges and graphs, with the same values and colours', async () => {
+    await show(live(reading(), { samples: [sample(1, 10), sample(2, 20)] }), {
+      'health.metric.response': 'Speed',
+      'health.metric.cpu': 'Processor',
+      'health.metric.memory': 'RAM',
+      'health.metric.disk': 'Storage',
+    });
+
+    expect(screen.getByText('Speed', { selector: 'dt' })).toBeTruthy();
+    expect(bar('Processor').getAttribute('aria-valuenow')).toBe('12');
+    expect(bar('Processor').firstElementChild!.className).toContain('bg-ok');
+    expect(bar('RAM').firstElementChild!.className).toContain('bg-warn');
+    expect(bar('Storage').firstElementChild!.className).toContain('bg-danger');
+
+    await open('Show CPU history');
+    expect(screen.getByRole('img', { name: 'Processor over the selected period' })).toBeTruthy();
+    expect(text()).toContain('latest 13.0% · peak 13.0%');
+    await open('Live');
+    expect(screen.getByRole('img', { name: 'Processor over the last 2 checks' })).toBeTruthy();
+  });
+
+  it('renames the toggles, which still open the right graph', async () => {
+    await show(live(reading()), {
+      'health.history.show': 'Open {metric}',
+      'health.history.hide': 'Close {metric}',
+      'health.history.showHint': 'Open it',
+      'health.history.hideHint': 'Close it',
+      'health.history.metric.response': 'speed',
+      'health.history.metric.cpu': 'processor',
+      'health.history.metric.memory': 'RAM',
+      'health.history.metric.disk': 'storage',
+    });
+    for (const name of ['speed', 'processor', 'RAM', 'storage']) {
+      expect(screen.getByRole('button', { name: `Open ${name}` }).title).toBe('Open it');
+    }
+
+    await open('Open processor');
+
+    const toggle = screen.getByRole('button', { name: 'Close processor' });
+    expect(toggle.title).toBe('Close it');
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('img', { name: 'CPU over the selected period' })).toBeTruthy();
+  });
+
+  it('renames the range buttons, with the same requests', async () => {
+    await show(live(reading()), {
+      'health.range.live': 'Same',
+      'health.range.day': 'Same',
+      'health.range.week': 'Week',
+      'health.range.month': 'Month',
+      'health.range.label': 'Span',
+      'health.history.notEnough': 'Too little',
+    });
+    await open('Show CPU history');
+    const buttons = () => within(screen.getByRole('group', { name: 'Span' })).getAllByRole('button');
+    const pressed = () => buttons().map((b) => b.getAttribute('aria-pressed'));
+    expect(buttons().map((b) => b.textContent)).toEqual(['Same', 'Same', 'Week', 'Month']);
+    expect(pressed()).toEqual(['false', 'true', 'false', 'false']);
+    const before = historyCalls().length;
+
+    await open('Week');
+
+    expect(historyCalls()).toHaveLength(before + 1);
+    expect(historyCalls().at(-1)![0]).toBe('/applications/7/health/history?hours=168');
+    expect(pressed()).toEqual(['false', 'false', 'true', 'false']);
+    expect(text()).toContain('Too little');
+  });
+
+  it('renames the graph texts', async () => {
+    const overrides = {
+      'health.history.period': 'since {from}',
+      'health.history.loading': 'Fetching',
+      'health.history.collecting': 'Hold on',
+      'health.history.lastChecks': '{count} readings',
+      'health.chart.values': 'now {latest}, top {peak}',
+      'health.chart.label': '{metric} in time',
+      'health.chart.liveLabel': '{count} of {metric}',
+      'health.chart.noReading': 'nothing',
+    };
+    await show(live(reading(), { samples: [sample(1, 10)] }), overrides);
+    await open('Show CPU history');
+    expect(screen.getByRole('img', { name: 'CPU in time' })).toBeTruthy();
+    expect(text()).toContain('now 13.0%, top 13.0%');
+    expect(text()).toContain(`since ${formatWhen(served[24]!.points[0]!.t)}`);
+    await open('Live');
+    expect(text()).toContain('Hold on');
+    cleanup();
+
+    await show(live(reading(), { samples: [sample(1, 10), sample(2, null)] }), overrides);
+    await open('Show CPU history');
+    await open('Live');
+    expect(screen.getByRole('img', { name: '2 of CPU' })).toBeTruthy();
+    expect(screen.getByText('nothing')).toBeTruthy();
+    expect(text()).toContain('2 readings');
+
+    vi.mocked(api.get).mockReturnValue(new Promise(() => {}));
+    await open('1 month');
+    expect(text()).toContain('Fetching');
+  });
+
+  it.each([
+    [20, 'Lapsed', '20 d', '20 d'],
+    [-1, 'Lapsed', '{count} d', 'Lapsed'],
+  ])('renames a certificate with %i days left, in the same colour', async (days, expired, _, label) => {
+    await show(live(reading({ sslDaysRemaining: days })));
+    const tone = section('Security certificate').getByText(days < 0 ? 'Expired' : `${days} days`).className;
+    cleanup();
+
+    await show(live(reading({ sslDaysRemaining: days })), {
+      'health.certificate.title': 'Cert',
+      'health.certificate.expires': 'Ends',
+      'health.certificate.timeLeft': 'Left',
+      'health.certificate.expired': expired,
+      'health.certificate.days': '{count} d',
+    });
+
+    expect(screen.getByText('Ends')).toBeTruthy();
+    expect(screen.getByText('Left')).toBeTruthy();
+    expect(section('Cert').getByText(label).className).toBe(tone);
+  });
+
+  it('renames the link labels, keeping the links safe', async () => {
+    await show(live(reading()), {
+      'health.about.link.app': 'Site',
+      'health.about.link.docs': 'Manual',
+      'health.about.link.runbook': 'Playbook',
+      'health.about.link.open': 'Visit',
+    });
+
+    const links = screen.getAllByRole('link', { name: 'Visit' });
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['https://orders.example.com', 'http://wiki/run']);
+    expect(
+      links.every((a) => a.getAttribute('rel') === 'noopener noreferrer' && a.getAttribute('target') === '_blank'),
+    ).toBe(true);
+    expect(row('Site')).toBe('SiteVisit');
+    expect(row('Playbook')).toBe('PlaybookVisit');
+    expect(screen.queryByText('Manual')).toBeNull();
+  });
+
+  it('leaves what the application sent, and the failure message, as they are', async () => {
+    await show(live(reading({ status: 'DOWN', error: 'Timed out' })), { 'status.down': 'Broken' });
+
+    expect(screen.getByText('Broken')).toBeTruthy();
+    expect(section('Connected systems').getByRole('list').textContent).toContain('cacheDOWN');
+    expect(text()).toContain('Last check problem: Timed out');
   });
 });

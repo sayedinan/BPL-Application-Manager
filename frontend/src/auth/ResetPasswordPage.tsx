@@ -6,6 +6,7 @@ import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { PasswordInput } from '@/components/ui/PasswordInput';
 import { AuthLayout } from '@/auth/AuthLayout';
+import { useUiText } from '@/lib/uiTextContext';
 
 /** Reads `#token=...` once, then strips the fragment so the token leaves the address bar and history. */
 function takeTokenFromHash(): string | null {
@@ -17,6 +18,7 @@ function takeTokenFromHash(): string | null {
 }
 
 export function ResetPasswordPage(): JSX.Element {
+  const t = useUiText();
   // Lazy initialiser runs once, so a re-render never sees the already-cleared hash.
   const [token] = useState<string | null>(takeTokenFromHash);
   const navigate = useNavigate();
@@ -70,14 +72,14 @@ export function ResetPasswordPage(): JSX.Element {
 
   const newLink = (
     <Link to="/forgot-password" className="font-medium text-brand-600 hover:underline">
-      Request a new link
+      {t('resetPassword.link.newLink')}
     </Link>
   );
 
   if (!token) {
     return (
       <AuthLayout>
-        <h1 className="mb-1 text-2xl font-bold tracking-tight text-ink">Reset password</h1>
+        <h1 className="mb-1 text-2xl font-bold tracking-tight text-ink">{t('resetPassword.title')}</h1>
         <p className="mb-4 text-sm text-ink">This link is invalid or has expired. Request a new one.</p>
         <p className="text-sm">{newLink}</p>
       </AuthLayout>
@@ -86,13 +88,13 @@ export function ResetPasswordPage(): JSX.Element {
 
   return (
     <AuthLayout>
-      <h1 className="mb-1 text-2xl font-bold tracking-tight text-ink">Reset password</h1>
-      <p className="mb-6 text-sm text-muted">Choose a new password for your account.</p>
+      <h1 className="mb-1 text-2xl font-bold tracking-tight text-ink">{t('resetPassword.title')}</h1>
+      <p className="mb-6 text-sm text-muted">{t('resetPassword.intro')}</p>
 
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div>
           <label htmlFor="newPassword" className="block text-sm font-semibold text-ink">
-            New password
+            {t('resetPassword.label.newPassword')}
           </label>
           <PasswordInput
             id="newPassword"
@@ -105,7 +107,7 @@ export function ResetPasswordPage(): JSX.Element {
         </div>
         <div>
           <label htmlFor="confirmPassword" className="block text-sm font-semibold text-ink">
-            Confirm new password
+            {t('resetPassword.label.confirmPassword')}
           </label>
           <PasswordInput
             id="confirmPassword"
@@ -121,7 +123,7 @@ export function ResetPasswordPage(): JSX.Element {
         {(linkProblem || error) && <p className="text-sm">{newLink}</p>}
 
         <Button type="submit" loading={submitting} className="w-full">
-          {submitting ? 'Saving…' : 'Set new password'}
+          {submitting ? t('resetPassword.button.saving') : t('resetPassword.button.save')}
         </Button>
       </form>
     </AuthLayout>

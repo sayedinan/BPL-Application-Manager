@@ -1,5 +1,6 @@
 // Rules about a health reading: how old it is, whether maintenance is on, and how it is described.
 import type { BadgeTone } from '@/components/ui/Badge';
+import type { UiText } from '@/lib/uiText';
 import type { HealthLatest } from './types';
 
 /** "8s ago", "5m ago", "3h ago", "2d ago"; a dash when there is no time. */
@@ -43,25 +44,25 @@ export interface HealthPresentation {
  * One plain-language label and colour for the latest health reading.
  * Business viewers see "Healthy / Degraded / Down", not raw statuses.
  */
-export function describeHealth(health: HealthLatest): HealthPresentation {
+export function describeHealth(health: HealthLatest, text: UiText): HealthPresentation {
   // During planned maintenance "Unreachable" would be misleading.
-  if (maintenanceActive(health)) return { tone: 'pending', label: 'Maintenance' };
-  if (!health.checkedAt) return { tone: 'pending', label: 'Checking…' };
+  if (maintenanceActive(health)) return { tone: 'pending', label: text('status.maintenance') };
+  if (!health.checkedAt) return { tone: 'pending', label: text('status.checking') };
 
   // If readings stop arriving, say so instead of showing an old "Healthy".
-  if (healthIsStale(health)) return { tone: 'offline', label: 'No recent data' };
+  if (healthIsStale(health)) return { tone: 'offline', label: text('status.noRecentData') };
 
-  if (health.reachable === false) return { tone: 'error', label: 'Unreachable' };
+  if (health.reachable === false) return { tone: 'error', label: text('status.unreachable') };
   switch (health.status) {
     case 'UP':
-      return { tone: 'online', label: 'Healthy' };
+      return { tone: 'online', label: text('status.healthy') };
     case 'DEGRADED':
-      return { tone: 'pending', label: 'Degraded' };
+      return { tone: 'pending', label: text('status.degraded') };
     case 'DOWN':
-      return { tone: 'error', label: 'Down' };
+      return { tone: 'error', label: text('status.down') };
     case 'UNKNOWN':
-      return { tone: 'offline', label: 'Unknown' };
+      return { tone: 'offline', label: text('status.unknown') };
     default:
-      return { tone: 'error', label: 'Bad response' };
+      return { tone: 'error', label: text('status.badResponse') };
   }
 }

@@ -1,7 +1,9 @@
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { OnlineBadge } from '@/components/ui/OnlineBadge';
 import type { Role } from '@/auth/AuthContext';
+import { useUiText } from '@/lib/uiTextContext';
 import { canManageUser } from '@/lib/userPermissions';
 import { roleLabel, roleTone, type User } from './types';
 
@@ -26,17 +28,19 @@ export function UserTable({
   onEdit,
   onDelete,
 }: UserTableProps): JSX.Element {
+  const text = useUiText();
+
   return (
     <Card className="overflow-x-auto">
       <table className="w-full text-sm sm:min-w-[38rem]">
         <thead>
           <tr className="border-b border-rule bg-sunken text-left text-xs font-semibold uppercase tracking-wider text-muted">
             <th className="hidden px-3 py-3 font-semibold w-12 sm:table-cell">#</th>
-            <th className="px-2 py-3 font-semibold sm:px-4">Username</th>
-            <th className="hidden px-4 py-3 font-semibold sm:table-cell">Applications</th>
-            <th className="px-2 py-3 font-semibold sm:px-4">Role</th>
-            <th className="hidden px-4 py-3 font-semibold sm:table-cell">Status</th>
-            <th className="px-2 py-3 font-semibold text-right sm:px-4">Actions</th>
+            <th className="px-2 py-3 font-semibold sm:px-4">{text('userList.column.username')}</th>
+            <th className="hidden px-4 py-3 font-semibold sm:table-cell">{text('userList.column.applications')}</th>
+            <th className="px-2 py-3 font-semibold sm:px-4">{text('userList.column.role')}</th>
+            <th className="hidden px-4 py-3 font-semibold sm:table-cell">{text('userList.column.status')}</th>
+            <th className="px-2 py-3 font-semibold text-right sm:px-4">{text('userList.column.actions')}</th>
           </tr>
         </thead>
         <tbody className="bg-panel">
@@ -49,13 +53,13 @@ export function UserTable({
                 <td className="hidden px-3 py-3 text-xs text-muted sm:table-cell">{rowNum}</td>
                 <td className="break-all px-2 py-3 font-medium text-ink sm:break-normal sm:px-4">
                   {u.username}
-                  {isSelf && <span className="ml-2 text-xs font-normal text-muted">(you)</span>}
+                  {isSelf && <span className="ml-2 text-xs font-normal text-muted">{text('userList.you')}</span>}
                 </td>
                 <td className="hidden px-4 py-3 sm:table-cell">
                   {u.role !== 'USER' ? (
-                    <span className="text-xs text-muted">All applications</span>
+                    <span className="text-xs text-muted">{text('userList.applications.all')}</span>
                   ) : (u.assignedApplicationIds ?? []).length === 0 ? (
-                    <span className="text-xs italic text-muted">None assigned</span>
+                    <span className="text-xs italic text-muted">{text('userList.applications.none')}</span>
                   ) : (
                     <div className="flex flex-wrap gap-1">
                       {u.assignedApplicationIds.map((appId) => (
@@ -75,7 +79,7 @@ export function UserTable({
                   {u.must_change_password ? (
                     <Badge tone="pending">Must change password</Badge>
                   ) : (
-                    <Badge tone={u.online ? 'online' : 'offline'}>{u.online ? 'Online' : 'Offline'}</Badge>
+                    <OnlineBadge online={u.online} />
                   )}
                 </td>
                 <td className="px-2 py-3 sm:px-4">
@@ -84,8 +88,8 @@ export function UserTable({
                       size="sm"
                       variant="secondary"
                       onClick={() => onView(u)}
-                      title="View details"
-                      aria-label="View details"
+                      title={text('userList.button.view')}
+                      aria-label={text('userList.button.view')}
                     >
                       <svg
                         width="16"
@@ -108,10 +112,10 @@ export function UserTable({
                           size="sm"
                           variant="secondary"
                           onClick={() => onEdit(u)}
-                          aria-label={`Edit ${u.username}`}
+                          aria-label={text('userList.button.edit.label', { name: u.username })}
                           title={isSelf ? 'Can edit assignments only (cannot delete self)' : undefined}
                         >
-                          Edit
+                          {text('userList.button.edit')}
                         </Button>
                         <Button
                           size="sm"
@@ -119,10 +123,10 @@ export function UserTable({
                           loading={deletingId === u.id}
                           disabled={isSelf}
                           onClick={() => onDelete(u)}
-                          aria-label={`Delete ${u.username}`}
+                          aria-label={text('userList.button.delete.label', { name: u.username })}
                           title={isSelf ? 'Cannot delete your own account' : undefined}
                         >
-                          Delete
+                          {text('userList.button.delete')}
                         </Button>
                       </>
                     )}

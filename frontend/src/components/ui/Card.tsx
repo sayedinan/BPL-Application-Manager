@@ -41,7 +41,7 @@ export function PageHeader({
       <div className="relative flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="break-words text-2xl font-bold tracking-tight text-white sm:text-[1.75rem]">{title}</h1>
-          {description && <p className="mt-1 max-w-prose text-sm text-brand-100">{description}</p>}
+          {description && <p className="mt-1 max-w-prose break-words text-sm text-brand-100">{description}</p>}
         </div>
         {/* The ring keeps a blue primary button distinct from the navy behind it. */}
         {actions && (

@@ -1,3 +1,4 @@
+import type { UiText } from '@/lib/uiText';
 import type { UptimeBars } from './types';
 
 export type UptimeBar = UptimeBars['bars'][number];
@@ -34,15 +35,16 @@ export function downRanges(b: UptimeBar): string[] {
   return out;
 }
 
-export function barTitle(b: UptimeBar, hourly: boolean): string {
+export function barTitle(b: UptimeBar, hourly: boolean, text: UiText): string {
   const start = new Date(b.start);
   const when = hourly
     ? `${shortDate(start)}, ${time(start)} – ${time(lastMinute(b))}`
     : start.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-  if (b.future) return `${when} · not yet`;
-  if (b.checks === 0) return `${when} · no data`;
+  if (b.future) return `${when} · ${text('uptime.bar.future')}`;
+  if (b.checks === 0) return `${when} · ${text('uptime.bar.noData')}`;
   const down = downRanges(b);
-  return `${when} · ${(((b.checks - b.failedChecks) / b.checks) * 100).toFixed(1)}% available${
-    down.length ? ` · down ${down.join(', ')}` : ''
+  const percent = `${(((b.checks - b.failedChecks) / b.checks) * 100).toFixed(1)}%`;
+  return `${when} · ${text('uptime.bar.available', { percent })}${
+    down.length ? ` · ${text('uptime.bar.down', { times: down.join(', ') })}` : ''
   }`;
 }

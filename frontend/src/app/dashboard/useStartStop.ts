@@ -4,6 +4,7 @@ import { API } from '@/api/endpoints';
 import type { ApplicationSummary } from '@/app/ApplicationRow';
 import { useAuth } from '@/auth/AuthContext';
 import { useToast } from '@/components/ui/Toast';
+import { useUiText } from '@/lib/uiTextContext';
 
 /** After a start/stop finishes, the row's button is inert this long (ms). */
 const COOLDOWN_MS = 1200;
@@ -17,6 +18,7 @@ const COOLDOWN_MS = 1200;
 export function useStartStop(reload: () => Promise<void>) {
   const { user } = useAuth();
   const toast = useToast();
+  const text = useUiText();
   const [pendingId, setPendingId] = useState<number | null>(null);
   const [pendingAction, setPendingAction] = useState<'start' | 'stop' | null>(null);
   const [cooldownId, setCooldownId] = useState<number | null>(null);
@@ -33,7 +35,10 @@ export function useStartStop(reload: () => Promise<void>) {
           : `${Date.now()}-${Math.random()}`;
       await api.post(path, undefined, { headers: { 'Idempotency-Key': idempotencyKey } });
       await reload();
-      toast.push('success', `${action === 'start' ? 'Started' : 'Stopped'} ${app.name}.`);
+      toast.push(
+        'success',
+        text(action === 'start' ? 'dashboard.toast.started' : 'dashboard.toast.stopped', { name: app.name }),
+      );
     } catch (err) {
       await reload();
       const code = err instanceof ApiError ? err.code : null;

@@ -9,6 +9,7 @@ import { Card, PageHeader } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { HealthSettingsModal } from '@/health/HealthSettingsModal';
+import { useUiText } from '@/lib/uiTextContext';
 import { ApplicationGroupModal } from './ApplicationGroupModal';
 import { ApplicationForm } from './applications/ApplicationForm';
 import { OsChooser } from './applications/OsChooser';
@@ -17,6 +18,7 @@ import type { ApplicationSummary } from './applications/types';
 import { useApplicationForm } from './applications/useApplicationForm';
 
 export function ApplicationsPage(): JSX.Element {
+  const text = useUiText();
   const [apps, setApps] = useState<ApplicationSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
@@ -71,9 +73,9 @@ export function ApplicationsPage(): JSX.Element {
   return (
     <div className="page">
       <PageHeader
-        title="Applications"
-        description="SSH-backed order applications — create, edit, and monitor."
-        actions={<Button onClick={form.openNew}>+ Add Application</Button>}
+        title={text('menu.applications')}
+        description={text('page.applications.description')}
+        actions={<Button onClick={form.openNew}>+ {text('applicationList.button.add')}</Button>}
       />
 
       {listError && <Alert className="mb-4">{listError}</Alert>}
@@ -119,9 +121,9 @@ export function ApplicationsPage(): JSX.Element {
       {/* The list is hidden while the form is open. */}
       {!form.isOpen &&
         (loading ? (
-          <LoadingBlock className="py-10" />
+          <LoadingBlock label={text('applicationList.loading')} className="py-10" />
         ) : apps.length === 0 ? (
-          <Card className="p-8 text-center text-sm text-muted">No applications yet. Add one above.</Card>
+          <Card className="p-8 text-center text-sm text-muted">{text('applicationList.none')}</Card>
         ) : (
           <ApplicationTable
             apps={apps}

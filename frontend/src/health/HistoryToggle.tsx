@@ -1,3 +1,5 @@
+import { useUiText } from '@/lib/uiTextContext';
+
 /** Small chevron that opens or closes a metric's history graph. */
 export function HistoryToggle({
   open,
@@ -8,13 +10,14 @@ export function HistoryToggle({
   onClick: () => void;
   label: string;
 }): JSX.Element {
+  const text = useUiText();
   return (
     <button
       type="button"
       onClick={onClick}
       aria-expanded={open}
-      aria-label={`${open ? 'Hide' : 'Show'} ${label} history`}
-      title={`${open ? 'Hide' : 'Show'} history`}
+      aria-label={text(open ? 'health.history.hide' : 'health.history.show', { metric: label })}
+      title={text(open ? 'health.history.hideHint' : 'health.history.showHint')}
       className="inline-flex h-7 w-7 items-center justify-center rounded text-muted hover:bg-rule/60"
     >
       <svg

@@ -5,6 +5,7 @@ import type { Role } from '@/auth/AuthContext';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
+import { useUiText } from '@/lib/uiTextContext';
 import type { CreatedUser } from './CreatedPasswordCard';
 import { PhoneInput } from './PhoneInput';
 import { describeApiError, EMAIL_REGEX, fieldErrorsFrom } from './formErrors';
@@ -28,6 +29,7 @@ export function NewUserModal({
   onClose,
   onCreated,
 }: NewUserModalProps): JSX.Element {
+  const text = useUiText();
   const [newUsername, setNewUsername] = useState('');
   const [newFullName, setNewFullName] = useState('');
   const [newRole, setNewRole] = useState<Role>('USER');
@@ -101,11 +103,11 @@ export function NewUserModal({
     <Modal onClose={onClose}>
       <form onSubmit={handleCreate} noValidate>
         <div className="border-b border-rule px-5 py-3.5">
-          <h2 className="text-base font-semibold text-ink">New User</h2>
+          <h2 className="text-base font-semibold text-ink">{text('userForm.title.new')}</h2>
         </div>
         <div className="bg-panel p-5">
           <label className="mb-3 block">
-            <span className={labelClass}>Full name</span>
+            <span className={labelClass}>{text('userForm.label.fullName')}</span>
             <input
               value={newFullName}
               onChange={(e) => setNewFullName(e.target.value)}
@@ -115,7 +117,7 @@ export function NewUserModal({
             {fullNameError && <span className="mt-1 block text-xs text-danger">{fullNameError}</span>}
           </label>
           <label className="mb-3 block">
-            <span className={labelClass}>Username</span>
+            <span className={labelClass}>{text('userForm.label.username')}</span>
             <input
               value={newUsername}
               onChange={(e) => setNewUsername(e.target.value)}
@@ -125,7 +127,7 @@ export function NewUserModal({
             {usernameError && <span className="mt-1 block text-xs text-danger">{usernameError}</span>}
           </label>
           <label className="mb-3 block">
-            <span className={labelClass}>Email</span>
+            <span className={labelClass}>{text('userForm.label.email')}</span>
             <input
               type="email"
               value={newEmail}
@@ -137,13 +139,13 @@ export function NewUserModal({
           </label>
 
           <label className="mb-3 block">
-            <span className={labelClass}>Phone number</span>
+            <span className={labelClass}>{text('userForm.label.phone')}</span>
             <PhoneInput digits={newPhoneDigits} onChange={setNewPhoneDigits} required />
             {phoneError && <span className="mt-1 block text-xs text-danger">{phoneError}</span>}
           </label>
 
           <label className="mb-4 block">
-            <span className={labelClass}>Role</span>
+            <span className={labelClass}>{text('userForm.label.role')}</span>
             <select value={newRole} onChange={(e) => setNewRole(e.target.value as Role)} className={inputClass}>
               <option value="USER">User</option>
               {canCreateAdmin && <option value="ADMIN">Admin</option>}
@@ -155,7 +157,7 @@ export function NewUserModal({
           </label>
           {formError && <Alert className="mb-4">{formError}</Alert>}
           <Button type="submit" loading={creating}>
-            {creating ? 'Creating…' : 'Create User'}
+            {creating ? text('userForm.button.creating') : text('userForm.button.create')}
           </Button>
         </div>
       </form>

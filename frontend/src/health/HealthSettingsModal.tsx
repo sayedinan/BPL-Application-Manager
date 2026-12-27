@@ -3,6 +3,7 @@ import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { LoadingBlock } from '@/components/ui/Spinner';
+import { useUiText } from '@/lib/uiTextContext';
 import { ApiKeyField } from './ApiKeyField';
 import { TestResultAlert } from './TestResultAlert';
 import { MAX_INTERVAL, MIN_INTERVAL, useHealthSettingsForm } from './useHealthSettingsForm';
@@ -26,6 +27,7 @@ export function HealthSettingsModal({
   applicationName: string;
   onClose: () => void;
 }): JSX.Element {
+  const text = useUiText();
   const {
     loading,
     loadError,
@@ -68,13 +70,13 @@ export function HealthSettingsModal({
   return (
     <Modal onClose={onClose} widthClass="max-w-xl">
       <div className="border-b border-rule px-6 py-4 pr-14">
-        <h2 className="text-lg font-semibold text-ink">Health monitoring</h2>
+        <h2 className="text-lg font-semibold text-ink">{text('healthSettings.title')}</h2>
         <p className="mt-1 text-xs text-muted">{applicationName}</p>
       </div>
 
       <div className="space-y-4 p-6">
         {loading ? (
-          <LoadingBlock label="Loading settings…" className="py-6" />
+          <LoadingBlock label={text('healthSettings.loading')} className="py-6" />
         ) : loadError ? (
           <Alert>{loadError}</Alert>
         ) : (
@@ -83,12 +85,12 @@ export function HealthSettingsModal({
 
             <label className="flex items-center gap-2 text-sm text-ink">
               <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-              Monitor this application through its health endpoint
+              {text('healthSettings.label.enabled')}
             </label>
 
             <div>
               <label className={labelClass} htmlFor="health-url">
-                Health URL
+                {text('healthSettings.label.url')}
               </label>
               <input
                 id="health-url"
@@ -101,11 +103,11 @@ export function HealthSettingsModal({
               <p className={hintClass}>
                 The endpoint must return the Watchtower health format.{' '}
                 <a href="/guides/health" target="_blank" rel="noopener noreferrer" className="text-brand-600 underline">
-                  Endpoint spec
+                  {text('healthSettings.link.spec')}
                 </a>{' '}
                 ·{' '}
                 <a href="/downloads/watchtower-health-endpoint.pdf" download className="text-brand-600 underline">
-                  Download PDF
+                  {text('healthSettings.link.pdf')}
                 </a>
               </p>
             </div>
@@ -149,7 +151,7 @@ export function HealthSettingsModal({
 
             <div>
               <label className={labelClass} htmlFor="health-interval">
-                Check interval (seconds)
+                {text('healthSettings.label.interval')}
               </label>
               <input
                 id="health-interval"
@@ -203,7 +205,7 @@ export function HealthSettingsModal({
                     </>
                   ) : (
                     <Button variant="secondary" size="sm" disabled={busy} onClick={() => setConfirmRemove(true)}>
-                      Remove monitoring
+                      {text('healthSettings.button.remove')}
                     </Button>
                   ))}
               </div>
@@ -214,10 +216,10 @@ export function HealthSettingsModal({
                   disabled={busy && !testing}
                   onClick={() => void handleTest()}
                 >
-                  Test connection
+                  {text('healthSettings.button.test')}
                 </Button>
                 <Button loading={saving} disabled={needsTest || (busy && !saving)} onClick={() => void handleSave()}>
-                  Save
+                  {text('healthSettings.button.save')}
                 </Button>
               </div>
             </div>

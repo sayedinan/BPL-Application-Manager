@@ -1,6 +1,7 @@
 // The audit log, live. Loading and following the newest entry are in this folder's hooks.
 import { useMemo, useState } from 'react';
 import { AuditList, AuditListHeader } from '@/app/AuditList';
+import { useUiText } from '@/lib/uiTextContext';
 import {
   EMPTY_AUDIT_FILTERS,
   filterAuditRows,
@@ -17,6 +18,7 @@ import { useFollowBottom } from './useFollowBottom';
 import { useLogFeed } from './useLogFeed';
 
 export function AuditLogBox({ initialApp = '' }: { initialApp?: string }) {
+  const text = useUiText();
   const [filters, setFilters] = useState<AuditFilters>({ ...EMPTY_AUDIT_FILTERS, app: initialApp });
   // Bumped by "Reconnect now" to start over with a fresh client.
   const [connectionNonce, setConnectionNonce] = useState(0);
@@ -72,7 +74,7 @@ export function AuditLogBox({ initialApp = '' }: { initialApp?: string }) {
           ref={scrollRef}
           onScroll={handleScroll}
           tabIndex={0}
-          aria-label="Audit log entries"
+          aria-label={text('auditLog.list.label')}
           className="h-[60vh] min-h-[20rem] overflow-y-auto bg-panel"
         >
           {/* Measured by the ResizeObserver in `useFollowBottom` to keep following as content grows. */}
@@ -83,12 +85,12 @@ export function AuditLogBox({ initialApp = '' }: { initialApp?: string }) {
             ) : (
               <p className="px-4 py-10 text-center text-sm text-muted">
                 {historyLoading
-                  ? 'Loading entries…'
+                  ? text('auditLog.loading')
                   : isReversedRange(filters)
-                    ? 'The From date is after the To date. Change one of them to see entries.'
+                    ? `The ${text('auditLog.filter.from')} date is after the ${text('auditLog.filter.to')} date. Change one of them to see entries.`
                     : filtering
-                      ? 'No entries match these filters.'
-                      : 'No audit entries yet.'}
+                      ? text('auditLog.noMatch')
+                      : text('auditLog.none')}
               </p>
             )}
           </div>

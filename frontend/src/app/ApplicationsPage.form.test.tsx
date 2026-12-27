@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApplicationsPage } from '@/app/ApplicationsPage';
 import { ApiError, api } from '@/api/client';
+import { UiTextContext } from '@/lib/uiTextContext';
 
 vi.mock('@/api/client', () => {
   class FakeApiError extends Error {}
@@ -57,8 +58,12 @@ const field = (label: string | RegExp) => dialog().getByLabelText<HTMLInputEleme
 const type = (label: string | RegExp, value: string) => fireEvent.change(field(label), { target: { value } });
 const submitButton = () => dialog().getByRole<HTMLButtonElement>('button', { name: /^(Create|Creat|Sav)/ });
 
-async function show() {
-  render(<ApplicationsPage />);
+async function show(overrides = {}) {
+  render(
+    <UiTextContext.Provider value={overrides}>
+      <ApplicationsPage />
+    </UiTextContext.Provider>,
+  );
   await flush();
 }
 /** Add Application now asks for the server type first. */
@@ -1252,5 +1257,436 @@ describe('Applications page: check scripts', () => {
     expect(checkButton().disabled).toBe(false);
     type('Log Script', '  ');
     expect(checkButton().disabled).toBe(true);
+  });
+});
+
+describe('Applications page: default text', () => {
+  const never = () => new Promise<never>(() => {});
+
+  it('names the columns and says why a button is blocked', async () => {
+    await show();
+
+    expect(screen.getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Name', 'Status', 'Actions']);
+    expect(screen.getByRole('button', { name: 'Edit Billing' }).title).toBe('Must be Offline to edit');
+    expect(screen.getByRole('button', { name: 'Delete Billing' }).title).toBe('Must be Offline to delete');
+  });
+
+  it('says it is loading', async () => {
+    vi.mocked(api.get).mockImplementation(never);
+    await show();
+
+    expect(screen.getByRole('status').textContent).toBe('Loading…');
+  });
+
+  it('says it is deleting, under the same spoken name', async () => {
+    vi.mocked(api.delete).mockImplementation(never);
+    await show();
+    await click('Delete Orders');
+
+    await click('Delete', dialog());
+
+    expect(screen.getByRole('button', { name: 'Delete Orders', hidden: true }).textContent).toBe('Deleting…');
+  });
+
+  it('words the server type chooser', async () => {
+    await show();
+    await click('+ Add Application');
+
+    expect(dialog().getByRole('heading').textContent).toBe('Add Application');
+    expect(dialog().getByText('Which kind of server does the application run on?')).toBeTruthy();
+  });
+
+  it('says it is testing and checking', async () => {
+    await openNew();
+    fill();
+    vi.mocked(api.post).mockImplementation(never);
+
+    await click('Test Connection', dialog());
+    await click('Check scripts', dialog());
+
+    expect(dialog().getByRole('button', { name: 'Testing…' })).toBeTruthy();
+    expect(dialog().getByRole('button', { name: 'Checking…' })).toBeTruthy();
+  });
+
+  it('says it is saving, and words the blank password and fingerprint', async () => {
+    vi.mocked(api.put).mockImplementation(never);
+    await show();
+    await click('Edit Orders');
+    expect(field('SSH Password').placeholder).toBe('Leave empty to keep the saved password');
+    expect(field('SSH Host Key Fingerprint').placeholder).toBe('Captured after a successful Test Connection');
+
+    await press(submitButton());
+
+    expect(submitButton().textContent).toBe('Saving…');
+  });
+
+  it('labels the messages and explains them', async () => {
+    await openNew();
+
+    const labels = [...screen.getByRole('dialog').querySelectorAll('textarea')].slice(-8);
+    expect(labels.map((t) => t.closest('label')!.textContent)).toEqual([
+      'Email — Start message',
+      'Email — Stop message',
+      'Email — External online (⚠️ alert)',
+      'Email — External offline (⚠️ alert)',
+      'SMS — Start message (0/160)',
+      'SMS — Stop message (0/160)',
+      'SMS — External online (0/160)',
+      'SMS — External offline (0/160)',
+    ]);
+    const heading = dialog().getByRole('heading', { name: 'Custom notification messages' });
+    expect(heading.nextElementSibling!.textContent).toBe(
+      'Optional. Leave blank to use the default wording. Placeholders: {appName}, {actor}, {role}, {timestamp} ' +
+        '({actor}/{role} only apply to Start/Stop — external events have no logged-in actor).',
+    );
+  });
+});
+
+describe('Applications page: renamed text', () => {
+  const list = {
+    'applicationList.button.add': 'New app',
+    'applicationList.column.name': 'App',
+    'applicationList.column.status': 'State',
+    'applicationList.column.actions': 'Do',
+    'applicationList.button.health': 'Checks',
+    'applicationList.button.health.label': 'Checks of {name}',
+    'applicationList.button.group': 'Team',
+    'applicationList.button.group.label': 'Team of {name}',
+    'applicationList.button.group.none': 'No team',
+    'applicationList.button.edit': 'Change it',
+    'applicationList.button.edit.label': 'Change {name}',
+    'applicationList.button.delete': 'Remove',
+    'applicationList.button.deleting': 'Removing…',
+    'applicationList.button.delete.label': 'Remove {name}',
+  };
+  const form = {
+    'applicationForm.os.title': 'Pick a server',
+    'applicationForm.os.question': 'Where does it run?',
+    'applicationForm.os.linux': 'Penguin',
+    'applicationForm.os.windows': 'Panes',
+    'applicationForm.button.cancel': 'Back',
+    'applicationForm.title.edit': 'Changing',
+    'applicationForm.title.new': 'Adding',
+    'applicationForm.link.guide': 'How to',
+    'applicationForm.label.name': 'Title',
+    'applicationForm.label.serverIp': 'Host',
+    'applicationForm.label.sshPort': 'Port',
+    'applicationForm.label.sshUsername': 'Login',
+    'applicationForm.label.sshPassword': 'Secret',
+    'applicationForm.os.current': 'Machine: {os}',
+    'applicationForm.button.changeOs': 'Other',
+    'applicationForm.label.scriptType': 'Shell',
+    'applicationForm.label.startScript': 'Run',
+    'applicationForm.label.stopScript': 'Halt',
+    'applicationForm.label.logScript': 'Tail',
+    'applicationForm.button.saving': 'Keeping…',
+    'applicationForm.button.creating': 'Making…',
+    'applicationForm.button.save': 'Keep',
+    'applicationForm.button.create': 'Make',
+    'applicationForm.button.test': 'Probe',
+    'applicationForm.button.testing': 'Probing…',
+    'applicationForm.button.check': 'Lint',
+    'applicationForm.button.checking': 'Linting…',
+  };
+  const all = { ...list, ...form };
+
+  const submit = () => document.querySelector<HTMLButtonElement>('[role="dialog"] button[type="submit"]')!;
+  const named = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
+  async function openRenamed(os = 'Penguin') {
+    await show(all);
+    await click('+ New app');
+    await click(os, dialog());
+  }
+  function fillRenamed() {
+    type('Title', 'Shop front');
+    type('Host', '192.0.2.9');
+    type('Login', 'deploy');
+    type('Secret', 'secret');
+    type('Run', 'a');
+    type('Halt', 'b');
+    type('Tail', 'c');
+  }
+  async function verifyRenamed() {
+    vi.mocked(api.post).mockResolvedValueOnce({ status: 'CONFIRM_HOST_KEY', fingerprint: 'SHA256:abc' } as never);
+    await click('Probe', dialog());
+    vi.mocked(api.post).mockResolvedValueOnce({ status: 'OK', fingerprint: 'SHA256:abc' } as never);
+    await click('Trust key and sign in', dialog());
+  }
+
+  it('renames the list, and each button still opens its own application', async () => {
+    await show(list);
+
+    expect(screen.getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['App', 'State', 'Do']);
+    expect(named('+ New app')).toBeTruthy();
+    expect(named('Checks of Billing').textContent).toBe('Checks');
+    expect(named('Team of Billing').textContent).toBe('Team');
+    expect(named('Team of Billing').title).toBe('No team');
+    expect(named('Change Orders').textContent).toBe('Change it');
+    expect(named('Remove Orders').textContent).toBe('Remove');
+    expect(named('Change Billing').disabled).toBe(true);
+    expect(named('Change Billing').title).toBe('Must be Offline to edit');
+    expect(named('Remove Billing').disabled).toBe(true);
+    expect(named('Remove Billing').title).toBe('Must be Offline to delete');
+
+    await click('Checks of Billing');
+    expect(screen.getByText('health of Billing')).toBeTruthy();
+    await click('Team of Orders');
+    expect(field('Group name').value).toBe('Shop');
+    await click('Close', dialog());
+    await click('Change Orders');
+    expect(api.get).toHaveBeenLastCalledWith('/applications/1');
+    expect(field('Name').value).toBe('Orders');
+  });
+
+  it('shows the default spoken name when the override has no {name}', async () => {
+    await show({ 'applicationList.button.edit.label': 'Change it' });
+
+    expect(named('Edit Orders')).toBeTruthy();
+  });
+
+  it('renames the loading and empty texts', async () => {
+    const texts = { 'applicationList.loading': 'Fetching…', 'applicationList.none': 'Nothing here.' };
+    vi.mocked(api.get).mockImplementationOnce(() => new Promise<never>(() => {}));
+    await show(texts);
+    expect(screen.getByRole('status').textContent).toBe('Fetching…');
+    cleanup();
+
+    vi.mocked(api.get).mockResolvedValue([] as never);
+    await show(texts);
+    expect(screen.getByText('Nothing here.')).toBeTruthy();
+  });
+
+  it('deletes only after the unchanged dialog is confirmed', async () => {
+    vi.mocked(api.delete).mockImplementation(() => new Promise<never>(() => {}));
+    await show(list);
+
+    await click('Remove Orders');
+    expect(dialog().getByText('Delete application?')).toBeTruthy();
+    expect(dialog().getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    expect(api.delete).not.toHaveBeenCalled();
+    await click('Delete', dialog());
+
+    expect(api.delete).toHaveBeenCalledWith('/applications/1');
+    expect(screen.getByRole('button', { name: 'Remove Orders', hidden: true }).textContent).toBe('Removing…');
+  });
+
+  it.each([
+    ['Penguin', 'BASH', ['Bash']],
+    ['Panes', 'POWERSHELL', ['PowerShell', 'cmd']],
+  ])('the renamed %s button gives %s', async (button, scriptType, options) => {
+    await show(all);
+    await click('+ New app');
+    expect(dialog().getByRole('heading').textContent).toBe('Pick a server');
+    expect(dialog().getByText('Where does it run?')).toBeTruthy();
+    await click(button, dialog());
+
+    const select = field('Shell') as unknown as HTMLSelectElement;
+    expect(select.value).toBe(scriptType);
+    expect([...select.options].map((o) => o.textContent)).toEqual(options);
+    expect(dialog().getByText(`Machine: ${scriptType === 'BASH' ? 'Linux' : 'Windows'}`)).toBeTruthy();
+  });
+
+  it('closes the chooser with the renamed Cancel', async () => {
+    await show(all);
+    await click('+ New app');
+
+    await click('Back', dialog());
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('creates with the same body', async () => {
+    await openRenamed();
+    expect(dialog().getByText('Adding')).toBeTruthy();
+    expect(dialog().getByRole('link', { name: 'How to' }).getAttribute('href')).toBe('/guides/linux');
+    fillRenamed();
+    type('Port', '10023');
+    await verifyRenamed();
+    expect(submit().textContent).toBe('Make');
+    vi.mocked(api.post).mockImplementationOnce(() => new Promise<never>(() => {}));
+
+    await press(submit());
+
+    expect(submit().textContent).toBe('Making…');
+    expect(vi.mocked(api.post).mock.calls[2]).toEqual([
+      '/applications',
+      {
+        name: 'Shop front',
+        serverIp: '192.0.2.9',
+        sshPort: '10023',
+        sshUsername: 'deploy',
+        sshPassword: 'secret',
+        sshHostKeyFingerprint: 'SHA256:abc',
+        scriptType: 'BASH',
+        startScript: 'a',
+        stopScript: 'b',
+        logScript: 'c',
+        ...emptyMessages,
+      },
+    ]);
+  });
+
+  it('saves an edit with the same body, leaving out a blank password', async () => {
+    vi.mocked(api.put).mockImplementationOnce(() => new Promise<never>(() => {}));
+    await show(all);
+    await click('Change Orders');
+    expect(dialog().getByText('Changing')).toBeTruthy();
+    expect(dialog().getByRole('button', { name: 'Back' })).toBeTruthy();
+    expect(submit().textContent).toBe('Keep');
+
+    await press(submit());
+
+    expect(submit().textContent).toBe('Keeping…');
+    expect(vi.mocked(api.put).mock.calls[0]).toEqual([
+      '/applications/1',
+      {
+        name: 'Orders',
+        serverIp: '192.0.2.5',
+        sshPort: '22',
+        sshUsername: 'ops',
+        sshPassword: undefined,
+        sshHostKeyFingerprint: undefined,
+        scriptType: 'BASH',
+        startScript: 'start',
+        stopScript: 'stop',
+        logScript: 'logs',
+        ...emptyMessages,
+        smsStopMessage: 'bye',
+      },
+    ]);
+  });
+
+  it('keeps the validation message', async () => {
+    await openRenamed();
+    fillRenamed();
+    await verifyRenamed();
+    type('Title', ' ');
+
+    await press(submit());
+
+    expect(dialog().getByText('Name is required.')).toBeTruthy();
+    expect(api.post).toHaveBeenCalledTimes(2);
+  });
+
+  it('tests the connection the same way under the new button name', async () => {
+    await openRenamed();
+    fillRenamed();
+    expect(dialog().getByText('Run Probe first.')).toBeTruthy();
+    expect(field('SSH Host Key Fingerprint').placeholder).toBe('Captured after a successful Probe');
+    expect(submit().disabled).toBe(true);
+
+    await verifyRenamed();
+
+    const request = { serverIp: '192.0.2.9', sshUsername: 'deploy', sshPassword: 'secret' };
+    expect(vi.mocked(api.post).mock.calls).toEqual([
+      ['/applications/test-connection', { ...request, sshHostKeyFingerprint: undefined }],
+      ['/applications/test-connection', { ...request, sshHostKeyFingerprint: 'SHA256:abc' }],
+    ]);
+    expect(dialog().getByText('Verified — fingerprint captured')).toBeTruthy();
+    expect(submit().disabled).toBe(false);
+  });
+
+  it('keeps the key warning and the server OS note', async () => {
+    await openRenamed();
+    fillRenamed();
+    vi.mocked(api.post).mockResolvedValueOnce({ status: 'CONFIRM_HOST_KEY', fingerprint: 'SHA256:abc' } as never);
+    await click('Probe', dialog());
+    expect(dialog().getByText(/The password has not been sent yet/)).toBeTruthy();
+    vi.mocked(api.post).mockResolvedValueOnce({ status: 'OK', serverOs: 'WINDOWS' } as never);
+    await click('Trust key and sign in', dialog());
+
+    expect(dialog().getByRole('status').textContent).toContain('This server runs Windows, but Linux is selected.');
+    await click('Switch to Windows', dialog());
+    expect(dialog().getByText('Machine: Windows')).toBeTruthy();
+    await click('Other', dialog());
+    expect(dialog().getByText('Machine: Linux')).toBeTruthy();
+  });
+
+  it('shows the renamed testing text', async () => {
+    await openRenamed();
+    fillRenamed();
+    vi.mocked(api.post).mockImplementation(() => new Promise<never>(() => {}));
+
+    await click('Probe', dialog());
+    await click('Lint', dialog());
+
+    expect(dialog().getByRole('button', { name: 'Probing…' })).toBeTruthy();
+    expect(dialog().getByRole('button', { name: 'Linting…' })).toBeTruthy();
+  });
+
+  it.each([
+    [[], 'No problems found.'],
+    [[{ script: 'stop', line: '4', message: 'Bad.' }], 'stop script, line 4: Bad.'],
+  ])('checks the scripts the same way, result %#', async (findings, result) => {
+    await openRenamed();
+    fillRenamed();
+    vi.mocked(api.post).mockResolvedValueOnce({ findings, warning: null } as never);
+
+    await click('Lint', dialog());
+
+    expect(api.post).toHaveBeenCalledWith(
+      '/applications/check-scripts',
+      expect.objectContaining({ startScript: 'a', stopScript: 'b', logScript: 'c', sshPort: undefined }),
+    );
+    expect(dialog().getByText(result)).toBeTruthy();
+  });
+
+  const messages = {
+    'applicationForm.messages.title': 'Own words',
+    'applicationForm.messages.emailStart': 'Mail up',
+    'applicationForm.messages.emailStop': 'Mail down',
+    'applicationForm.messages.emailOnline': 'Mail reachable',
+    'applicationForm.messages.emailOffline': 'Mail unreachable',
+    'applicationForm.messages.smsStart': 'Text up',
+    'applicationForm.messages.smsStop': 'Text down',
+    'applicationForm.messages.smsOnline': 'Text reachable',
+    'applicationForm.messages.smsOffline': 'Text unreachable',
+  };
+
+  it('renames the message labels, which still fill the same fields', async () => {
+    await show(messages);
+    await addApp();
+    const labels = [...screen.getByRole('dialog').querySelectorAll('textarea')].slice(-8);
+    expect(labels.map((t) => t.closest('label')!.textContent)).toEqual([
+      'Mail up',
+      'Mail down',
+      'Mail reachable',
+      'Mail unreachable',
+      'Text up (0/160)',
+      'Text down (0/160)',
+      'Text reachable (0/160)',
+      'Text unreachable (0/160)',
+    ]);
+    expect(dialog().getByRole('heading', { name: 'Own words' })).toBeTruthy();
+    fill();
+    await verify();
+    type(/^Text down/, 'hello');
+    expect(dialog().getByText('Text down (5/160)')).toBeTruthy();
+    expect(field(/^Text down/).maxLength).toBe(160);
+
+    await press(submitButton());
+
+    expect(vi.mocked(api.post).mock.calls[2]![1]).toMatchObject({ ...emptyMessages, smsStopMessage: 'hello' });
+  });
+
+  it('sends empty messages from an untouched form, never a label', async () => {
+    await show(messages);
+    await addApp();
+    fill();
+    await verify();
+
+    await press(submitButton());
+
+    expect(vi.mocked(api.post).mock.calls[2]![1]).toMatchObject(emptyMessages);
+  });
+
+  it('makes no extra requests', async () => {
+    await show({ ...all, ...messages });
+    await click('Change Orders');
+
+    expect(vi.mocked(api.get).mock.calls).toEqual([['/applications'], ['/applications/1']]);
+    expect(api.post).not.toHaveBeenCalled();
+    expect(api.put).not.toHaveBeenCalled();
+    expect(api.delete).not.toHaveBeenCalled();
   });
 });

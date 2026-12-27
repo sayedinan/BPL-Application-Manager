@@ -5,6 +5,7 @@ import type { Role } from '@/auth/AuthContext';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
+import { useUiText } from '@/lib/uiTextContext';
 import { ApplicationPicker } from './ApplicationPicker';
 import { PhoneInput } from './PhoneInput';
 import { describeApiError, EMAIL_REGEX, fieldErrorsFrom } from './formErrors';
@@ -33,6 +34,7 @@ export function EditUserModal({
   onClose,
   onSaved,
 }: EditUserModalProps): JSX.Element {
+  const text = useUiText();
   const [editUsername, setEditUsername] = useState(user.username);
   const [editFullName, setEditFullName] = useState(user.full_name ?? '');
   const [editEmail, setEditEmail] = useState(user.email ?? '');
@@ -85,11 +87,11 @@ export function EditUserModal({
   return (
     <Modal onClose={onClose}>
       <div className="border-b border-rule px-5 py-3.5">
-        <h2 className="text-base font-semibold text-ink">Edit &quot;{user.username}&quot;</h2>
+        <h2 className="text-base font-semibold text-ink">{text('userForm.title.edit', { name: user.username })}</h2>
       </div>
       <div className="bg-panel p-5">
         <label className="mb-3 block">
-          <span className={labelClass}>Full name</span>
+          <span className={labelClass}>{text('userForm.label.fullName')}</span>
           <input
             value={editFullName}
             onChange={(e) => setEditFullName(e.target.value)}
@@ -99,7 +101,7 @@ export function EditUserModal({
           {editErrors.fullName && <span className="mt-1 block text-xs text-danger">{editErrors.fullName}</span>}
         </label>
         <label className="mb-3 block">
-          <span className={labelClass}>Username</span>
+          <span className={labelClass}>{text('userForm.label.username')}</span>
           <input
             value={editUsername}
             onChange={(e) => setEditUsername(e.target.value)}
@@ -110,7 +112,7 @@ export function EditUserModal({
         </label>
 
         <label className="mb-3 block">
-          <span className={labelClass}>Email</span>
+          <span className={labelClass}>{text('userForm.label.email')}</span>
           <input
             type="email"
             value={editEmail}
@@ -122,13 +124,13 @@ export function EditUserModal({
         </label>
 
         <label className="mb-3 block">
-          <span className={labelClass}>Phone number (optional — for SMS alerts)</span>
+          <span className={labelClass}>{text('userForm.label.phoneOptional')}</span>
           <PhoneInput digits={editPhoneDigits} onChange={setEditPhoneDigits} />
           {editErrors.phoneNumber && <span className="mt-1 block text-xs text-danger">{editErrors.phoneNumber}</span>}
         </label>
 
         <label className="mb-4 block">
-          <span className={labelClass}>Role</span>
+          <span className={labelClass}>{text('userForm.label.role')}</span>
           <select
             value={editRole}
             onChange={(e) => setEditRole(e.target.value as Role)}
@@ -158,10 +160,10 @@ export function EditUserModal({
 
         <div className="flex gap-2">
           <Button onClick={handleSaveEdit} loading={saving}>
-            {saving ? 'Saving…' : 'Save'}
+            {saving ? text('userForm.button.saving') : text('userForm.button.save')}
           </Button>
           <Button variant="secondary" onClick={onClose}>
-            Cancel
+            {text('userForm.button.cancel')}
           </Button>
         </div>
       </div>

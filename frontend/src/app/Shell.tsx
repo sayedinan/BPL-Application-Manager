@@ -6,60 +6,87 @@ import { api } from '@/api/client';
 import { API } from '@/api/endpoints';
 import { useAuth, type CurrentUser } from '@/auth/AuthContext';
 import { BlockMark } from '@/components/ui/BlockMark';
+import { NamedIcon } from '@/components/ui/NamedIcon';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { UserMenu } from '@/components/ui/UserMenu';
-
-const ICONS = {
-  dashboard: 'M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z',
-  logs: 'M4 6h16M4 12h16M4 18h10',
-  applications: 'M3 4h18v6H3zM3 14h18v6H3zM7 7h.01M7 17h.01',
-  users:
-    'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
-};
+import type { UiTextKey } from '@/lib/uiText';
+import { useUiText } from '@/lib/uiTextContext';
 
 interface NavItem {
   to: string;
-  label: string;
-  icon: keyof typeof ICONS;
+  label: UiTextKey;
+  icon: UiTextKey;
+  /** Shown when the database names no icon. */
+  defaultIcon: string;
 }
 
+const DASHBOARD: NavItem = {
+  to: '/',
+  label: 'menu.dashboard',
+  icon: 'icon.menu.dashboard',
+  defaultIcon: 'dashboard',
+};
+const AUDIT_LOG: NavItem = {
+  to: '/logs',
+  label: 'menu.auditLog',
+  icon: 'icon.menu.auditLog',
+  defaultIcon: 'list',
+};
+const APPLICATIONS: NavItem = {
+  to: '/applications',
+  label: 'menu.applications',
+  icon: 'icon.menu.applications',
+  defaultIcon: 'server',
+};
+const USERS: NavItem = {
+  to: '/users',
+  label: 'menu.users',
+  icon: 'icon.menu.users',
+  defaultIcon: 'users',
+};
+
 /** Which links a role sees. Mirrors the route guards in App.tsx. */
-function navSections(role: CurrentUser['role']): { title: string; items: NavItem[] }[] {
+function navSections(role: CurrentUser['role']): { title: UiTextKey; items: NavItem[] }[] {
   const adminPlus = role === 'SYS_ADMIN' || role === 'ADMIN';
-  const monitor: NavItem[] = [{ to: '/', label: 'Dashboard', icon: 'dashboard' }];
-  if (adminPlus) monitor.push({ to: '/logs', label: 'Audit log', icon: 'logs' });
+  const monitor = [DASHBOARD];
+  if (adminPlus) monitor.push(AUDIT_LOG);
 
   const manage: NavItem[] = [];
-  if (role === 'SYS_ADMIN') manage.push({ to: '/applications', label: 'Applications', icon: 'applications' });
-  if (adminPlus) manage.push({ to: '/users', label: 'Users', icon: 'users' });
+  if (role === 'SYS_ADMIN') manage.push(APPLICATIONS);
+  if (adminPlus) manage.push(USERS);
 
-  return [
-    { title: 'Monitor', items: monitor },
-    { title: 'Manage', items: manage },
-  ].filter((section) => section.items.length > 0);
+  const sections: { title: UiTextKey; items: NavItem[] }[] = [
+    { title: 'menu.section.monitor', items: monitor },
+    { title: 'menu.section.manage', items: manage },
+  ];
+  return sections.filter((section) => section.items.length > 0);
 }
 
 // The navy surfaces need a lighter focus ring than the light-theme accent.
 const NAVY = 'navy-surface [--accent:155_179_226]';
 
 function Brand(): JSX.Element {
+  const name = useUiText()('app.name');
   return (
-    <Link to="/" className="flex items-center gap-3 rounded-lg px-2 py-1 text-white" aria-label="Watchtower home">
-      <BlockMark size={34} className="text-brand-400" />
-      <span className="text-base font-bold tracking-tight">Watchtower</span>
+    <Link to="/" className="flex items-center gap-3 rounded-lg px-2 py-1 text-white" aria-label={`${name} home`}>
+      <BlockMark size={34} className="shrink-0 text-brand-400" />
+      <span className="min-w-0 text-base font-bold tracking-tight [overflow-wrap:anywhere]">{name}</span>
     </Link>
   );
 }
 
 function SidebarContent({ user, onLogout }: { user: CurrentUser; onLogout: () => void }): JSX.Element {
   const { pathname } = useLocation();
+  const text = useUiText();
   return (
     <div className={`flex h-full flex-col px-3 py-5 ${NAVY}`}>
       <Brand />
       <nav aria-label="Main" className="mt-6 min-h-0 flex-1 overflow-y-auto">
         {navSections(user.role).map((section) => (
           <div key={section.title} className="mb-5">
-            <p className="mb-1.5 px-3 text-xs font-semibold text-brand-300">{section.title}</p>
+            <p className="mb-1.5 px-3 text-xs font-semibold text-brand-300 [overflow-wrap:anywhere]">
+              {text(section.title)}
+            </p>
             <ul className="space-y-1">
               {section.items.map((item) => {
                 // The application details pages (/apps/:name) belong to the Dashboard.
@@ -76,20 +103,8 @@ function SidebarContent({ user, onLogout }: { user: CurrentUser; onLogout: () =>
                           : 'font-medium text-brand-100 hover:bg-white/10 hover:text-white',
                       ].join(' ')}
                     >
-                      <svg
-                        width="18"
-                        height="18"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d={ICONS[item.icon]} />
-                      </svg>
-                      {item.label}
+                      <NamedIcon name={text(item.icon)} fallback={item.defaultIcon} strokeWidth={1.8} />
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{text(item.label)}</span>
                     </Link>
                   </li>
                 );

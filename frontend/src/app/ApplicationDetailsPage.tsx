@@ -3,15 +3,16 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
 import { Alert } from '@/components/ui/Alert';
-import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, PageHeader } from '@/components/ui/Card';
+import { OnlineBadge } from '@/components/ui/OnlineBadge';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { maintenanceActive, maintenanceScheduled } from '@/health/healthState';
 import { HealthPanel } from '@/health/HealthPanel';
 import { HealthSettingsModal } from '@/health/HealthSettingsModal';
 import { MaintenanceModal } from '@/health/MaintenanceModal';
 import { useHealthLive } from '@/health/useHealthLive';
+import { useUiText } from '@/lib/uiTextContext';
 import { AppLogs } from './applicationDetails/AppLogs';
 import { formatRunningTime } from './applicationDetails/format';
 import { MaintenanceNotices } from './applicationDetails/MaintenanceNotices';
@@ -30,9 +31,10 @@ function useRerenderEverySecond(): void {
 }
 
 function BackLink(): JSX.Element {
+  const text = useUiText();
   return (
     <Link to="/" className="mb-3 inline-block py-1 text-sm font-semibold text-accent hover:underline">
-      ← Dashboard
+      ← {text('menu.dashboard')}
     </Link>
   );
 }
@@ -49,6 +51,7 @@ function BackLink(): JSX.Element {
 export function ApplicationDetailsPage(): JSX.Element {
   const { name } = useParams();
   const { user } = useAuth();
+  const text = useUiText();
 
   const { app, error } = useApplicationByName(name);
   const appId = app?.id ?? 0;
@@ -67,8 +70,8 @@ export function ApplicationDetailsPage(): JSX.Element {
       <div className="page">
         <BackLink />
         <Card className="p-8 text-center">
-          <h1 className="text-lg font-semibold text-ink">Application not found</h1>
-          <p className="mt-1 text-sm text-muted">It may have been deleted, or it isn't assigned to you.</p>
+          <h1 className="text-lg font-semibold text-ink">{text('application.notFound.title')}</h1>
+          <p className="mt-1 text-sm text-muted">{text('application.notFound.description')}</p>
         </Card>
       </div>
     );
@@ -81,7 +84,7 @@ export function ApplicationDetailsPage(): JSX.Element {
         <Alert>{error}</Alert>
       </div>
     ) : (
-      <LoadingBlock label="Loading application…" className="p-8" />
+      <LoadingBlock label={text('application.loading')} className="p-8" />
     );
   }
 
@@ -92,18 +95,24 @@ export function ApplicationDetailsPage(): JSX.Element {
       <BackLink />
       <PageHeader
         title={app.name}
-        description={runningTime ? `Running for ${runningTime}` : undefined}
+        description={runningTime ? text('application.runningFor', { duration: runningTime }) : undefined}
         actions={
           <div className="flex items-center gap-3">
             <Button size="sm" variant="secondary" onClick={() => setMaintenanceOpen(true)}>
-              {inMaintenance ? 'Maintenance on' : maintenanceIsScheduled ? 'Maintenance scheduled' : 'Maintenance'}
+              {text(
+                inMaintenance
+                  ? 'application.button.maintenanceOn'
+                  : maintenanceIsScheduled
+                    ? 'application.button.maintenanceScheduled'
+                    : 'application.button.maintenance',
+              )}
             </Button>
             {user?.role === 'SYS_ADMIN' && (
               <Button size="sm" variant="secondary" onClick={() => setSettingsOpen(true)}>
-                Health settings
+                {text('application.button.healthSettings')}
               </Button>
             )}
-            <Badge tone={app.online ? 'online' : 'offline'}>{app.online ? 'Online' : 'Offline'}</Badge>
+            <OnlineBadge online={app.online} />
           </div>
         }
       />
@@ -148,14 +157,14 @@ export function ApplicationDetailsPage(): JSX.Element {
       <section aria-labelledby="app-logs-heading" className="mt-6">
         <div className="mb-2 flex items-center justify-between gap-2">
           <h2 id="app-logs-heading" className="text-base font-semibold text-ink">
-            Logs
+            {text('application.logs.title')}
           </h2>
           {(user?.role === 'ADMIN' || user?.role === 'SYS_ADMIN') && (
             <Link
               to={`/logs?app=${encodeURIComponent(app.name)}`}
               className="text-sm font-semibold text-accent hover:underline"
             >
-              View audit entries
+              {text('application.logs.link.audit')}
             </Link>
           )}
         </div>

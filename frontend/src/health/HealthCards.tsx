@@ -1,5 +1,6 @@
 // The cards of the health panel. The panel draws each one only when the application reported what it shows.
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
+import { useUiText } from '@/lib/uiTextContext';
 import { Gauge } from './Gauge';
 import { Row, Section } from './HealthSection';
 import { HistoryToggle } from './HistoryToggle';
@@ -36,14 +37,17 @@ export function ResourcesCard({
   applicationId: number;
   samples: HealthSample[];
 }): JSX.Element {
+  const text = useUiText();
   return (
-    <Section title="Resources">
+    <Section title={text('health.resources.title')}>
       <div className="space-y-4">
         <div>
           <Gauge
-            label="CPU"
+            label={text('health.metric.cpu')}
             percent={resources?.cpu?.systemPercent ?? resources?.cpu?.processPercent}
-            toggle={<HistoryToggle open={open.cpu} onClick={() => toggle('cpu')} label="CPU" />}
+            toggle={
+              <HistoryToggle open={open.cpu} onClick={() => toggle('cpu')} label={text('health.history.metric.cpu')} />
+            }
           />
           {open.cpu && (
             <div className="pt-3">
@@ -53,14 +57,23 @@ export function ResourcesCard({
         </div>
         <div>
           <Gauge
-            label="Memory"
+            label={text('health.metric.memory')}
             percent={resources?.memory?.usedPercent}
             detail={
               resources?.memory?.usedMb !== undefined && resources.memory.limitMb !== undefined
-                ? `${Math.round(resources.memory.usedMb)} of ${Math.round(resources.memory.limitMb)} MB`
+                ? text('health.memory.detail', {
+                    used: String(Math.round(resources.memory.usedMb)),
+                    limit: `${Math.round(resources.memory.limitMb)} MB`,
+                  })
                 : undefined
             }
-            toggle={<HistoryToggle open={open.memory} onClick={() => toggle('memory')} label="memory" />}
+            toggle={
+              <HistoryToggle
+                open={open.memory}
+                onClick={() => toggle('memory')}
+                label={text('health.history.metric.memory')}
+              />
+            }
           />
           {open.memory && (
             <div className="pt-3">
@@ -70,16 +83,31 @@ export function ResourcesCard({
         </div>
         <div>
           <Gauge
-            label="Disk"
+            label={text('health.metric.disk')}
             percent={resources?.disk?.usedPercent}
             detail={
               resources?.disk?.freeGb !== undefined
-                ? `${resources.disk.freeGb.toFixed(1)} GB free${resources.disk.path ? ` on ${resources.disk.path}` : ''}${
-                    resources.disk.minFreeGb !== undefined ? ` (minimum ${resources.disk.minFreeGb} GB)` : ''
+                ? `${
+                    resources.disk.path
+                      ? text('health.disk.freeOn', {
+                          free: `${resources.disk.freeGb.toFixed(1)} GB`,
+                          path: resources.disk.path,
+                        })
+                      : text('health.disk.free', { free: `${resources.disk.freeGb.toFixed(1)} GB` })
+                  }${
+                    resources.disk.minFreeGb !== undefined
+                      ? ` ${text('health.disk.minimum', { min: `${resources.disk.minFreeGb} GB` })}`
+                      : ''
                   }`
                 : undefined
             }
-            toggle={<HistoryToggle open={open.disk} onClick={() => toggle('disk')} label="disk" />}
+            toggle={
+              <HistoryToggle
+                open={open.disk}
+                onClick={() => toggle('disk')}
+                label={text('health.history.metric.disk')}
+              />
+            }
           />
           {open.disk && (
             <div className="pt-3">
@@ -93,8 +121,9 @@ export function ResourcesCard({
 }
 
 export function ConnectedSystemsCard({ checks }: { checks: Checks }): JSX.Element {
+  const text = useUiText();
   return (
-    <Section title="Connected systems">
+    <Section title={text('health.systems.title')}>
       <ul className="divide-y divide-rule">
         {checks.map((c) => (
           <li key={c.name} className="flex items-center justify-between gap-3 py-2 text-sm first:pt-0 last:pb-0">
@@ -114,33 +143,45 @@ export function ConnectedSystemsCard({ checks }: { checks: Checks }): JSX.Elemen
 }
 
 export function TrafficCard({ traffic, errorRate }: { traffic: Traffic; errorRate: number | null }): JSX.Element {
+  const text = useUiText();
   return (
-    <Section title="Traffic">
+    <Section title={text('health.traffic.title')}>
       <dl>
         {traffic.requestCount !== undefined && (
-          <Row label="Requests">
-            {traffic.requestCount.toLocaleString()}
-            {traffic.windowMinutes ? ` in the last ${traffic.windowMinutes} min` : ''}
+          <Row label={text('health.traffic.requests')}>
+            {traffic.windowMinutes
+              ? text('health.traffic.requestsValue', {
+                  count: traffic.requestCount.toLocaleString(),
+                  window: `${traffic.windowMinutes} min`,
+                })
+              : traffic.requestCount.toLocaleString()}
           </Row>
         )}
-        {traffic.errorCount !== undefined && <Row label="Errors">{traffic.errorCount.toLocaleString()}</Row>}
-        {errorRate !== null && <Row label="Error rate">{errorRate.toFixed(1)}%</Row>}
-        {traffic.avgLatencyMs !== undefined && <Row label="Average latency">{Math.round(traffic.avgLatencyMs)} ms</Row>}
+        {traffic.errorCount !== undefined && (
+          <Row label={text('health.traffic.errors')}>{traffic.errorCount.toLocaleString()}</Row>
+        )}
+        {errorRate !== null && <Row label={text('health.traffic.errorRate')}>{errorRate.toFixed(1)}%</Row>}
+        {traffic.avgLatencyMs !== undefined && (
+          <Row label={text('health.traffic.latency')}>{Math.round(traffic.avgLatencyMs)} ms</Row>
+        )}
       </dl>
     </Section>
   );
 }
 
 export function CertificateCard({ expires, days }: { expires: string; days: number | null }): JSX.Element {
+  const text = useUiText();
   const tone: BadgeTone =
     days === null ? 'neutral' : days < 0 || days <= 14 ? 'error' : days <= 30 ? 'pending' : 'online';
   return (
-    <Section title="Security certificate">
+    <Section title={text('health.certificate.title')}>
       <dl>
-        <Row label="Expires">{formatWhen(expires)}</Row>
+        <Row label={text('health.certificate.expires')}>{formatWhen(expires)}</Row>
         {days !== null && (
-          <Row label="Time left">
-            <Badge tone={tone}>{days < 0 ? 'Expired' : `${days} days`}</Badge>
+          <Row label={text('health.certificate.timeLeft')}>
+            <Badge tone={tone}>
+              {days < 0 ? text('health.certificate.expired') : text('health.certificate.days', { count: String(days) })}
+            </Badge>
           </Row>
         )}
       </dl>
@@ -149,21 +190,22 @@ export function CertificateCard({ expires, days }: { expires: string; days: numb
 }
 
 export function AboutCard({ app, build }: { app: About; build: HealthSnapshot['build'] }): JSX.Element {
+  const text = useUiText();
   return (
-    <Section title="About this application">
+    <Section title={text('health.about.title')}>
       <dl>
-        {app.description && <Row label="Description">{app.description}</Row>}
-        {app.environment && <Row label="Environment">{app.environment}</Row>}
-        {app.version && <Row label="Version">{app.version}</Row>}
-        {build?.deployedAt && <Row label="Last deployed">{formatWhen(build.deployedAt)}</Row>}
-        {app.owner && <Row label="Owner">{app.owner}</Row>}
-        {app.contact && <Row label="Contact">{app.contact}</Row>}
+        {app.description && <Row label={text('health.about.description')}>{app.description}</Row>}
+        {app.environment && <Row label={text('health.about.environment')}>{app.environment}</Row>}
+        {app.version && <Row label={text('health.about.version')}>{app.version}</Row>}
+        {build?.deployedAt && <Row label={text('health.about.deployed')}>{formatWhen(build.deployedAt)}</Row>}
+        {app.owner && <Row label={text('health.about.owner')}>{app.owner}</Row>}
+        {app.contact && <Row label={text('health.about.contact')}>{app.contact}</Row>}
         {(['app', 'docs', 'runbook'] as const).map((key) => {
           const href = safeHref(app.links?.[key]);
           return href ? (
-            <Row key={key} label={key === 'app' ? 'Application' : key === 'docs' ? 'Documentation' : 'Runbook'}>
+            <Row key={key} label={text(`health.about.link.${key}`)}>
               <a href={href} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
-                Open
+                {text('health.about.link.open')}
               </a>
             </Row>
           ) : null;
@@ -174,16 +216,19 @@ export function AboutCard({ app, build }: { app: About; build: HealthSnapshot['b
 }
 
 export function TechnicalDetails({ latest, snap }: { latest: HealthLatest; snap: HealthSnapshot | null }): JSX.Element {
+  const text = useUiText();
   return (
     <details className="overflow-hidden rounded-xl border border-rule bg-panel text-sm shadow-card dark:shadow-card-dark">
-      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-ink">Technical details</summary>
+      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-ink">
+        {text('health.technical.title')}
+      </summary>
       <dl className="border-t border-rule bg-panel p-4">
-        <Row label="HTTP status">{latest.httpStatus ?? '—'}</Row>
-        <Row label="Failed checks in a row">{latest.consecutiveFailures ?? 0}</Row>
-        <Row label="Reported at">{formatWhen(snap?.timestamp)}</Row>
-        <Row label="Contract version">{snap?.schemaVersion ?? '—'}</Row>
-        {snap?.build?.commit && <Row label="Commit">{snap.build.commit}</Row>}
-        {snap?.build?.branch && <Row label="Branch">{snap.build.branch}</Row>}
+        <Row label={text('health.technical.httpStatus')}>{latest.httpStatus ?? '—'}</Row>
+        <Row label={text('health.technical.failedChecks')}>{latest.consecutiveFailures ?? 0}</Row>
+        <Row label={text('health.technical.reportedAt')}>{formatWhen(snap?.timestamp)}</Row>
+        <Row label={text('health.technical.contractVersion')}>{snap?.schemaVersion ?? '—'}</Row>
+        {snap?.build?.commit && <Row label={text('health.technical.commit')}>{snap.build.commit}</Row>}
+        {snap?.build?.branch && <Row label={text('health.technical.branch')}>{snap.build.branch}</Row>}
       </dl>
     </details>
   );

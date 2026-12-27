@@ -1,6 +1,7 @@
-import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { OnlineBadge } from '@/components/ui/OnlineBadge';
+import { useUiText } from '@/lib/uiTextContext';
 import type { ApplicationSummary } from './types';
 
 type Choose = (app: ApplicationSummary) => void;
@@ -16,14 +17,15 @@ interface ApplicationTableProps {
 }
 
 export function ApplicationTable({ apps, deletingId, onHealth, onGroup, onEdit, onDelete }: ApplicationTableProps) {
+  const text = useUiText();
   return (
     <Card className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-rule bg-sunken text-left text-xs font-semibold uppercase tracking-wider text-muted">
-            <th className="px-3 py-3 font-semibold sm:px-4">Name</th>
-            <th className="hidden px-4 py-3 font-semibold sm:table-cell">Status</th>
-            <th className="px-3 py-3 font-semibold text-right sm:px-4">Actions</th>
+            <th className="px-3 py-3 font-semibold sm:px-4">{text('applicationList.column.name')}</th>
+            <th className="hidden px-4 py-3 font-semibold sm:table-cell">{text('applicationList.column.status')}</th>
+            <th className="px-3 py-3 font-semibold text-right sm:px-4">{text('applicationList.column.actions')}</th>
           </tr>
         </thead>
         <tbody className="bg-panel">
@@ -33,11 +35,11 @@ export function ApplicationTable({ apps, deletingId, onHealth, onGroup, onEdit, 
                 {app.name}
                 {/* Phones have no room for a Status column. */}
                 <div className="mt-1 sm:hidden">
-                  <Badge tone={app.online ? 'online' : 'offline'}>{app.online ? 'Online' : 'Offline'}</Badge>
+                  <OnlineBadge online={app.online} />
                 </div>
               </td>
               <td className="hidden px-4 py-3 sm:table-cell">
-                <Badge tone={app.online ? 'online' : 'offline'}>{app.online ? 'Online' : 'Offline'}</Badge>
+                <OnlineBadge online={app.online} />
               </td>
               <td className="px-3 py-3 sm:px-4">
                 <div className="ml-auto grid w-36 grid-cols-2 gap-2 sm:flex sm:w-auto sm:justify-end">
@@ -45,38 +47,38 @@ export function ApplicationTable({ apps, deletingId, onHealth, onGroup, onEdit, 
                     size="sm"
                     variant="secondary"
                     onClick={() => onHealth(app)}
-                    aria-label={`Health settings for ${app.name}`}
+                    aria-label={text('applicationList.button.health.label', { name: app.name })}
                   >
-                    Health
+                    {text('applicationList.button.health')}
                   </Button>
                   <Button
                     size="sm"
                     variant="secondary"
                     onClick={() => onGroup(app)}
-                    title={app.groupName ?? 'No group'}
-                    aria-label={`Group for ${app.name}`}
+                    title={app.groupName ?? text('applicationList.button.group.none')}
+                    aria-label={text('applicationList.button.group.label', { name: app.name })}
                   >
-                    Group
+                    {text('applicationList.button.group')}
                   </Button>
                   <Button
                     size="sm"
                     variant="secondary"
                     disabled={app.online}
                     onClick={() => onEdit(app)}
-                    aria-label={`Edit ${app.name}`}
+                    aria-label={text('applicationList.button.edit.label', { name: app.name })}
                     title={app.online ? 'Must be Offline to edit' : undefined}
                   >
-                    Edit
+                    {text('applicationList.button.edit')}
                   </Button>
                   <Button
                     size="sm"
                     variant="dangerOutline"
                     disabled={app.online || deletingId === app.id}
                     onClick={() => onDelete(app)}
-                    aria-label={`Delete ${app.name}`}
+                    aria-label={text('applicationList.button.delete.label', { name: app.name })}
                     title={app.online ? 'Must be Offline to delete' : undefined}
                   >
-                    {deletingId === app.id ? 'Deleting…' : 'Delete'}
+                    {text(deletingId === app.id ? 'applicationList.button.deleting' : 'applicationList.button.delete')}
                   </Button>
                 </div>
               </td>

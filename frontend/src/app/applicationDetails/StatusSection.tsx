@@ -1,4 +1,5 @@
 import { Row, Section } from '@/health/HealthSection';
+import { useUiText } from '@/lib/uiTextContext';
 import { formatDate, formatWhen } from './format';
 import type { ApplicationSummary, AppStats } from './types';
 
@@ -10,13 +11,14 @@ interface StatusSectionProps {
 }
 
 export function StatusSection({ app, stats, runningTime }: StatusSectionProps): JSX.Element {
+  const text = useUiText();
   return (
-    <Section title="Status">
+    <Section title={text('application.status.title')}>
       <dl>
-        <Row label="State">{app.online ? 'Online' : 'Offline'}</Row>
-        <Row label="Started">{formatWhen(app.startedAt)}</Row>
-        {runningTime && <Row label="Running for">{runningTime}</Row>}
-        {stats && <Row label="Added">{formatDate(stats.createdAt)}</Row>}
+        <Row label={text('application.status.state')}>{text(app.online ? 'status.online' : 'status.offline')}</Row>
+        <Row label={text('application.status.started')}>{formatWhen(app.startedAt)}</Row>
+        {runningTime && <Row label={text('application.status.runningFor')}>{runningTime}</Row>}
+        {stats && <Row label={text('application.status.added')}>{formatDate(stats.createdAt)}</Row>}
       </dl>
     </Section>
   );

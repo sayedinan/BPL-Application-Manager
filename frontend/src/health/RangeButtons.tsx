@@ -1,3 +1,5 @@
+import { useUiText } from '@/lib/uiTextContext';
+
 /** A row of joined buttons for picking a time range (the selected one is filled). */
 export function RangeButtons<K extends string>({
   options,
@@ -8,8 +10,13 @@ export function RangeButtons<K extends string>({
   value: K;
   onChange: (key: K) => void;
 }): JSX.Element {
+  const text = useUiText();
   return (
-    <span role="group" aria-label="Time range" className="inline-flex overflow-hidden rounded-lg border border-rule">
+    <span
+      role="group"
+      aria-label={text('health.range.label')}
+      className="inline-flex overflow-hidden rounded-lg border border-rule"
+    >
       {options.map((o) => {
         const active = o.key === value;
         return (

@@ -1,3 +1,4 @@
+import { useUiText } from '@/lib/uiTextContext';
 import type { HealthHistory } from './types';
 
 /**
@@ -22,6 +23,7 @@ export function HistoryChart({
   fixedMax?: number;
   decimals?: number;
 }): JSX.Element | null {
+  const text = useUiText();
   const values = points.map((p) => pick(p) ?? null);
   const present = values.filter((v): v is number => v !== null);
   if (points.length < 2 || present.length === 0) return null;
@@ -51,9 +53,10 @@ export function HistoryChart({
       <div className="mb-1 flex justify-between gap-2 text-xs">
         <span className="font-medium text-ink">{label}</span>
         <span className="text-muted">
-          latest {latest.toFixed(decimals)}
-          {unit} · peak {peak.toFixed(decimals)}
-          {unit}
+          {text('health.chart.values', {
+            latest: `${latest.toFixed(decimals)}${unit}`,
+            peak: `${peak.toFixed(decimals)}${unit}`,
+          })}
         </span>
       </div>
       <svg
@@ -61,7 +64,7 @@ export function HistoryChart({
         preserveAspectRatio="none"
         className="h-16 w-full rounded bg-rule/60"
         role="img"
-        aria-label={`${label} over the selected period`}
+        aria-label={text('health.chart.label', { metric: label })}
       >
         {points.map((p, i) =>
           p.failedChecks > 0 ? (

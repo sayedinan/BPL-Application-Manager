@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { useUiText } from '@/lib/uiTextContext';
 
 export interface CreatedUser {
   username: string;
@@ -33,6 +34,7 @@ export function CreatedPasswordCard({
   result: CreatedUser;
   onDismiss: () => void;
 }): JSX.Element {
+  const text = useUiText();
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
 
@@ -51,7 +53,7 @@ export function CreatedPasswordCard({
 
   return (
     <Card className="mb-6 max-w-xl border-l-4 border-l-ok p-5">
-      <p className="mb-1 font-semibold text-ok">User &quot;{result.username}&quot; created.</p>
+      <p className="mb-1 font-semibold text-ok">{text('userCreated.title', { name: result.username })}</p>
       <p className="mb-2 text-sm text-ink">
         Temporary password (shown once — deliver this out-of-band; it cannot be retrieved again):
       </p>
@@ -60,10 +62,10 @@ export function CreatedPasswordCard({
       </code>
       <div className="mt-3 flex gap-2">
         <Button size="sm" onClick={() => void handleCopyTempPassword()}>
-          {copied ? 'Copied ✓' : 'Copy password'}
+          {copied ? text('userCreated.button.copied') : text('userCreated.button.copy')}
         </Button>
         <Button size="sm" variant="secondary" onClick={onDismiss}>
-          Dismiss
+          {text('userCreated.button.dismiss')}
         </Button>
       </div>
       {copyFailed && (

@@ -1,8 +1,10 @@
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
+import { useUiText } from '@/lib/uiTextContext';
 import type { ApplicationFormController } from './useApplicationForm';
 
 export function ScriptCheck({ controller }: { controller: ApplicationFormController }) {
+  const text = useUiText();
   const { values: form, scriptCheck: check, checkScripts, testStatus, keepsStoredConnection } = controller;
   const scriptsFilled = [form.startScript, form.stopScript, form.logScript].every((s) => s.trim() !== '');
   // PowerShell is checked on the server over SSH, so it needs a trusted connection.
@@ -18,7 +20,7 @@ export function ScriptCheck({ controller }: { controller: ApplicationFormControl
         loading={checking}
         disabled={!scriptsFilled || !connected}
       >
-        {checking ? 'Checking…' : 'Check scripts'}
+        {text(checking ? 'applicationForm.button.checking' : 'applicationForm.button.check')}
       </Button>
       <div aria-live="polite" className="mt-2">
         {check.status === 'failed' && <Alert tone="error">{check.message}</Alert>}

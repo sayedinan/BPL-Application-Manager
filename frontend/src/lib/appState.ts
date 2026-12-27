@@ -1,6 +1,7 @@
 import type { BadgeTone } from '@/components/ui/Badge';
 import { healthIsStale, maintenanceActive } from '@/health/healthState';
 import type { HealthLatest } from '@/health/types';
+import type { UiText } from '@/lib/uiText';
 
 export type AppState = 'offline' | 'degraded' | 'maintenance' | 'healthy';
 
@@ -24,18 +25,18 @@ export interface StateBadge {
  * check also cannot reach has most likely crashed, so it gets the danger tone;
  * an offline one with no such signal keeps the quiet gray (it may be stopped on purpose).
  */
-export function stateBadge(state: AppState, health: HealthLatest | undefined): StateBadge {
+export function stateBadge(state: AppState, health: HealthLatest | undefined, text: UiText): StateBadge {
   switch (state) {
     case 'healthy':
-      return { tone: 'online', label: 'Healthy' };
+      return { tone: 'online', label: text('status.healthy') };
     case 'degraded':
-      return { tone: 'pending', label: 'Degraded' };
+      return { tone: 'pending', label: text('status.degraded') };
     case 'maintenance':
-      return { tone: 'maintenance', label: 'Maintenance' };
+      return { tone: 'maintenance', label: text('status.maintenance') };
     case 'offline':
       return health?.monitored && health.reachable === false
-        ? { tone: 'error', label: 'Offline' }
-        : { tone: 'offline', label: 'Offline' };
+        ? { tone: 'error', label: text('status.offline') }
+        : { tone: 'offline', label: text('status.offline') };
   }
 }
 

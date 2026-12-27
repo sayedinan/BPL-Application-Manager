@@ -1,3 +1,5 @@
+import { useUiText } from '@/lib/uiTextContext';
+
 /**
  * A small live line graph with its label and current value, drawn from the
  * last readings. A missing value (null, e.g. a failed check) leaves a gap in
@@ -19,6 +21,7 @@ export function Sparkline({
   fixedMax?: number;
   decimals?: number;
 }): JSX.Element | null {
+  const text = useUiText();
   const present = values.filter((v): v is number => v !== null);
   if (present.length === 0) return null;
 
@@ -45,14 +48,16 @@ export function Sparkline({
     <div>
       <div className="mb-1 flex justify-between gap-2 text-xs">
         <span className="font-medium text-ink">{label}</span>
-        <span className="text-muted">{current === null ? 'no reading' : `${current.toFixed(decimals)}${unit}`}</span>
+        <span className="text-muted">
+          {current === null ? text('health.chart.noReading') : `${current.toFixed(decimals)}${unit}`}
+        </span>
       </div>
       <svg
         viewBox={`0 0 ${width} ${height}`}
         preserveAspectRatio="none"
         className="h-10 w-full rounded bg-rule/60"
         role="img"
-        aria-label={`${label} over the last ${values.length} checks`}
+        aria-label={text('health.chart.liveLabel', { metric: label, count: String(values.length) })}
       >
         <path
           d={path}

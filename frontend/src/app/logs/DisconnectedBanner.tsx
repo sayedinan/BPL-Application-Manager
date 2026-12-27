@@ -1,6 +1,8 @@
 import { Button } from '@/components/ui/Button';
+import { useUiText } from '@/lib/uiTextContext';
 
 export function DisconnectedBanner({ onReconnect }: { onReconnect: () => void }) {
+  const text = useUiText();
   return (
     <div
       role="alert"
@@ -8,7 +10,7 @@ export function DisconnectedBanner({ onReconnect }: { onReconnect: () => void })
     >
       <span>WebSocket disconnected — still retrying every 30s.</span>
       <Button size="sm" variant="secondary" onClick={onReconnect}>
-        Reconnect now
+        {text('logFeed.button.reconnect')}
       </Button>
     </div>
   );

@@ -28,7 +28,8 @@ public class PasswordChangeRequiredFilter extends OncePerRequestFilter {
             "/api/v1/auth/logout",
             "/api/v1/auth/forgot-password",
             "/api/v1/auth/reset-password",
-            "/actuator/health");
+            "/actuator/health",
+            "/api/v1/public/ui-overrides");
 
     private static final String REJECTION_BODY = """
         {"type":"https://errors.watchtower.app/PASSWORD_CHANGE_REQUIRED","title":"Password change required",\

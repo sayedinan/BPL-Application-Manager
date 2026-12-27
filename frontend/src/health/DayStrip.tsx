@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/api/client';
 import { API } from '@/api/endpoints';
+import { useUiText } from '@/lib/uiTextContext';
 import type { UptimeBars } from './types';
 import { barTitle, browserZone, time } from './uptimeFormat';
 
@@ -51,6 +52,7 @@ export function DayAxis(): JSX.Element {
 export function DayStrip({ applicationId }: { applicationId: number }): JSX.Element {
   const [data, setData] = useState<UptimeBars | null>(null);
   const [failed, setFailed] = useState(false);
+  const text = useUiText();
 
   useEffect(() => {
     let cancelled = false;
@@ -89,23 +91,26 @@ export function DayStrip({ applicationId }: { applicationId: number }): JSX.Elem
   const pct = data.availabilityPercent;
   const pctTone = pct === null ? 'text-muted' : pct >= 99 ? 'text-ok' : pct >= 90 ? 'text-warn' : 'text-danger';
   const hours = failedHours(data.bars);
+  const percent = pct === null ? '' : `${pct.toFixed(1)}%`;
   const summary =
     pct === null
-      ? 'Today: no checks recorded yet'
-      : `Today: ${pct.toFixed(1)}% available.${hours ? ` Checks failed in the hours starting ${hours}.` : ' No failed checks.'}`;
+      ? text('dashboard.strip.none')
+      : hours
+        ? text('dashboard.strip.failed', { percent, hours })
+        : text('dashboard.strip.passed', { percent });
 
   return (
     <div className={`flex items-end ${GAP}`}>
       <div role="img" aria-label={summary} className="flex h-5 flex-1 items-end gap-[2px]">
         {data.bars.map((b, i) => (
-          <div key={i} title={barTitle(b, true)} className={`min-w-0 flex-1 rounded-[1px] ${tickClass(b)}`} />
+          <div key={i} title={barTitle(b, true, text)} className={`min-w-0 flex-1 rounded-[1px] ${tickClass(b)}`} />
         ))}
       </div>
       <span
         className={`${PCT_WIDTH} shrink-0 text-right text-xs font-medium tabular ${pctTone}`}
-        title="Share of today's health checks that passed"
+        title={text('dashboard.strip.percentHint')}
       >
-        {pct === null ? '—' : `${pct.toFixed(1)}% up`}
+        {pct === null ? '—' : text('dashboard.strip.percent', { percent })}
       </span>
     </div>
   );

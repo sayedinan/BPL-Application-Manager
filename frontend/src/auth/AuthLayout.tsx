@@ -2,20 +2,22 @@ import type { ReactNode } from 'react';
 import { BlockMark } from '@/components/ui/BlockMark';
 import { Logo } from '@/components/ui/Logo';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { useUiText } from '@/lib/uiTextContext';
 
 /** Split screen for signed-out and forced-password screens. */
 export function AuthLayout({ children }: { children: ReactNode }): JSX.Element {
+  const t = useUiText();
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
       <div className="navy-surface hidden flex-col justify-center gap-10 px-16 py-12 lg:flex">
         <BlockMark size={190} className="text-brand-400" />
         <div>
           <p className="text-4xl font-bold leading-tight tracking-tight text-white">
-            Every application,
+            {t('authPage.headline.first')}
             <br />
-            one control room.
+            {t('authPage.headline.second')}
           </p>
-          <p className="mt-3 text-brand-200">Start, stop and monitor your services from one place.</p>
+          <p className="mt-3 text-brand-200">{t('authPage.tagline')}</p>
         </div>
       </div>
 

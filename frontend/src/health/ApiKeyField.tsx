@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/Button';
 import { PasswordInput } from '@/components/ui/PasswordInput';
+import { useUiText } from '@/lib/uiTextContext';
 const hintClass = 'mt-1 text-xs text-muted';
 
 interface ApiKeyFieldProps {
@@ -28,27 +29,28 @@ export function ApiKeyField({
   onGenerate,
   onCopy,
 }: ApiKeyFieldProps): JSX.Element {
+  const text = useUiText();
   return (
     <div>
       <div className="mb-1 flex items-center justify-between gap-2">
         <label className="text-sm font-medium text-ink" htmlFor="health-key">
-          API key
+          {text('healthSettings.label.apiKey')}
         </label>
         <button type="button" onClick={onGenerate} className="text-xs font-medium text-accent hover:underline">
-          Generate a random key
+          {text('healthSettings.button.generate')}
         </button>
       </div>
       <PasswordInput
         id="health-key"
         value={apiKey}
         onChange={(e) => onChange(e.target.value)}
-        placeholder={hasApiKey ? 'A key is saved — leave blank to keep it' : 'Optional'}
+        placeholder={hasApiKey ? 'A key is saved — leave blank to keep it' : text('healthSettings.placeholder.apiKey')}
         autoComplete="new-password"
       />
       {hasApiKey && (
         <label className="mt-2 flex items-center gap-2 text-xs text-ink">
           <input type="checkbox" checked={removeKey} onChange={(e) => onRemoveChange(e.target.checked)} />
-          Remove the saved key
+          {text('healthSettings.label.removeKey')}
         </label>
       )}
       {generatedKey && apiKey === generatedKey && (
@@ -59,7 +61,7 @@ export function ApiKeyField({
               Copy it now and give it to the application's team: after you save, it can't be shown again.
             </p>
             <Button size="sm" variant="secondary" onClick={onCopy}>
-              {copied ? 'Copied' : 'Copy'}
+              {copied ? text('healthSettings.button.copied') : text('healthSettings.button.copy')}
             </Button>
           </div>
         </div>

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuditLogBox } from '@/app/logs/AuditLogBox';
 import type { AuditLogRow } from '@/app/auditFormat';
 import { ApiError, api } from '@/api/client';
+import { UiTextContext } from '@/lib/uiTextContext';
 
 interface FakeClient {
   onConnect?: () => void;
@@ -67,8 +68,12 @@ const live = (body: unknown) => act(() => client().deliver?.(typeof body === 'st
 const text = () => document.body.textContent!;
 const entries = () => screen.getByLabelText('Audit log entries').textContent!;
 
-async function show(initialApp?: string) {
-  render(<AuditLogBox initialApp={initialApp} />);
+async function show(initialApp?: string, overrides: Record<string, string> = {}) {
+  render(
+    <UiTextContext.Provider value={overrides}>
+      <AuditLogBox initialApp={initialApp} />
+    </UiTextContext.Provider>,
+  );
   await flush();
 }
 
@@ -301,5 +306,227 @@ describe('AuditLogBox following the newest entry', () => {
     scrollTo(100);
 
     expect(screen.queryByRole('button', { name: 'Jump to latest' })).toBeNull();
+  });
+});
+
+const LATEST =
+  "Showing the latest 3 of 1200 entries. Search and filters cover these only, so older matches won't appear.";
+const REVERSED = (from: string, to: string) =>
+  `The ${from} date is after the ${to} date. Change one of them to see entries.`;
+const zone = () =>
+  new Intl.DateTimeFormat(undefined, { timeZoneName: 'short' })
+    .formatToParts(new Date())
+    .find((p) => p.type === 'timeZoneName')!.value;
+const columns = () => [...document.querySelectorAll('[aria-hidden="true"].sticky > span')].map((s) => s.textContent);
+const days = () => [...document.querySelectorAll('li > time:only-child')].map((t) => t.textContent);
+const dates = () => document.querySelectorAll<HTMLInputElement>('input[type="date"]');
+const reverseDates = () => {
+  fireEvent.change(dates()[0]!, { target: { value: '2026-03-02' } });
+  fireEvent.change(dates()[1]!, { target: { value: '2026-03-01' } });
+};
+const twoDays = () => [
+  entry(2, { result: 'FAILURE' }),
+  entry(1, { timestamp: new Date(NOW.getTime() - 24 * 60 * 60 * 1000).toISOString() }),
+];
+
+describe('AuditLogBox default text', () => {
+  it('says that the entries are loading', async () => {
+    vi.mocked(api.get).mockImplementation(() => new Promise<never>(() => {}));
+    await show();
+
+    expect(entries()).toContain('Loading entries…');
+  });
+
+  it('names the search box, the dates, the columns, the days and the results', async () => {
+    audit = { items: twoDays() };
+    await show();
+
+    expect(screen.getByLabelText<HTMLInputElement>('Search audit log').placeholder).toBe('Search');
+    expect([...dates()].map((d) => d.closest('label')!.textContent)).toEqual(['From', 'To']);
+    expect(columns()).toEqual([`Time (${zone()})`, 'Who', 'What happened', 'Result']);
+    expect(days()).toEqual(['Yesterday', 'Today']);
+    expect(screen.getByText('Success')).toBeTruthy();
+    expect(screen.getByText('Failed')).toBeTruthy();
+    expect(screen.getAllByRole('status')[0]!.textContent).toBe('Live');
+  });
+
+  it('has these whole sentences', async () => {
+    audit.total = 1200;
+    await show();
+
+    expect(screen.getByText(/Showing the latest/).textContent).toBe(LATEST);
+    reverseDates();
+    expect(screen.getByText(/date is after/).textContent).toBe(REVERSED('From', 'To'));
+  });
+
+  it('has this whole banner sentence', async () => {
+    await show();
+
+    for (let i = 0; i < 10; i++) act(() => client().onWebSocketClose?.());
+
+    expect(screen.getByRole('alert').querySelector('span')!.textContent).toBe(
+      'WebSocket disconnected — still retrying every 30s.',
+    );
+  });
+});
+
+describe('AuditLogBox renamed text', () => {
+  const names = {
+    'auditLog.list.label': 'Entries',
+    'auditLog.loading': 'Fetching',
+    'auditLog.noMatch': 'Nothing fits.',
+    'auditLog.none': 'Nothing yet.',
+    'auditLog.filter.search.label': 'Find',
+    'auditLog.filter.search.placeholder': 'Look for',
+    'auditLog.filter.user.label': 'Person',
+    'auditLog.filter.user.all': 'Everyone',
+    'auditLog.filter.action.label': 'Deed',
+    'auditLog.filter.action.all': 'Every deed',
+    'auditLog.filter.application.label': 'Program',
+    'auditLog.filter.application.all': 'Every program',
+    'auditLog.filter.from': 'Start',
+    'auditLog.filter.to': 'End',
+    'auditLog.count.matching': '{loaded} read, {shown} fit',
+    'auditLog.count.all': 'Total {count}',
+    'auditLog.button.clear': 'Reset',
+    'auditLog.day.today': 'This day',
+    'auditLog.day.yesterday': 'Day before',
+    'auditLog.column.time': 'Clock',
+    'auditLog.column.who': 'Actor',
+    'auditLog.column.what': 'Event',
+    'auditLog.column.result': 'Outcome',
+    'logFeed.disconnected': 'Gone',
+    'logFeed.reconnecting': 'Retrying',
+    'logFeed.live': 'On air',
+    'logFeed.button.reconnect': 'Try again',
+    'logFeed.button.latest': 'Newest',
+  };
+  const field = (label: string) => screen.getByLabelText<HTMLSelectElement>(label);
+  const set = (label: string, value: string) => fireEvent.change(field(label), { target: { value } });
+  const options = (label: string) => [...field(label).querySelectorAll('option')].map((o) => [o.value, o.textContent]);
+  const list = () => screen.getByLabelText('Entries').textContent!;
+  const clear = () => fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  const withSystem = () => ({
+    items: [
+      entry(2, { actorUsername: 'app', actorRole: 'SYSTEM', actionType: 'APPLICATION_OFFLINE', result: 'FAILURE' }),
+      entry(1),
+    ],
+  });
+
+  it('keeps the option values, filters, counts and clears', async () => {
+    audit = withSystem();
+    await show(undefined, names);
+
+    expect(screen.getByLabelText<HTMLInputElement>('Find').placeholder).toBe('Look for');
+    expect(options('Person')[0]).toEqual(['', 'Everyone']);
+    expect(options('Deed')[0]).toEqual(['', 'Every deed']);
+    expect(options('Program')).toEqual([
+      ['', 'Every program'],
+      ['Orders', 'Orders'],
+    ]);
+    expect(text()).toContain('Total 2');
+    set('Find', 'Started application');
+    expect(text()).toContain('2 read, 1 fit');
+    expect(list()).toContain('alice');
+    clear();
+    set('Person', 'System');
+    expect(list()).toContain('Went offline (outside the web app)');
+    expect(list()).not.toContain('alice');
+    clear();
+
+    expect(text()).toContain('Total 2');
+  });
+
+  it('shows the default count when an override drops a placeholder', async () => {
+    await show(undefined, { ...names, 'auditLog.count.matching': '{shown} fit' });
+
+    set('Find', 'bob');
+
+    expect(text()).toContain('1 of 3 entries match');
+  });
+
+  it('renames the columns and days, and leaves the audit content as it is', async () => {
+    audit = { items: twoDays(), total: 2 };
+    await show(undefined, names);
+
+    expect(columns()).toEqual([`Clock (${zone()})`, 'Actor', 'Event', 'Outcome']);
+    expect(days()).toEqual(['Day before', 'This day']);
+    expect(list()).toContain('Started application');
+    expect(list()).toContain('Admin');
+    expect(screen.getByText('Success')).toBeTruthy();
+    expect(screen.getByText('Failed')).toBeTruthy();
+  });
+
+  it('keeps the two long sentences, with the renamed date labels', async () => {
+    audit.total = 1200;
+    await show(undefined, names);
+
+    expect(screen.getByText(/Showing the latest/).textContent).toBe(LATEST);
+    expect([...dates()].map((d) => d.closest('label')!.textContent)).toEqual(['Start', 'End']);
+    reverseDates();
+    expect(list()).toContain(REVERSED('Start', 'End'));
+  });
+
+  it('says that nothing matches', async () => {
+    await show(undefined, names);
+
+    set('Find', 'zzz');
+
+    expect(list()).toContain('Nothing fits.');
+  });
+
+  it('says that there are none', async () => {
+    audit = { items: [] };
+    await show(undefined, names);
+
+    expect(list()).toContain('Nothing yet.');
+  });
+
+  it('says that the entries are loading', async () => {
+    vi.mocked(api.get).mockImplementation(() => new Promise<never>(() => {}));
+    await show(undefined, names);
+
+    expect(list()).toContain('Fetching');
+  });
+
+  it('shows the renamed connection states, and reconnects once', async () => {
+    await show(undefined, names);
+    const status = () => screen.getAllByRole('status')[0]!.textContent;
+
+    expect(status()).toBe('On air');
+    act(() => client().onWebSocketClose?.());
+    expect(status()).toBe('Retrying');
+    for (let i = 1; i < 9; i++) act(() => client().onWebSocketClose?.());
+    expect(status()).toBe('Retrying');
+    act(() => client().onWebSocketClose?.());
+    expect(status()).toBe('Gone');
+    expect(screen.getByRole('alert').querySelector('span')!.textContent).toBe(
+      'WebSocket disconnected — still retrying every 30s.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await flush();
+
+    expect(clients).toHaveLength(2);
+  });
+
+  it('resumes following with the renamed jump button', async () => {
+    await show(undefined, names);
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    const box = screen.getByLabelText('Entries');
+    Object.defineProperty(box, 'scrollHeight', { configurable: true, value: 1000 });
+    Object.defineProperty(box, 'clientHeight', { configurable: true, value: 200 });
+    box.scrollTop = 100;
+    fireEvent.scroll(box);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Newest' }));
+
+    expect(screen.queryByRole('button', { name: 'Newest' })).toBeNull();
+    expect(box.scrollTop).toBe(1000);
+  });
+
+  it('loads the history exactly once', async () => {
+    await show(undefined, names);
+
+    expect(vi.mocked(api.get)).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,5 +1,6 @@
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { useUiText } from '@/lib/uiTextContext';
 import type { TestStatus } from './types';
 
 interface ConnectionTestProps {
@@ -17,6 +18,7 @@ interface ConnectionTestProps {
  * a fingerprint is shown, a press signs in to the server, trusting that key.
  */
 export function ConnectionTest({ status: testStatus, message: testMessage, canTest, onTest }: ConnectionTestProps) {
+  const text = useUiText();
   return (
     <div className="mb-5 flex items-center gap-3">
       <Button
@@ -26,7 +28,11 @@ export function ConnectionTest({ status: testStatus, message: testMessage, canTe
         onClick={onTest}
         disabled={testStatus === 'testing' || !canTest}
       >
-        {testStatus === 'testing' ? 'Testing…' : testStatus === 'confirm' ? 'Trust key and sign in' : 'Test Connection'}
+        {testStatus === 'testing'
+          ? text('applicationForm.button.testing')
+          : testStatus === 'confirm'
+            ? 'Trust key and sign in'
+            : text('applicationForm.button.test')}
       </Button>
       {testStatus === 'verified' && <Badge tone="online">Verified — fingerprint captured</Badge>}
       {testStatus === 'confirm' && (

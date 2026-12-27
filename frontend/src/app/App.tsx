@@ -6,6 +6,7 @@ import { useAuth } from '@/auth/AuthContext';
 import { AuthHydrator } from '@/app/AuthHydrator';
 import { AuthProvider } from '@/auth/AuthContext';
 import { ThemeProvider } from '@/lib/theme';
+import { UiTextProvider } from '@/lib/uiTextContext';
 import { LoginPage } from '@/auth/LoginPage';
 import { ForgotPasswordPage } from '@/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from '@/auth/ResetPasswordPage';
@@ -159,9 +160,11 @@ export function App(): JSX.Element {
             <AuthHydrator />
             <PresenceConnection />
             <ToastProvider>
-              <Shell>
-                <AppRoutes />
-              </Shell>
+              <UiTextProvider>
+                <Shell>
+                  <AppRoutes />
+                </Shell>
+              </UiTextProvider>
             </ToastProvider>
           </AuthProvider>
         </BrowserRouter>

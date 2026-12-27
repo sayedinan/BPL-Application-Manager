@@ -1,3 +1,4 @@
+import { useUiText } from '@/lib/uiTextContext';
 import type { Application } from './types';
 import { labelClass } from './formStyles';
 
@@ -9,11 +10,13 @@ interface ApplicationPickerProps {
 
 /** Chooses which applications a User may see. Each button works like a checkbox. */
 export function ApplicationPicker({ applications, selectedIds, onToggle }: ApplicationPickerProps): JSX.Element {
+  const text = useUiText();
+
   return (
     <fieldset className="mb-4">
-      <legend className={labelClass}>Assigned Applications</legend>
+      <legend className={labelClass}>{text('userForm.applications.title')}</legend>
       {applications.length === 0 ? (
-        <p className="text-xs text-muted">No applications available.</p>
+        <p className="text-xs text-muted">{text('userForm.applications.none')}</p>
       ) : (
         <>
           <div className="flex flex-wrap gap-2">
@@ -39,7 +42,7 @@ export function ApplicationPicker({ applications, selectedIds, onToggle }: Appli
               );
             })}
           </div>
-          <p className="mt-2 text-xs text-muted">Click an application to assign it, click again to remove it.</p>
+          <p className="mt-2 text-xs text-muted">{text('userForm.applications.hint')}</p>
         </>
       )}
     </fieldset>

@@ -1,5 +1,6 @@
 import { useState, type InputHTMLAttributes } from 'react';
 import { CONTROL } from '@/components/ui/Field';
+import { useUiText } from '@/lib/uiTextContext';
 
 interface PasswordInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'className'> {
   /** Classes for the outer wrapper, e.g. a top margin. */
@@ -13,6 +14,7 @@ interface PasswordInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>,
  */
 export function PasswordInput({ className = '', disabled, ...inputProps }: PasswordInputProps): JSX.Element {
   const [visible, setVisible] = useState(false);
+  const text = useUiText();
 
   return (
     <div
@@ -26,7 +28,7 @@ export function PasswordInput({ className = '', disabled, ...inputProps }: Passw
         type="button"
         onClick={() => setVisible((v) => !v)}
         disabled={disabled}
-        aria-label={visible ? 'Hide password' : 'Show password'}
+        aria-label={visible ? text('passwordField.hide') : text('passwordField.show')}
         aria-pressed={visible}
         className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted hover:text-ink disabled:opacity-50"
       >

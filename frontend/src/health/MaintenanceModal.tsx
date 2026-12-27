@@ -7,8 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { NamedIcon } from '@/components/ui/NamedIcon';
 import { SuggestInput } from '@/components/ui/SuggestInput';
-import { uiText, type UiTextKey } from '@/lib/uiText';
-import { useUiOverrides } from '@/lib/useUiOverrides';
+import { useUiText } from '@/lib/uiTextContext';
 
 const inputClass = CONTROL;
 
@@ -41,8 +40,7 @@ export function MaintenanceModal({
   const [busy, setBusy] = useState<'start' | 'end' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
-  const overrides = useUiOverrides();
-  const text = (key: UiTextKey, values?: Record<string, string>) => uiText(overrides, key, values);
+  const text = useUiText();
 
   useEffect(() => {
     api

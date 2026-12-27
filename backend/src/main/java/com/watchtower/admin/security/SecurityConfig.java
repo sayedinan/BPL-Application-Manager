@@ -22,8 +22,9 @@ import org.springframework.security.web.header.writers.StaticHeadersWriter;
  *
  * <p>Sign-in works with a session cookie. {@code AuthController} checks the password and stores who the
  * user is in the session; this chain then only requires that a session exists. Login, "who am I", logout
- * and the health check are open, so that the controllers can answer them in their own way. A request
- * without a session gets 401 (not Spring's usual 403), which sends the browser to the sign-in page.
+ * and the health check are open, so that the controllers can answer them in their own way. A GET of
+ * the public interface texts is open too, because the sign-in page shows them. A request without a
+ * session gets 401 (not Spring's usual 403), which sends the browser to the sign-in page.
  *
  * <p>Our own filters, in {@code addFilter...} calls below: an age limit on sessions, rate limits, the
  * CSRF header, and the forced password change. Spring's own CSRF protection is off and replaced by
@@ -70,6 +71,8 @@ public class SecurityConfig {
                                 "/api/v1/auth/forgot-password",
                                 "/api/v1/auth/reset-password",
                                 "/actuator/health")
+                        .permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/public/ui-overrides")
                         .permitAll()
                         // Checked here so a non-Sys.Admin is refused before the request body is validated.
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/users/create-admin")

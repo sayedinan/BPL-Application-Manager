@@ -5,6 +5,7 @@ import { API } from '@/api/endpoints';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
+import { useUiText } from '@/lib/uiTextContext';
 
 const MAX_LENGTH = 60;
 
@@ -25,6 +26,7 @@ export function ApplicationGroupModal({
   onClose: () => void;
   onSaved: () => void;
 }): JSX.Element {
+  const text = useUiText();
   const [group, setGroup] = useState(currentGroup ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,21 +48,18 @@ export function ApplicationGroupModal({
   return (
     <Modal onClose={onClose} widthClass="max-w-md">
       <div className="border-b border-rule px-6 py-4 pr-14">
-        <h2 className="text-lg font-semibold text-ink">Group</h2>
+        <h2 className="text-lg font-semibold text-ink">{text('applicationGroup.title')}</h2>
         <p className="mt-1 text-xs text-muted">{applicationName}</p>
       </div>
 
       <div className="space-y-4 p-6">
         {error && <Alert>{error}</Alert>}
 
-        <p className="text-sm text-ink">
-          Applications in the same group are shown together on the Dashboard, with a "healthy" count for the group.
-          Applications without a group are listed under "Ungrouped".
-        </p>
+        <p className="text-sm text-ink">{text('applicationGroup.intro')}</p>
 
         <div>
           <label className="mb-1 block text-sm font-medium text-ink" htmlFor="app-group">
-            Group name
+            {text('applicationGroup.label.name')}
           </label>
           <input
             id="app-group"
@@ -69,7 +68,7 @@ export function ApplicationGroupModal({
             value={group}
             maxLength={MAX_LENGTH}
             onChange={(e) => setGroup(e.target.value)}
-            placeholder="e.g. Onboarding"
+            placeholder={text('applicationGroup.placeholder.name')}
             autoComplete="off"
           />
           <datalist id="app-group-suggestions">
@@ -83,20 +82,20 @@ export function ApplicationGroupModal({
           <div>
             {currentGroup && (
               <Button variant="secondary" disabled={busy} onClick={() => void save('')}>
-                Remove from group
+                {text('applicationGroup.button.remove')}
               </Button>
             )}
           </div>
           <div className="flex items-center gap-2">
             <Button variant="ghost" disabled={busy} onClick={onClose}>
-              Cancel
+              {text('applicationGroup.button.cancel')}
             </Button>
             <Button
               loading={busy}
               disabled={!group.trim() || group.trim() === (currentGroup ?? '')}
               onClick={() => void save(group)}
             >
-              Save
+              {text('applicationGroup.button.save')}
             </Button>
           </div>
         </div>

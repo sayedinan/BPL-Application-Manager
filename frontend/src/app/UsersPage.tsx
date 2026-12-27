@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Card, PageHeader } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { LoadingBlock } from '@/components/ui/Spinner';
+import { useUiText } from '@/lib/uiTextContext';
 import { CreatedPasswordCard, type CreatedUser } from './users/CreatedPasswordCard';
 import { EditUserModal } from './users/EditUserModal';
 import { NewUserModal } from './users/NewUserModal';
@@ -16,6 +17,7 @@ import { UserTable } from './users/UserTable';
 import type { Application, User } from './users/types';
 
 export function UsersPage(): JSX.Element {
+  const text = useUiText();
   const { user: currentUser } = useAuth();
   const canCreateAdmin = currentUser?.role === 'SYS_ADMIN';
 
@@ -108,8 +110,8 @@ export function UsersPage(): JSX.Element {
   return (
     <div className="page">
       <PageHeader
-        title="Users"
-        description="Manage accounts, roles, and application assignments."
+        title={text('menu.users')}
+        description={text('page.users.description')}
         actions={
           <Button
             onClick={() => {
@@ -117,7 +119,7 @@ export function UsersPage(): JSX.Element {
               setShowForm(true);
             }}
           >
-            + Add User
+            + {text('userList.button.add')}
           </Button>
         }
       />
@@ -142,9 +144,9 @@ export function UsersPage(): JSX.Element {
       )}
 
       {loading ? (
-        <LoadingBlock className="py-10" />
+        <LoadingBlock className="py-10" label={text('userList.loading')} />
       ) : users.length === 0 ? (
-        <Card className="p-8 text-center text-sm text-muted">No users yet.</Card>
+        <Card className="p-8 text-center text-sm text-muted">{text('userList.none')}</Card>
       ) : (
         <UserTable
           users={users}

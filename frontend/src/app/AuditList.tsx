@@ -9,6 +9,8 @@ import {
   targetLabel,
   type AuditLogRow,
 } from '@/app/auditFormat';
+import { useUiText } from '@/lib/uiTextContext';
+import type { UiText } from '@/lib/uiText';
 
 const AUDIT_GRID =
   'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 ' + 'md:grid-cols-[8rem_9rem_minmax(0,1fr)_5.5rem]';
@@ -39,26 +41,27 @@ function zoneName(): string {
 const dayKey = (d: Date): string => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
 /** "Today", "Yesterday", or "Sun 22 Nov" (with the year for other years). */
-function dayLabel(d: Date): string {
+function dayLabel(d: Date, text: UiText): string {
   const now = new Date();
-  if (dayKey(d) === dayKey(now)) return 'Today';
+  if (dayKey(d) === dayKey(now)) return text('auditLog.day.today');
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
-  if (dayKey(d) === dayKey(yesterday)) return 'Yesterday';
+  if (dayKey(d) === dayKey(yesterday)) return text('auditLog.day.yesterday');
   return (d.getFullYear() === now.getFullYear() ? dayFormat : dayWithYearFormat).format(d);
 }
 
 export function AuditListHeader(): JSX.Element {
+  const text = useUiText();
   const zone = zoneName();
   return (
     <div
       aria-hidden="true"
       className={`${AUDIT_GRID} sticky top-0 z-10 hidden border-b border-rule bg-sunken px-4 py-2 text-xs font-semibold uppercase tracking-wider text-muted md:grid`}
     >
-      <span>{zone ? `Time (${zone})` : 'Time'}</span>
-      <span>Who</span>
-      <span>What happened</span>
-      <span>Result</span>
+      <span>{zone ? `${text('auditLog.column.time')} (${zone})` : text('auditLog.column.time')}</span>
+      <span>{text('auditLog.column.who')}</span>
+      <span>{text('auditLog.column.what')}</span>
+      <span>{text('auditLog.column.result')}</span>
     </div>
   );
 }
@@ -72,6 +75,7 @@ export function AuditListHeader(): JSX.Element {
  * Only failures get a badge. A green badge on every row buries the one that matters.
  */
 export function AuditList({ rows }: { rows: AuditLogRow[] }): JSX.Element {
+  const text = useUiText();
   let lastDay = '';
   return (
     <ul>
@@ -86,7 +90,7 @@ export function AuditList({ rows }: { rows: AuditLogRow[] }): JSX.Element {
           <Fragment key={row.id ?? `live-${i}`}>
             {startsDay && (
               <li className="border-y border-rule bg-sunken/70 px-4 py-1.5 text-xs font-semibold text-ink first:border-t-0">
-                <time dateTime={when.toISOString().slice(0, 10)}>{dayLabel(when)}</time>
+                <time dateTime={when.toISOString().slice(0, 10)}>{dayLabel(when, text)}</time>
               </li>
             )}
             <li className={`${AUDIT_GRID} border-t border-rule px-4 py-2.5 text-sm first:border-t-0`}>

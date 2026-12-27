@@ -10,6 +10,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Field';
 import { formatUptime } from '@/lib/duration';
+import { useUiText } from '@/lib/uiTextContext';
 import { type ApplicationSummary } from '@/app/ApplicationRow';
 import { SummaryTiles, type Filter } from '@/app/SummaryTiles';
 import { arrangeApplications } from './dashboard/arrangeApplications';
@@ -24,6 +25,7 @@ import { useStartStop } from './dashboard/useStartStop';
 
 export function Dashboard(): JSX.Element {
   const { user } = useAuth();
+  const text = useUiText();
   const { apps, setApps, loading, setLoading, error, reload } = useApplicationList();
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
@@ -43,16 +45,14 @@ export function Dashboard(): JSX.Element {
     if (app) void startStop(app, 'stop');
   }
 
-  const header = (
-    <PageHeader title="Dashboard" description="Status of your applications, with today's health checks by hour." />
-  );
+  const header = <PageHeader title={text('menu.dashboard')} description={text('page.dashboard.description')} />;
 
   if (loading) {
     return (
       <div className="page" aria-busy="true">
         {header}
         <p className="sr-only" role="status">
-          Loading applications…
+          {text('dashboard.loading')}
         </p>
         <LoadingRows />
       </div>
@@ -104,13 +104,13 @@ export function Dashboard(): JSX.Element {
       {apps.length === 0 ? (
         <EmptyState
           // A User sees only assigned applications; an Admin sees all of them, so none exist yet.
-          title={user?.role === 'USER' ? 'No applications assigned' : 'No applications yet'}
+          title={user?.role === 'USER' ? text('dashboard.none.title.user') : text('dashboard.none.title')}
           description={
             user?.role === 'SYS_ADMIN'
-              ? 'Add the first application to start, stop and monitor it from here.'
+              ? text('dashboard.none.description.sysAdmin')
               : user?.role === 'ADMIN'
-                ? 'Ask a Sys.Admin to add one.'
-                : 'Ask an admin to assign you the applications you need.'
+                ? text('dashboard.none.description.admin')
+                : text('dashboard.none.description.user')
           }
           action={
             user?.role === 'SYS_ADMIN' ? (
@@ -118,7 +118,7 @@ export function Dashboard(): JSX.Element {
                 to="/applications"
                 className="inline-flex items-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition-theme hover:bg-brand-700"
               >
-                Add application
+                {text('dashboard.none.button.add')}
               </Link>
             ) : undefined
           }
@@ -136,26 +136,22 @@ export function Dashboard(): JSX.Element {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search applications"
-              aria-label="Search applications"
+              placeholder={text('dashboard.search.placeholder')}
+              aria-label={text('dashboard.search.placeholder')}
               className="sm:max-w-xs"
             />
             <details className="text-xs text-muted sm:pt-2.5 sm:text-right">
               <summary className="w-fit cursor-pointer py-1 sm:ml-auto select-none font-medium hover:text-ink">
-                How to read the hourly bars
+                {text('dashboard.help.title')}
               </summary>
-              <p className="mt-2 max-w-prose sm:text-left">
-                One bar per hour since midnight. A tall red bar means health checks failed that hour, a short green bar
-                means every check passed, and a thin gray line means no data yet. The percentage is the share of today's
-                checks that passed.
-              </p>
+              <p className="mt-2 max-w-prose sm:text-left">{text('dashboard.help.text')}</p>
             </details>
           </div>
 
           {visible.length === 0 ? (
             <EmptyState
-              title="No applications match"
-              description="Try a different search, or clear the filter."
+              title={text('dashboard.noMatch.title')}
+              description={text('dashboard.noMatch.description')}
               action={
                 <Button
                   variant="secondary"
@@ -164,7 +160,7 @@ export function Dashboard(): JSX.Element {
                     setSearch('');
                   }}
                 >
-                  Clear filters
+                  {text('dashboard.noMatch.button.clear')}
                 </Button>
               }
             />
@@ -173,7 +169,7 @@ export function Dashboard(): JSX.Element {
               {sectionKeys.map((key, index) => (
                 <GroupSection
                   key={key || 'other'}
-                  heading={key || 'Ungrouped'}
+                  heading={key || text('dashboard.group.none')}
                   showHeading={hasGroups}
                   summary={groupSummary(key)}
                   rows={sections.get(key) ?? []}

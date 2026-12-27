@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/Card';
 import { AuthLayout } from '@/auth/AuthLayout';
 import { Alert } from '@/components/ui/Alert';
 import { PasswordInput } from '@/components/ui/PasswordInput';
+import { useUiText } from '@/lib/uiTextContext';
 
 interface ChangePasswordResponse {
   id: string;
@@ -18,6 +19,7 @@ interface ChangePasswordResponse {
 
 
 export function RealChangePasswordPage(): JSX.Element {
+  const t = useUiText();
   const { user, setUser } = useAuth();
   const navigate = useNavigate();
   const [oldPassword, setOldPassword] = useState('');
@@ -77,18 +79,16 @@ export function RealChangePasswordPage(): JSX.Element {
   const content = (
     <div data-change-password-page="real">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight text-ink">Change Password</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-ink">{t('changePassword.title')}</h1>
         <p className="mt-1 text-sm text-muted">
-          {user?.mustChangePassword
-            ? 'You must set a new password before continuing.'
-            : 'Enter your current password, then choose a new one.'}
+          {user?.mustChangePassword ? 'You must set a new password before continuing.' : t('changePassword.intro')}
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div>
           <label htmlFor="oldPassword" className="block text-sm font-medium text-ink">
-            Current password
+            {t('changePassword.label.currentPassword')}
           </label>
           <PasswordInput
             id="oldPassword"
@@ -103,7 +103,7 @@ export function RealChangePasswordPage(): JSX.Element {
 
         <div>
           <label htmlFor="newPassword" className="block text-sm font-medium text-ink">
-            New password
+            {t('changePassword.label.newPassword')}
           </label>
           <PasswordInput
             id="newPassword"
@@ -118,7 +118,7 @@ export function RealChangePasswordPage(): JSX.Element {
 
         <div>
           <label htmlFor="confirmPassword" className="block text-sm font-medium text-ink">
-            Confirm new password
+            {t('changePassword.label.confirmPassword')}
           </label>
           <PasswordInput
             id="confirmPassword"
@@ -134,7 +134,7 @@ export function RealChangePasswordPage(): JSX.Element {
         {error && <Alert>{error}</Alert>}
 
         <Button type="submit" loading={submitting} className="w-full">
-          {submitting ? 'Saving…' : 'Save new password'}
+          {submitting ? t('changePassword.button.saving') : t('changePassword.button.save')}
         </Button>
       </form>
     </div>

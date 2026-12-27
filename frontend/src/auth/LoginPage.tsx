@@ -8,6 +8,7 @@ import { Alert } from '@/components/ui/Alert';
 import { CONTROL } from '@/components/ui/Field';
 import { AuthLayout } from '@/auth/AuthLayout';
 import { PasswordInput } from '@/components/ui/PasswordInput';
+import { useUiText } from '@/lib/uiTextContext';
 
 interface LoginResponse {
   id: string;
@@ -21,6 +22,7 @@ interface MeResponse extends LoginResponse {
 }
 
 export function LoginPage(): JSX.Element {
+  const t = useUiText();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
@@ -69,15 +71,15 @@ export function LoginPage(): JSX.Element {
 
   return (
     <AuthLayout>
-      <h1 className="mb-1 text-2xl font-bold tracking-tight text-ink">Sign in to Watchtower</h1>
-      <p className="mb-6 text-sm text-muted">Use your account username and password.</p>
+      <h1 className="mb-1 text-2xl font-bold tracking-tight text-ink">{t('signIn.title')}</h1>
+      <p className="mb-6 text-sm text-muted">{t('signIn.intro')}</p>
 
       {notice && <p role="status" className="mb-4 text-sm font-medium text-ink">{notice}</p>}
 
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div>
           <label htmlFor="username" className="block text-sm font-semibold text-ink">
-            Username
+            {t('signIn.label.username')}
           </label>
           <input
             id="username"
@@ -93,7 +95,7 @@ export function LoginPage(): JSX.Element {
 
         <div>
           <label htmlFor="password" className="block text-sm font-semibold text-ink">
-            Password
+            {t('signIn.label.password')}
           </label>
           <PasswordInput
             id="password"
@@ -114,18 +116,18 @@ export function LoginPage(): JSX.Element {
             disabled={submitting}
             className="h-4 w-4 rounded border-field accent-brand-600"
           />
-          Remember me
+          {t('signIn.label.rememberMe')}
         </label>
 
         {error && <Alert>{error}</Alert>}
 
         <Button type="submit" loading={submitting} className="w-full">
-          {submitting ? 'Signing in…' : 'Sign in'}
+          {submitting ? t('signIn.button.signingIn') : t('signIn.button.signIn')}
         </Button>
 
         <p className="text-center text-sm">
           <Link to="/forgot-password" className="font-medium text-brand-600 hover:underline">
-            Forgot password?
+            {t('signIn.link.forgotPassword')}
           </Link>
         </p>
       </form>

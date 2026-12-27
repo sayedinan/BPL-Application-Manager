@@ -1,4 +1,7 @@
+import { useUiText } from '@/lib/uiTextContext';
+
 export function JumpToLatest({ onClick }: { onClick: () => void }) {
+  const text = useUiText();
   return (
     <button
       onClick={onClick}
@@ -17,7 +20,7 @@ export function JumpToLatest({ onClick }: { onClick: () => void }) {
       >
         <path d="M12 5v14M6 13l6 6 6-6" />
       </svg>
-      Jump to latest
+      {text('logFeed.button.latest')}
     </button>
   );
 }
