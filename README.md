@@ -29,7 +29,16 @@ The database folder `backend/data` is created for you when you start the backend
 `./gradlew bootRun`. (If you start the backend another way and see
 `path to './data/watchtower.db': ... does not exist`, run `mkdir backend/data` first.)
 
-You need two terminals, both starting in the project folder.
+**Quick start:** run `run.bat` (Windows) or `bash run.sh` (Linux, macOS, Git Bash).
+It asks for `SSH_CIPHER_KEY` (explained below), uses the first free backend port
+from 8080 to 8089, starts both parts and opens the browser. Then go to
+"First sign-in".
+
+If `watchtower-live.db` (a copy of the live database, ignored by Git) is in the project
+folder, the scripts use it instead of `backend/data/watchtower.db`. Sign in with a live
+account. The app then works with the **real servers** in it, so never share it publicly.
+
+To start the parts yourself, you need two terminals, both starting in the project folder.
 
 ### 1. Backend
 
@@ -205,8 +214,8 @@ writing this README; only building the three images was checked.
 | `SSH_CIPHER_KEY is not set` when testing | Set it as shown above |
 | `ssh.cipher.key must be at least 32 characters` ending in `got length=0` | The variable is not set in this terminal. Set it again: a new terminal does not keep it |
 | The same message with another length | Use a key of at least 32 characters. The test command does not check the length |
-| Port 8080 already in use | Stop that program if it is yours. Otherwise set `SERVER_PORT` to a free port and change both proxy targets in `frontend/vite.config.ts` to match. Do not commit that change |
-| The page loads but requests fail | Check that the backend is running and the proxy port matches |
+| Port 8080 already in use | Stop that program if it is yours. Otherwise set `SERVER_PORT` to the same free port in both terminals. `run.bat` and `run.sh` do this for you |
+| The page loads but requests fail | Check that the backend is running and that `SERVER_PORT` is the same in both terminals |
 | `path to './data/watchtower.db': ... does not exist` | Only when not started with `./gradlew bootRun`: create the `backend/data` folder |
 | No password file | The database already has a Sys.Admin. For a local copy only, delete `backend/data`, create it again and restart |
 | The first Gradle run is slow or fails offline | It downloads Gradle, libraries and possibly Java 25 |

@@ -2,6 +2,9 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 
+// SERVER_PORT is the variable the backend reads its own port from.
+const backendUrl = `http://localhost:${process.env.SERVER_PORT ?? '8080'}`;
+
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react()],
@@ -17,13 +20,15 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // Lets the dev server be opened through VS Code Port Forwarding.
+    allowedHosts: ['.devtunnels.ms'],
     proxy: {
       '/api': {
-        target: 'http://localhost:8080',
+        target: backendUrl,
         changeOrigin: true,
       },
       '/ws': {
-        target: 'http://localhost:8080',
+        target: backendUrl,
         changeOrigin: true,
         ws: true,
       },
