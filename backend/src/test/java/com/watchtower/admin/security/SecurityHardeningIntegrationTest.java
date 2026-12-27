@@ -86,6 +86,16 @@ class SecurityHardeningIntegrationTest {
                 .doesNotContain("unsafe-eval", "wss:", "*");
     }
 
+    /** A client can send any Host header, so no name (localhost included) may be exempt. */
+    @Test
+    void caddyOpensTheSiteOnlyOnTheConfiguredAddress() throws IOException {
+        String caddyfile = Files.readString(Path.of("..", "Caddyfile"));
+
+        assertThat(caddyfile)
+                .contains("\"https://\" + {http.request.hostport} != {env.CORS_ORIGIN}", "abort @otherAddress")
+                .doesNotContain("not host");
+    }
+
     @Test
     void repeatedWrongPasswordsAreBlockedWithRetryAfter() throws Exception {
         boot("--rate-limit.login-per-second=1000");

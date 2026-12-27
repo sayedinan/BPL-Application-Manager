@@ -100,8 +100,9 @@ Set these as environment variables. Never commit real values.
 |---|---|---|
 | `SSH_CIPHER_KEY` | always, 32+ characters | The backend does not start. Tests also refuse to run |
 | `DB_PATH` | required in production | Local default is `./data/watchtower.db` |
-| `CORS_ORIGIN` | production (Compose needs it) | The address users open in the browser, such as `https://host:8443`. It is also the only page address the live connection accepts, and in production the only address the site opens on (besides `localhost` on the server): Caddy disconnects any other. Write it exactly as in the browser, without a slash at the end. A local run without it accepts only `http://localhost:5173`, so open the frontend on that port |
-| `APP_PUBLIC_URL` | production (Compose passes it) | The same address as `CORS_ORIGIN`, such as `https://host:8443`. Password reset emails link to `<APP_PUBLIC_URL>/reset-password`. Without it the link points to `https://localhost:8443` |
+| `CORS_ORIGIN` | production (Compose needs it) | The address users open in the browser, such as `https://host:8443`. It is also the only page address the live connection accepts, and in production the only address the site opens on: Caddy disconnects any other, also `localhost` (see [Checks on the server](#checks-on-the-server)). Write it exactly as in the browser, without a slash at the end. A local run without it accepts only `http://localhost:5173`, so open the frontend on that port |
+| `APP_PUBLIC_URL` | production (Compose passes it) | The same address as `CORS_ORIGIN`, such as `https://host:8443`. Password reset emails link to `<APP_PUBLIC_URL>/reset-password`. Always set it in production: without it the links do not work |
+| `CADDY_CERTS_DIR` | no | Folder on the server with `server.crt` and `server.key`, as an absolute path. Unset: `./caddy_certs` in the repository |
 | `SERVER_PORT` | no | Local default 8080; Compose sets 8080 |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | no | No email is sent, **and no SMS either** (next row). See the health check note below |
 | `SMS_USER_ID`, `SMS_PASSWORD`, `SMS_BASE_URL` | no | No SMS is sent. **SMS also needs `MAIL_USERNAME`:** with SMS settings alone, no SMS alert is sent. `docker-compose.yml` does not pass `SMS_BASE_URL` to the container |
@@ -185,8 +186,8 @@ install, backups, restore and the first admin password. It says that some of its
 Docker steps have not been run.
 
 1. On a new server only, create the data volumes (`docs/DB-OPERATIONS.md`, First install).
-2. Put the TLS certificate and key where Compose expects them: `caddy_certs/server.crt`
-   and `caddy_certs/server.key`. Do not commit them.
+2. Create the certificate and set `CADDY_CERTS_DIR`: steps 1 to 3 of [HTTPS certificate](#https-certificate).
+   On a new server, do its steps 4 to 6 after the steps below. Never commit a key.
 3. Provide `SSH_CIPHER_KEY` and `CORS_ORIGIN` to Compose, for example in a `.env`
    file that is not committed. Mail and SMS settings are optional.
 4. `docker compose up -d --build`
@@ -204,8 +205,92 @@ production `SSH_CIPHER_KEY` safe and unchanged.
 These deploy steps come from the repository's files. They were **not run** while
 writing this README; only building the three images was checked.
 
-> **Open security item:** `caddy_certs/server.key` is currently tracked in Git.
-> If it is a real key, replace it. See `docs/HANDOVER.md`.
+> **Open security item:** the key in `caddy_certs/` is in Git, so treat it as public. It is
+> still used wherever `CADDY_CERTS_DIR` is not set. See `docs/HANDOVER.md`.
+
+### HTTPS certificate
+
+The key stays outside the repository, so it cannot be committed and `git pull` never touches it.
+These steps have not been run on the server yet. Run them there, in the project folder, as the user
+who deploys. They are for the address `180.210.129.233`.
+
+1. Create the key and certificate (valid 825 days):
+
+   ```bash
+   (
+     set -e
+     umask 077
+     mkdir "$HOME/watchtower-certs"
+     cd "$HOME/watchtower-certs"
+     printf '%s\n' '[req]' 'distinguished_name = dn' 'x509_extensions = ext' 'prompt = no' \
+       '[dn]' 'CN = 180.210.129.233' \
+       '[ext]' 'basicConstraints = critical, CA:FALSE' \
+       'keyUsage = critical, digitalSignature, keyEncipherment' 'extendedKeyUsage = serverAuth' \
+       'subjectAltName = IP:180.210.129.233' > openssl.cnf
+     openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 825 -config openssl.cnf -keyout server.key -out server.crt
+   )
+   ```
+
+2. Check it. It must show `IP Address:180.210.129.233`. Note the end date and the fingerprint:
+
+   ```bash
+   openssl x509 -in "$HOME/watchtower-certs/server.crt" -noout -enddate -fingerprint -sha256 -ext subjectAltName
+   ```
+
+3. Point Compose at the folder:
+
+   ```bash
+   printf '\nCADDY_CERTS_DIR=%s\n' "$HOME/watchtower-certs" >> .env
+   docker compose config | grep -B1 'target: /certs'
+   ```
+
+   The `source` line must show the new folder.
+
+4. Check that Caddy can read both files. Go on only if it says `Valid configuration`. If not, remove the
+   `CADDY_CERTS_DIR` line from `.env` at once: with a wrong folder, the next deploy would stop the site:
+
+   ```bash
+   docker compose run --rm --no-deps -T caddy caddy validate --config /etc/caddy/Caddyfile
+   ```
+
+5. Restart only Caddy (the site is away for a few seconds):
+
+   ```bash
+   docker compose up -d --no-deps --force-recreate caddy
+   ```
+
+6. Check what is served. The fingerprint must be the one from step 2:
+
+   ```bash
+   openssl s_client -connect localhost:8443 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256
+   ```
+
+   Then run the check under "Checks on the server".
+
+**Undo:** remove every `CADDY_CERTS_DIR` line from `.env` and repeat step 5. The old certificate is used again.
+
+**To renew:** repeat the steps with a new folder name, remove the old `CADDY_CERTS_DIR` line from `.env`, and trust the new certificate on each PC.
+
+**Browsers still warn.** Nobody vouches for a self-signed certificate, so each PC must trust it once.
+Copy only `server.crt` to the PC, never `server.key`, over a trusted connection such as `scp`. For Chrome
+and Edge on Windows, run `certutil -user -addstore Root server.crt`. Firefox may need its own exception.
+
+For no warning without a step on each PC, use one of these:
+
+- a domain name with a certificate from a public authority; `CORS_ORIGIN` and `APP_PUBLIC_URL` then change to that name
+- a public certificate for the IP address: few authorities offer it, it can be valid for only days, and it needs automatic renewal and usually port 80 or 443 open to the internet
+- a certificate from a company authority that the PCs already trust
+
+### Checks on the server
+
+Caddy answers only the address in `CORS_ORIGIN`, so send it as the Host header:
+
+```bash
+curl -k -H "Host: 180.210.129.233:8443" https://localhost:8443/actuator/health
+```
+
+Without the header the connection is closed. That is intended. After a change to `Caddyfile`, run
+steps 4 and 5 above; a plain `up -d` does not load it.
 
 ## When something goes wrong
 

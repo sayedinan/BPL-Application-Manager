@@ -47,7 +47,7 @@ services:
     user: "65532:65532"
     restart: unless-stopped
     # The image has no shell or curl, so there is no container health check here;
-    # monitor https://<host>:8443/actuator/health instead (Caddy routes it to the backend).
+    # monitor <CORS_ORIGIN>/actuator/health instead (Caddy routes it to the backend).
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -89,14 +89,15 @@ services:
       provenance: false
     image: watchtower-caddy
     environment:
-      # The only address the site opens on, besides localhost (see Caddyfile).
+      # The only address the site opens on (see Caddyfile).
       CORS_ORIGIN: ${CORS_ORIGIN}
     ports:
       - "8443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
-      - ./caddy_certs:/certs:ro
+      # Folder with server.crt and server.key. Set CADDY_CERTS_DIR in .env to keep them outside the repository.
+      - ${CADDY_CERTS_DIR:-./caddy_certs}:/certs:ro
     depends_on:
       - backend
       - frontend

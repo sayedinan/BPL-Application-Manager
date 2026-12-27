@@ -6,12 +6,10 @@
 :443 {
 	tls /certs/server.crt /certs/server.key
 
-	# The site opens only on the address users are given (CORS_ORIGIN in .env), and on
-	# localhost for checks on the server itself. Any other address is disconnected.
-	@otherAddress {
-		not host localhost 127.0.0.1
-		expression `"https://" + {http.request.hostport} != {env.CORS_ORIGIN}`
-	}
+	# The site opens only on the address users are given (CORS_ORIGIN in .env). Any other
+	# address is disconnected, also localhost: a remote client can send any Host header.
+	# Checks on the server send the right one (README, Checks on the server).
+	@otherAddress expression `"https://" + {http.request.hostport} != {env.CORS_ORIGIN}`
 	abort @otherAddress
 
 	# Browser security headers (SPEC 8.5). "defer" applies them after the
